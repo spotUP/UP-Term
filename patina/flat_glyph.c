@@ -449,6 +449,12 @@ int flat_clone_band_rows(int box_top, int h, int border_top)
     return n < 0 ? 0 : n > h ? h : n;
 }
 
+int flat_bar_trim_row(int box_top, int h, int bar_height)
+{
+    int n = bar_height - box_top;
+    return bar_height < 1 || n < 0 || n >= h ? -1 : n;
+}
+
 int flat_clone_draw(const flat_state *s, unsigned long which, unsigned long method, unsigned long ids, int ox, int oy,
                     int w, int h, int frame_pen, int knob_pen, int text_pen, int band_rows, int edge_pen, flat_render_fn render, void *rctx, flat_fill_fn fill, void *fctx, uint8_t *scratch)
 {
