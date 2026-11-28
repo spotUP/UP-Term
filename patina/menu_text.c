@@ -422,7 +422,10 @@ void mt_draw(menu_text *m, struct RastPort *rp, int x, int y, const char *text, 
             ULONG fi = m->cgx ? (MT_INK_RGB | fg) : (ULONG)(pf < 0 ? 1 : pf);
             ULONG bi = m->cgx ? (MT_INK_RGB | bg) : (ULONG)(pb < 0 ? 0 : pb);
             m->aa_drawn++;
-            aa_ink_draw(&m->ink, rp, m->cgx, m->truecolor, (WORD)(x + g->left), (WORD)y, g->cov, (WORD)g->w, (WORD)g->h, fi, fg, bi, bg);
+            /* no shade the screen shows (a 16-colour AGA screen): the glyph in text and background alone; it drew nothing
+             * before, a blank Patina welcome dialog on AGA 640x256 (owner 2026-11-28) */
+            if (!aa_ink_draw(&m->ink, rp, m->cgx, m->truecolor, (WORD)(x + g->left), (WORD)y, g->cov, (WORD)g->w, (WORD)g->h, fi, fg, bi, bg))
+                aa_ink_draw_plain(&m->ink, rp, (WORD)(x + g->left), (WORD)y, g->cov, (WORD)g->w, (WORD)g->h, fi, bi);
         }
         x += mtc_advance(&m->core, cp);
         text += n;

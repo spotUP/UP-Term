@@ -145,6 +145,10 @@ UBYTE *aa_ink_room(UBYTE **buf, ULONG *size, ULONG n, ULONG flags);
  * the screen shows): the caller draws a mask. */
 int aa_ink_draw(aa_ink *a, struct RastPort *rp, struct Library *cgx, int truecolor, WORD px, WORD py,
                 const UBYTE *cov, WORD w, WORD h, ULONG fg_ink, ULONG fg_rgb, ULONG bg_ink, ULONG bg_rgb);
+/* The same glyph in two levels, text and background (coverage at least half in fg_ink): the mask for a caller whose
+ * aa_ink_draw found no shade the screen shows. 0 when there is no memory for the template. */
+int aa_ink_draw_plain(aa_ink *a, struct RastPort *rp, WORD px, WORD py, const UBYTE *cov, WORD w, WORD h,
+                      ULONG fg_ink, ULONG bg_ink);
 
 /* A dithered background (R6.A): two pens a and b in an ordered pattern. bits writes the pattern of the w x h box at
  * x, y as a template (bpr bytes a row): a set bit where pen b is, a clear one where pen a is. */

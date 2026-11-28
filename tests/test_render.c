@@ -3608,8 +3608,58 @@ static void direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(int to
     gf_close();
 }
 
+/* PATINA-WELCOME-AGA (owner 2026-11-28: a blank Patina welcome dialog on AGA 640x256): on a 16-colour screen whose
+ * pens show no shade between text and background, aa_ink_draw draws nothing and returns 0; aa_ink_draw_plain is
+ * the glyph patina/menu_text.c mt_draw then draws, in the text pen where coverage reaches half, the box in the
+ * background pen. */
+static struct RastPort *plain_rp;
+static UBYTE plain_nearest(void *u, ULONG rgb) { (void)u; return rgb > 0x7F7F7FUL ? 1 : 0; }
+static ULONG plain_pen_rgb(void *u, UBYTE pen) { (void)u; return pen ? 0xFFFFFFUL : 0; }
+static long plain_dist(ULONG want, ULONG c) { long d = (long)(want & 0xFF) - (long)(c & 0xFF); return d < 0 ? -d : d; }
+static void plain_set_pen(void *u, ULONG ink) { (void)u; SetAPen(plain_rp, ink); }
+static void plain_fill(void *u, WORD x0, WORD y0, WORD x1, WORD y1, ULONG ink)
+{
+    (void)u;
+    SetAPen(plain_rp, ink);
+    RectFill(plain_rp, x0, y0, x1, y1);
+}
+
+static void a_glyph_with_no_shade_on_the_screen_draws_plain_in_the_text_pen(void)
+{
+    static const UBYTE cov[4 * 2] = {255, 255, 0, 0, 200, 100, 30, 0};
+    aa_ink a;
+    aa_ink_ops ops;
+    gf_open(64, 16, 8, 16, 12);
+    gf_planar(4, 0, 0);
+    plain_rp = gf_window()->RPort;
+    SetAPen(plain_rp, 3);
+    RectFill(plain_rp, 0, 0, 15, 3);
+    memset(&ops, 0, sizeof ops);
+    ops.nearest_pen = plain_nearest;
+    ops.pen_rgb = plain_pen_rgb;
+    ops.dist = plain_dist;
+    ops.set_pen = plain_set_pen;
+    ops.fill = plain_fill;
+    aa_ink_init(&a, &ops);
+    aa_ink_set_depth(&a, 4);
+    /* text pen 1 (white) over pen 0 (black): every shade's nearest pen is the text's or the background's */
+    CHECK(aa_ink_draw(&a, plain_rp, 0, 0, 4, 0, cov, 4, 2, 1, 0xFFFFFFUL, 0, 0) == 0);
+    CHECK_INT(gf_pixel(4, 0), 3);   /* nothing drawn */
+    CHECK(aa_ink_draw_plain(&a, plain_rp, 4, 0, cov, 4, 2, 1, 0) == 1);
+    CHECK_INT(gf_pixel(4, 0), 1);
+    CHECK_INT(gf_pixel(5, 0), 1);
+    CHECK_INT(gf_pixel(6, 0), 0);
+    CHECK_INT(gf_pixel(4, 1), 1);   /* 200 >= half */
+    CHECK_INT(gf_pixel(5, 1), 0);   /* 100 < half */
+    CHECK_INT(gf_pixel(7, 1), 0);
+    CHECK_INT(gf_pixel(8, 0), 3);   /* outside the box */
+    aa_ink_free(&a);
+    gf_close();
+}
+
 int main(void)
 {
+    a_glyph_with_no_shade_on_the_screen_draws_plain_in_the_text_pen();
     direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(7, 249, 0, 0, 0);
     direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(0, 256, 0, 0, 0);
     direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(7, 249, 2, 0, 0);

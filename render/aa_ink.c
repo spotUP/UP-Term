@@ -124,11 +124,37 @@ static int colours(aa_ink *a, ULONG fg, ULONG bg, int lut, int truecolor)
     return 1;
 }
 
+/* The glyph's passes over its box filled in bg_ink: each shade in use (shades 1) or none (0: text and background
+ * only), then the text */
+static int levels(aa_ink *a, struct RastPort *rp, WORD px, WORD py, const UBYTE *cov, WORD w, WORD h, ULONG fg_ink,
+                  ULONG bg_ink, int shades)
+{
+    int i, lo, bpr = ((w + 15) >> 4) << 1;
+    if (!aa_ink_room(&a->mask, &a->mask_size, (ULONG)bpr * h, MEMF_CHIP))
+        return 0;
+    /* each pixel the level nearest its coverage among the background, the
+     * shades the screen shows and the text: a pass per step from the
+     * lightest, at the coverage halfway between it and the level below */
+    a->ops.fill(a->ops.u, px, py, (WORD)(px + w - 1), (WORD)(py + h - 1), bg_ink);
+    SetDrMd(rp, JAM1);
+    for (i = 0, lo = 0; i <= a->nshades; i++) {
+        if (i < a->nshades && !(shades && a->use[i]))
+            continue;
+        WaitBlit(); /* the previous pass may still read the template */
+        ttf_threshold_at(cov, w, h, a->mask, bpr, aa_ink_threshold(lo, i + 1, a->nshades));
+        a->ops.set_pen(a->ops.u, i < a->nshades ? a->shade[i] : fg_ink);
+        BltTemplate((PLANEPTR)a->mask, 0, (WORD)bpr, rp, px, py, w, h);
+        lo = i + 1;
+    }
+    SetDrMd(rp, JAM2);
+    return 1;
+}
+
 int aa_ink_draw(aa_ink *a, struct RastPort *rp, struct Library *cgx, int truecolor, WORD px, WORD py,
                 const UBYTE *cov, WORD w, WORD h, ULONG fg_ink, ULONG fg_rgb, ULONG bg_ink, ULONG bg_rgb)
 {
-    int lut = truecolor && cgx, i, lo, bpr;
-        if (!colours(a, fg_rgb, bg_rgb, lut, truecolor))
+    int lut = truecolor && cgx, i;
+    if (!colours(a, fg_rgb, bg_rgb, lut, truecolor))
         return 0;
     if (lut) {
         vr_cgx_write_lut(cgx, (APTR)cov, 0, 0, (UWORD)w, rp, (APTR)a->tab, (UWORD)px, (UWORD)py, (UWORD)w,
@@ -139,25 +165,13 @@ int aa_ink_draw(aa_ink *a, struct RastPort *rp, struct Library *cgx, int truecol
         ;
     if (i == a->nshades)
         return 0;
-    bpr = ((w + 15) >> 4) << 1;
-    if (!aa_ink_room(&a->mask, &a->mask_size, (ULONG)bpr * h, MEMF_CHIP))
-        return 0;
-    /* each pixel the level nearest its coverage among the background, the
-     * shades the screen shows and the text: a pass per step from the
-     * lightest, at the coverage halfway between it and the level below */
-    a->ops.fill(a->ops.u, px, py, (WORD)(px + w - 1), (WORD)(py + h - 1), bg_ink);
-    SetDrMd(rp, JAM1);
-    for (i = 0, lo = 0; i <= a->nshades; i++) {
-        if (i < a->nshades && !a->use[i])
-            continue;
-        WaitBlit(); /* the previous pass may still read the template */
-        ttf_threshold_at(cov, w, h, a->mask, bpr, aa_ink_threshold(lo, i + 1, a->nshades));
-        a->ops.set_pen(a->ops.u, i < a->nshades ? a->shade[i] : fg_ink);
-        BltTemplate((PLANEPTR)a->mask, 0, (WORD)bpr, rp, px, py, w, h);
-        lo = i + 1;
-    }
-    SetDrMd(rp, JAM2);
-    return 1;
+    return levels(a, rp, px, py, cov, w, h, fg_ink, bg_ink, 1);
+}
+
+int aa_ink_draw_plain(aa_ink *a, struct RastPort *rp, WORD px, WORD py, const UBYTE *cov, WORD w, WORD h,
+                      ULONG fg_ink, ULONG bg_ink)
+{
+    return levels(a, rp, px, py, cov, w, h, fg_ink, bg_ink, 0);
 }
 
 /* The passes of one set of shades (over one background pen) through the tile mask: sel 0 draws where the tile has
