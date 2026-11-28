@@ -9,9 +9,46 @@ typedef struct fb {
     unsigned long px[32 * 32];
 } fb;
 
-static void put(void *ctx, int x, int y, unsigned long rgb)
+static void put(void *ctx, int x, int y, unsigned long rgb, unsigned long fg, unsigned long bg)
 {
+    (void)fg;
+    (void)bg;
     ((fb *)ctx)->px[y * 32 + x] = rgb;
+}
+
+/* a pen screen as patina/gui.c rich_put draws it: the corner pixel's colour from rich_pen_colour */
+static void put_pen(void *ctx, int x, int y, unsigned long rgb, unsigned long fg, unsigned long bg)
+{
+    ((fb *)ctx)->px[y * 32 + x] = rich_pen_colour(rgb, fg, bg);
+}
+
+/* PATINA-BUTTON-CORNER-AA: on the 16-colour AGA welcome the Close / Open Help corners showed accent blue. Every corner pixel
+ * on a pen screen is the button face or the dialog background, never a third pen, and both show (the corner is rounded). */
+static void t_pen_screen_two_pens(void)
+{
+    static const unsigned long face[2] = { 0x191B26UL, 0x7AA2F7UL }, ground[2] = { 0x414868UL, 0x191B26UL };
+    static fb f;
+    int k, i, nf, nb, other;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 32 * 32; i++)
+            f.px[i] = 0xDEADBEUL;
+        CHECK(rich_corners(4, 2, 3, 20, 12, face[k], ground[k], put_pen, &f) > 0);
+        nf = nb = other = 0;
+        for (i = 0; i < 32 * 32; i++) {
+            if (f.px[i] == 0xDEADBEUL)
+                continue;
+            if (f.px[i] == face[k])
+                nf++;
+            else if (f.px[i] == ground[k])
+                nb++;
+            else
+                other++;
+        }
+        CHECK_INT(other, 0);
+        CHECK(nf > 0 && nb > 0);
+    }
+    CHECK(rich_pen_colour(0x2F344BUL, 0x191B26UL, 0x414868UL) == 0x414868UL);   /* 44% dark over slate: slate */
+    CHECK(rich_pen_colour(0x25293AUL, 0x191B26UL, 0x414868UL) == 0x191B26UL);   /* 69%: dark */
 }
 
 static void t_corners(void)
@@ -57,4 +94,5 @@ void suite_richaa(void)
 {
     t_corners();
     t_fallbacks();
+    t_pen_screen_two_pens();
 }

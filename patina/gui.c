@@ -253,11 +253,19 @@ static unsigned long rich_pen_rgb(void *u, int pen)
     return pen_rgb((const gui *)u, pen);
 }
 
-static void rich_put(void *u, int x, int y, unsigned long rgb)
+static void rich_put(void *u, int x, int y, unsigned long rgb, unsigned long fg, unsigned long bg)
 {
     gui *g = (gui *)u;
+    int r;
     if (mt_fill(g->mt, g->rp, x, y, x, y, (ULONG)rgb))
         return;
+    rgb = rich_pen_colour(rgb, fg, bg);
+    for (r = 0; r < MT_ROLES; r++)          /* the role pen the menu holds, not a same-coloured pen it does not */
+        if (g->ink[r] == rgb) {
+            SetAPen(g->rp, (ULONG)g->pen[r]);
+            RectFill(g->rp, x, y, x, y);
+            return;
+        }
     SetAPen(g->rp, (ULONG)raa_nearest(rich_pen_rgb, g, g->npens, rgb));
     RectFill(g->rp, x, y, x, y);
 }
