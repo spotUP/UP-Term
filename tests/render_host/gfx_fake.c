@@ -42,7 +42,7 @@ int gf_pens_held;
  * that is obtained for them (ObtainBestPen exact) and free again when released; pool_ref counts the holders */
 static int pool_first, pool_n;
 static unsigned char pool_ref[256];
-static struct Library cgx_lib;
+static struct Library cgx_lib, diskfont_lib;
 static int cgx_alpha_real = 1;
 gf_pixcall gf_lastpix;
 void gf_cgx_alpha(int on) { cgx_alpha_real = on; }
@@ -859,6 +859,10 @@ VOID UnlockLayer(struct Layer *l) { (void)l; }
 struct Library *OpenLibrary(CONST_STRPTR n, ULONG v)
 {
     (void)v;
+    /* diskfont is there, as on any installed system: vtwin_attach's once-per-process probe must not
+     * print its "missing" line into the first test's grid */
+    if (!strcmp((const char *)n, "diskfont.library"))
+        return &diskfont_lib;
     return truecolor && !strcmp((const char *)n, "cybergraphics.library") ? &cgx_lib : 0;
 }
 VOID CloseLibrary(struct Library *l) { (void)l; }
