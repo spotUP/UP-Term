@@ -1442,10 +1442,11 @@ $(BUILD)/amiga/tcpprobe: install/tcpprobe.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ install/tcpprobe.c
 
-# C:Reboot: flushes every volume, then ColdReboot (the Install's last page)
+# C:Reboot: flushes every volume, then ColdReboot (the Install's last page); built for the 68000
+# because ami.reboot runs it on the A500 rig too (a 68020 build traps there: tst.l a2, 0x4a8a)
 $(BUILD)/amiga/Reboot: install/reboot.c
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/reboot.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/reboot.c
 
 # C:WBPath: puts a drawer on / takes it off the Workbench process's command path live (up-uhc: UHC:ExtBin)
 $(BUILD)/amiga/WBPath: install/wbpath.c config/cmdpath.h tty/qmark.h
