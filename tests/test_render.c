@@ -6,6 +6,7 @@
  *
  * Its own binary (build/render_host, `make test ONLY=render`): the NDK headers and the engine's host
  * build cannot share a translation unit (struct timeval). */
+#include <proto/graphics.h>
 #include "render_host/gfx_fake.h"
 #include "../render/amiga_render.h"
 #include "harness.h"
@@ -3659,7 +3660,6 @@ static void a_glyph_with_no_shade_on_the_screen_draws_plain_in_the_text_pen(void
 
 int main(void)
 {
-    a_glyph_with_no_shade_on_the_screen_draws_plain_in_the_text_pen();
     direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(7, 249, 0, 0, 0);
     direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(0, 256, 0, 0, 0);
     direct_plane_writes_stay_inside_the_bitmap_at_its_bottom_edge(7, 249, 2, 0, 0);
@@ -3738,6 +3738,7 @@ int main(void)
     selection_of_a_renderer_not_yet_initialised_is_none_and_reads_no_terminal();
     a_drag_ends_when_the_left_button_is_up_or_the_window_goes_inactive();
     ansi_music_written_to_a_console_window_reaches_the_player();
+    a_glyph_with_no_shade_on_the_screen_draws_plain_in_the_text_pen();
     printf("render: %d checks, %d failures\n", h_checks, h_failures);
     return h_failures ? 1 : 0;
 }
