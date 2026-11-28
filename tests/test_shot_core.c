@@ -281,11 +281,11 @@ static void deep_golden(void)
     free(m.b);
 }
 
-/* make amiga must compile shot_core.c: it is in the Patina sources (it used to build only through shotprobe) */
+/* make amiga must compile shot_core.c: it is in the Patina sources in patina.mk (it used to build only through shotprobe) */
 static void built_by_make_amiga(void)
 {
     char line[8192];
-    FILE *f = fopen("Makefile", "r");
+    FILE *f = fopen("patina.mk", "r");
     int seen = 0;
     CHECK(f != NULL);
     while (f && fgets(line, sizeof line, f))
