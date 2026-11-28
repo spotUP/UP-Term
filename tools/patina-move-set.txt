@@ -1,0 +1,15 @@
+# Files that move from vtcon root into the patina repo root (plan v2 move set).
+render/desk_core.c
+render/desk_core.h
+render/flat_core.c
+render/flat_core.h
+render/flat_shared.h
+render/flat_glyph.h
+render/iconpen_core.c
+render/iconpen_core.h
+render/gthemes_core.c
+render/gthemes_core.h
+render/gthemes_scan_dos.c
+render/gthemes_scan_dos.h
+config/cxdesc.c
+config/cxdesc.h
