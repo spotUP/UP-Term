@@ -432,8 +432,14 @@ static void c2_get_pens(flatshared *r, struct impDraw *d, struct Image *im, ULON
                 if (!wactive && flat_inactive_pen(ps, wdepth) >= 0)
                     p->text = flat_inactive_pen(ps, wdepth);       /* S32-INACTIVE-BAR: the arrows of an inactive window */
             }
-        } else if (fl && d->imp_DrInfo->dri_Version >= 2)
+        } else if (fl && d->imp_DrInfo->dri_Version >= 2) {
             p->frame = d->imp_DrInfo->dri_Pens[BARBLOCKPEN];
+            /* SCREEN-BAR-GLYPH-PEN: the glyph takes the bar text's pen, as a window band's takes the title text's. Without it
+             * the glyph fell back to pen_text, and S84 puts the theme text colour on pen 2 = the stock BARBLOCKPEN: the
+             * WB depth gadget drew glyph on box in one pen, visible only selected (rig 5, makerelease-95). */
+            if (d->imp_DrInfo->dri_Pens[BARDETAILPEN] != p->frame)
+                p->text = d->imp_DrInfo->dri_Pens[BARDETAILPEN];
+        }
     }
 }
 
