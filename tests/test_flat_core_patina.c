@@ -2371,6 +2371,12 @@ static void test_clone_band_rows_strip(void)
     CHECK_INT(flat_clone_band_rows(2, 11, 11), 8);
     CHECK_INT(flat_clone_band_rows(0, 11, 30), 11);
     CHECK_INT(flat_clone_band_rows(12, 11, 11), 0);
+    /* PATINA-TITLEGAD-BAR-ROW13: depth gadget 14 rows from row 0 on a BarHeight 13 bar: the trim line is the box's last row */
+    CHECK_INT(flat_bar_trim_row(0, 14, 13), 13);
+    CHECK_INT(flat_bar_trim_row(0, 13, 13), -1);       /* a box above the trim line keeps its fill */
+    CHECK_INT(flat_bar_trim_row(2, 14, 13), 11);
+    CHECK_INT(flat_bar_trim_row(14, 14, 13), -1);      /* below the bar */
+    CHECK_INT(flat_bar_trim_row(0, 14, 0), -1);        /* no bar */
     glyph_state(&st);
     st.enabled = 1;
     cv_clear();

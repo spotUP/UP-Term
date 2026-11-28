@@ -404,6 +404,29 @@ static void c2_ring_refill(flatshared *r, struct impDraw *d, struct Image *im, i
         SetAPen(d->imp_RPort, fg);
 }
 
+/* PATINA-TITLEGAD-BAR-ROW13: the screen depth gadget is BarHeight + 1 rows from bar row 0 (Intuition sizes it so), the bar is rows
+ * 0 .. BarHeight with the trim line in BARTRIMPEN on the last one. Stock sysiclass draws that line in its own bevel; the flat box
+ * (clone fill and plan glyph alike) filled it with the bar block, which broke the bar's bottom line under the gadget (owner, rig 5).
+ * Repaint the trim row of the box after the draw, in the DrawInfo trim pen; only on the screen's own bar layer, so menu images
+ * (also windowless layers) are untouched. One row as Intuition draws it, on square and non-square pixels alike. */
+static void c2_bar_trim_refill(struct impDraw *d, struct Image *im, int drawn)
+{
+    struct DrawInfo *dri = d->imp_DrInfo;
+    struct Screen *scr = dri && dri->dri_Version >= 2 && dri->dri_NumPens > BARTRIMPEN ? dri->dri_Screen : NULL;
+    struct Layer *fl = d->imp_RPort->Layer;
+    int ox = im->LeftEdge + d->imp_Offset.X, row;
+    UBYTE fg;
+    if (!drawn || !scr || !fl || fl->Window || fl != scr->BarLayer)
+        return;
+    row = flat_bar_trim_row(im->TopEdge + d->imp_Offset.Y, im->Height, scr->BarHeight);
+    if (row < 0)
+        return;
+    fg = d->imp_RPort->FgPen;
+    c2_fill(d->imp_RPort, ox, im->TopEdge + d->imp_Offset.Y + row, ox + im->Width - 1, im->TopEdge + d->imp_Offset.Y + row,
+            dri->dri_Pens[BARTRIMPEN]);
+    SetAPen(d->imp_RPort, fg);
+}
+
 /* The pens one gadget image draws with (the pen of the frame it sits on, the knob and text pens, the title band rows), short so the
  * set is 10 bytes on the draw task's stack. */
 typedef struct { short frame, knob, text, band, edge; } c2_pens;
@@ -432,8 +455,14 @@ static void c2_get_pens(flatshared *r, struct impDraw *d, struct Image *im, ULON
                 if (!wactive && flat_inactive_pen(ps, wdepth) >= 0)
                     p->text = flat_inactive_pen(ps, wdepth);       /* S32-INACTIVE-BAR: the arrows of an inactive window */
             }
-        } else if (fl && d->imp_DrInfo->dri_Version >= 2)
+        } else if (fl && d->imp_DrInfo->dri_Version >= 2) {
             p->frame = d->imp_DrInfo->dri_Pens[BARBLOCKPEN];
+            /* SCREEN-BAR-GLYPH-PEN: the glyph takes the bar text's pen, as a window band's takes the title text's. Without it
+             * the glyph fell back to pen_text, and S84 puts the theme text colour on pen 2 = the stock BARBLOCKPEN: the
+             * WB depth gadget drew glyph on box in one pen, visible only selected (rig 5, makerelease-95). */
+            if (d->imp_DrInfo->dri_Pens[BARDETAILPEN] != p->frame)
+                p->text = d->imp_DrInfo->dri_Pens[BARDETAILPEN];
+        }
     }
 }
 
@@ -826,6 +855,7 @@ static int c2_draw(struct Hook *hk, Object *obj, Msg msg, int reg)
              && flat_clone_route(&r->st, which, msg->MethodID) && c2_clone(hk, obj, msg, reg, which, raw_which, &pens))
             || c2_glyph(obj, msg, which, &pens);
     c2_pal_edge_put(d, im, drawn ? edge : 0, pens.frame);
+    c2_bar_trim_refill(d, im, drawn);
     return drawn;
 }
 
