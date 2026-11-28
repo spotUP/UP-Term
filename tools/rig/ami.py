@@ -793,9 +793,13 @@ def exec13(cmd, secs=60):
     out, r, rcf = d / ('ks13.o.%d' % n), 'BOOTX:ks13.x.%d' % n, d / ('ks13.r.%d' % n)
     # 1.3 takes a redirection only straight after the command name
     verb, _, args = cmd.strip().partition(' ')
+    # A caller redirect of its own ('Echo >CON:... x') must not get the capture stacked in front of it: 1.3 then
+    # left ks13.o.N empty and never wrote ks13.r.N (M3 run, rig 31). Such a command runs as given, output ''.
+    own = args.lstrip().startswith(('>', '<'))
+    line = cmd.strip() if own else '%s >BOOTX:%s %s' % (verb, out.name, args)
     tmp = d / 'ks13.cmd.tmp'
-    tmp.write_text('FailAt 1000\n%s >BOOTX:%s %s\nIf WARN\nEcho >%s "5"\nElse\nEcho >%s "0"\nEndIf\nRename %s BOOTX:%s\n'
-                   % (verb, out.name, args, r, r, r, rcf.name), encoding='latin-1')
+    tmp.write_text('FailAt 1000\n%s\nIf WARN\nEcho >%s "5"\nElse\nEcho >%s "0"\nEndIf\nRename %s BOOTX:%s\n'
+                   % (line, r, r, r, rcf.name), encoding='latin-1')
     os.replace(tmp, d / 'ks13.cmd')
     paths.touch_command()
     end = time.time() + secs + 5   # + the loop's poll and the load of Echo/Rename
@@ -804,6 +808,8 @@ def exec13(cmd, secs=60):
             raise SystemExit('ami: --ks13 exec: no BOOTX:%s after %d s (%r)' % (rcf.name, secs, cmd))
         time.sleep(0.25)
     rc = rcf.read_text(encoding='latin-1').split()
+    if own:
+        return (int(rc[0]) if rc else 20), ''
     if not rc or not out.exists():   # Rename is atomic, so neither should happen; name it if it does
         raise SystemExit('ami: --ks13 exec: %s %r, %s %s (%r)' % (rcf.name, rc, out.name, 'there' if out.exists() else 'missing', cmd))
     return int(rc[0]), out.read_text(encoding='latin-1')
