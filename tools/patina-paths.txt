@@ -147,3 +147,4 @@ tools/gen_patina_help.py
 tools/gen_patina_themes.py
 tools/preview_lucide_icons.py
 tools/probes/jobrun/
+tools/upkgui.rev
