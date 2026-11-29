@@ -231,8 +231,8 @@ class _RequesterWatch:
     def _look(self):
         try:
             return {r['addr']: r for r in requesters()}
-        except (SystemExit, OSError):   # the daemon is busy or gone (ECONNRESET/REFUSED at a reset): the EXEC itself will say so
-            return None
+        except (SystemExit, OSError, _m().WasabiError):   # the daemon is busy or gone (ECONNRESET/REFUSED at a reset, or a
+            return None                                     # connection the Amiga closed): the EXEC itself will say so
 
     def _watch(self):
         before = self._look() or {}

@@ -218,6 +218,16 @@ try:
         err = str(e)
     check(err.startswith("ERR: ") and "open requesters: \"System Request\"" in err and "blocked by" not in err,
           "a timeout names the open requester, one there before the command does not end it early: %r" % err)
+    # the watch's own connection dropped by the Amiga (rigtest_m5 on rig 32, 2026-11-29) is a skipped look, not a
+    # Traceback out of the watch thread
+    def closed():
+        raise ami._m().WasabiError("connection closed by the Amiga")
+    ami.requesters = closed
+    try:
+        look = ami._RequesterWatch._look(None)
+    except Exception as e:
+        look = e
+    check(look is None, "a WasabiError in the requester watch's look is a skipped look: %r" % look)
     ami.requesters, ami.REQUESTER_POLL, ami.REQUESTER_LOG = real, poll, rlog
     ami.req(0x09)
     # a bad key is an ERR exit like amiagent's, a dead port is not ERR
