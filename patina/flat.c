@@ -2668,54 +2668,6 @@ static void bb_done(flatshared *r, struct RastPort *rp, const LONG *b, int bb)
     r->bhits++;
 }
 
-/* OWNER-2026-11-08: one pixel of a disabled button's corner square that keeps what it has: inside the corner radius rr, readable and
- * not fully covered by the rounded box (raa_cover < 255: bit (dy * 4 + dx) of part, raa_partial_mask of the box). (x, y) are
- * box-relative. */
-static int dim_keeps(struct RastPort *rp, const int *gb, int rr, unsigned part, int x, int y)
-{
-    int bw = gb[2] - gb[0] + 1, bh = gb[3] - gb[1] + 1;
-    int dx = x < rr ? x : bw - 1 - x, dy = y < rr ? y : bh - 1 - y;
-    if (dx >= rr || dy >= rr)
-        return 0;
-    return c2_read(rp, gb[0] + x, gb[1] + y) >= 0 && ((part >> (dy * 4 + dx)) & 1);
-}
-
-/* The dim fill is a rectangle; the button's rounded corner squares (radius raa_radius, as the frame draw) keep the pixels they have.
- * The corner rows are filled pixel by pixel around the kept ones, the rest in one fill: the same pixels as filling the whole box and
- * writing the kept ones back, without holding them (S62-FLAT-RF-TX-BUDGET: no keep[4][4][4] on the drawing task's stack). */
-/* The dim fill's corner radius rr (raa_radius, clamped to half the box and to 4) in bits 16 and up, raa_partial_mask of the box in
- * bits 0..15. rf_disabled calls this, so the raa_cover chain does not sit under dim_fill's frame (S62-FLAT-RF-TX-BUDGET). */
-static unsigned dim_corner(const int *gb)
-{
-    int bw = gb[2] - gb[0] + 1, bh = gb[3] - gb[1] + 1, rr = raa_radius(bh);
-    if (rr > bh / 2) rr = bh / 2;
-    if (rr > bw / 2) rr = bw / 2;
-    if (rr > 4) rr = 4;
-    return ((unsigned)rr << 16) | raa_partial_mask(bw, bh, rr);
-}
-
-static void dim_fill(flatshared *r, struct RastPort *rp, const int *gb, unsigned corner)
-{
-    int bw = gb[2] - gb[0] + 1, bh = gb[3] - gb[1] + 1, rr = (int)(corner >> 16), y, x;
-    unsigned part = corner & 0xffffu;
-    for (y = 0; y < bh; y++) {
-        if (y >= rr && y < bh - rr) {               /* the rows between the corner squares: one fill */
-            ((rectfn)r->rsw.saved)(rp, gb[0], gb[1] + y, gb[2], gb[3] - rr, (struct Library *)GfxBase);
-            y = bh - rr - 1;
-            continue;
-        }
-        for (x = 0; x < bw; x++) {
-            if (x == rr && bw - rr > rr) {          /* the span between the two corner squares of this row */
-                ((rectfn)r->rsw.saved)(rp, gb[0] + rr, gb[1] + y, gb[2] - rr, gb[1] + y, (struct Library *)GfxBase);
-                x = bw - rr - 1;
-                continue;
-            }
-            if (!dim_keeps(rp, gb, rr, part, x, y))
-                ((rectfn)r->rsw.saved)(rp, gb[0] + x, gb[1] + y, gb[0] + x, gb[1] + y, (struct Library *)GfxBase);
-        }
-    }
-}
-
 /* FLAT-SPACING: the band between the ghost's program box and its inset box (flat_inset) in window ground; in[] = the inset box the
  * dim fill covers. A function of its own so the box arrays are not part of rf_disabled's frame (S62-FLAT-RF-TX-BUDGET). */
 static void dim_band(flatshared *r, struct RastPort *rp, struct Window *w, const flat_gbox *gb, int *in)
@@ -2730,38 +2682,87 @@ static void dim_band(flatshared *r, struct RastPort *rp, struct Window *w, const
             ((rectfn)r->rsw.saved)(rp, o[0], o[1], o[2], o[3], (struct Library *)GfxBase);
 }
 
-/* FLAT-BUTTON-DISABLED-DIM: Intuition's dither over a disabled button: solid dim fill, label again in the dim label pen.
- * FLAT-SPACING: the dim fill covers the inset box, its corner radius from the inset height; the band is window ground. */
-static int rf_disabled(flatshared *r, struct RastPort *rp, struct Window *w, const LONG *b)
-{
-    const flat_gbox *gb = flat_gh_match(&r->st, &r->gh, flat_tx_surface(rp->Layer, rp->BitMap), FindTask(NULL), rp->AreaPtSz, (int)b[0], (int)b[1],
-                                        (int)b[2], (int)b[3]);
-    int depth, in[4];
+/* RAA-CORNER-EYE: one disabled button draw, held by the bb_task claim (static, so no box or saved state on the deep stack path:
+ * the corner blend under it is the RectFill hook's deepest chain, S62-FLAT-RF-TX-BUDGET). */
+static struct {
+    const flat_gbox *gb;
+    int in[4], depth;
     UBYTE fg, dm, pt;
     UWORD *pa;
     WORD cx, cy;
+} dim_st;
+
+/* FLAT-BUTTON-DISABLED-DIM: the matched disabled button's band and solid dim fill (one rectangle over the inset box); takes the
+ * bb_task claim and saves the rastport state into dim_st. 0: not a disabled button, or another task holds the claim (stock fill). */
+static int dim_begin(flatshared *r, struct RastPort *rp, struct Window *w, const LONG *b)
+{
+    const flat_gbox *gb = flat_gh_match(&r->st, &r->gh, flat_tx_surface(rp->Layer, rp->BitMap), FindTask(NULL), rp->AreaPtSz, (int)b[0], (int)b[1],
+                                        (int)b[2], (int)b[3]);
+    int ok;
     if (!gb)
         return 0;
-    depth = rp->BitMap ? rp->BitMap->Depth : 0;
-    fg = rp->FgPen; dm = rp->DrawMode; pt = rp->AreaPtSz;
-    pa = (UWORD *)rp->AreaPtrn;
-    cx = rp->cp_x; cy = rp->cp_y;
+    Forbid();
+    ok = bb_task == NULL;
+    if (ok)
+        bb_task = FindTask(NULL);
+    Permit();
+    if (!ok)
+        return 0;
+    dim_st.gb = gb;
+    dim_st.depth = rp->BitMap ? rp->BitMap->Depth : 0;
+    dim_st.fg = rp->FgPen; dim_st.dm = rp->DrawMode; dim_st.pt = rp->AreaPtSz;
+    dim_st.pa = (UWORD *)rp->AreaPtrn;
+    dim_st.cx = rp->cp_x; dim_st.cy = rp->cp_y;
     r->ghits++;
     rp->AreaPtrn = 0; rp->AreaPtSz = 0;
     SetDrMd(rp, JAM2);
-    dim_band(r, rp, w, gb, in);
-    SetAPen(rp, (UBYTE)flat_dim_pen(st_scr(r, w->WScreen), depth));
-    dim_fill(r, rp, in, dim_corner(in));
+    dim_band(r, rp, w, gb, dim_st.in);
+    SetAPen(rp, (UBYTE)flat_dim_pen(st_scr(r, w->WScreen), dim_st.depth));
+    ((rectfn)r->rsw.saved)(rp, dim_st.in[0], dim_st.in[1], dim_st.in[2], dim_st.in[3], (struct Library *)GfxBase);
+    return 1;
+}
+
+/* RAA-CORNER-EYE: the dim fill rounds its corners by the enabled frame's rule (raa_frame_beside + raa_frame_corners on bb_job):
+ * each partly covered corner pixel is the dim pen or the pen beside the corner, never what the earlier draw left there. Before the
+ * label, so the box centre (raa_frame_corners' inner pen) is the dim fill. c2_fill's RectFills go stock under the bb_task claim. */
+static void dim_corners(struct RastPort *rp)
+{
+    bb_job.fn = c2_fill; bb_job.rd = c2_read; bb_job.rgb = c2_rgb; bb_job.ctx = rp; bb_job.npens = raa_load(rp);
+    bb_job.ox = dim_st.in[0]; bb_job.oy = dim_st.in[1]; bb_job.w = dim_st.in[2] - dim_st.in[0] + 1; bb_job.h = dim_st.in[3] - dim_st.in[1] + 1;
+    if (raa_frame_beside(&bb_job))
+        raa_frame_corners(&bb_job, NULL);
+}
+
+/* The label again in the disabled label pen, readable on the dim fill (flat_dimlabel_pen on the palette colours raa_load read in
+ * dim_corners), then the rastport state back and the claim released. */
+static void dim_end(flatshared *r, struct RastPort *rp, struct Window *w)
+{
+    const flat_state *s = st_scr(r, w->WScreen);
+    const flat_gbox *gb = dim_st.gb;
+    int np = bb_job.npens, fp = flat_dim_pen(s, dim_st.depth), mp = flat_dimtext_pen(s, dim_st.depth);
     if (gb->str) {
+        if (fp >= 0 && fp < np && mp >= 0 && mp < np)
+            mp = flat_dimlabel_pen(s, dim_st.depth, raa_pal[fp], raa_pal[mp]);
         SetDrMd(rp, JAM1);
-        SetAPen(rp, (UBYTE)flat_dimtext_pen(st_scr(r, w->WScreen), depth));
+        SetAPen(rp, (UBYTE)mp);
         Move(rp, gb->lx, gb->ly);
         ((textfn)r->tsw.saved)(rp, gb->str, gb->count, (struct Library *)GfxBase);
     }
-    Move(rp, cx, cy);
-    SetAPen(rp, fg);
-    SetDrMd(rp, dm);
-    rp->AreaPtrn = pa; rp->AreaPtSz = pt;
+    Move(rp, dim_st.cx, dim_st.cy);
+    SetAPen(rp, dim_st.fg);
+    SetDrMd(rp, dim_st.dm);
+    rp->AreaPtrn = dim_st.pa; rp->AreaPtSz = dim_st.pt;
+    bb_task = NULL;
+}
+
+/* FLAT-BUTTON-DISABLED-DIM: Intuition's dither over a disabled button: solid dim fill with the shared rounded corners, label again in
+ * the dim label pen. FLAT-SPACING: the dim fill covers the inset box, its corner radius from the inset height; the band is window ground. */
+static int rf_disabled(flatshared *r, struct RastPort *rp, struct Window *w, const LONG *b)
+{
+    if (!dim_begin(r, rp, w, b))
+        return 0;
+    dim_corners(rp);
+    dim_end(r, rp, w);
     return 1;
 }
 

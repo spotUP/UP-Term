@@ -95,6 +95,38 @@ static void t_flat_corner_two_pens(void)
     CHECK(n0 > 0 && n1 > 0);
 }
 
+/* RAA-CORNER-EYE: a disabled button's dim fill drawn over the enabled face (pen 3, stale) rounds its corners by the same two-pen
+ * rule: every pixel of the box's corner squares is the dim pen 2 or the ground pen 0 beside it, never the stale face, and the ground
+ * shows (the corners are round). */
+static void t_dim_corner_two_pens(void)
+{
+    raa_job j;
+    int x, y, n0 = 0, n2 = 0, other = 0, blended = 0;
+    memset(&j, 0, sizeof j);
+    memset(flat_px, 0, sizeof flat_px);
+    flat_fill(0, 4, 4, 33, 19, 3);              /* the earlier enabled draw left face pixels everywhere in the box */
+    flat_fill(0, 4, 4, 33, 19, 2);              /* rf_disabled: the dim fill as one rectangle */
+    j.fn = flat_fill; j.rd = flat_read; j.rgb = flat_rgb; j.npens = 16;
+    j.ox = 4; j.oy = 4; j.w = 30; j.h = 16;
+    CHECK(raa_frame_beside(&j) == 1);
+    raa_frame_corners(&j, &blended);
+    for (y = 4; y < 20; y++)
+        for (x = 4; x < 34; x++) {
+            if (!((x < 9 || x >= 29) && (y < 9 || y >= 15)))
+                continue;
+            if (flat_px[y][x] == 0)
+                n0++;
+            else if (flat_px[y][x] == 2)
+                n2++;
+            else
+                other++;
+        }
+    CHECK_INT(other, 0);
+    CHECK(n0 > 0 && n2 > 0);
+    j.ox = 0;                                   /* a corner beside the surface edge: no read, no blend */
+    CHECK(raa_frame_beside(&j) == 0);
+}
+
 static void t_corners(void)
 {
     static fb f;
@@ -140,4 +172,5 @@ void suite_richaa(void)
     t_fallbacks();
     t_pen_screen_two_pens();
     t_flat_corner_two_pens();
+    t_dim_corner_two_pens();
 }

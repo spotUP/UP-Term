@@ -161,19 +161,26 @@ static void raa_inset(raa_job *j)
     j->ox = in[0]; j->oy = in[1]; j->w = in[2] - in[0] + 1; j->h = in[3] - in[1] + 1;
 }
 
-int raa_frame_box(raa_job *j)
+int raa_frame_beside(raa_job *j)
 {
     int c, ok, b;
-    raa_inset(j);
-    ok = j->s && j->fn && j->rd && j->rgb && j->fill && j->npens > 0 && j->npens <= RAA_MAX_PENS && j->w >= 3 && j->h >= 3;
+    ok = j->fn && j->rd && j->rgb && j->npens > 0 && j->npens <= RAA_MAX_PENS && j->w >= 3 && j->h >= 3;
     j->bg = 0;                                 /* a read pen, checked 0 .. npens-1 (npens <= RAA_MAX_PENS 256): one byte per corner */
     for (c = 0; ok && c < 4; c++) {
-        b = j->rd(j->ctx, (c & 1) ? j->ox + j->w : j->ox - 1, (c & 2) ? j->oy + j->h : j->oy - 1);   /* beside the corner, before the box is painted */
+        b = j->rd(j->ctx, (c & 1) ? j->ox + j->w : j->ox - 1, (c & 2) ? j->oy + j->h : j->oy - 1);
         if (b < 0 || b >= j->npens)
             ok = 0;
         else
             j->bg |= (unsigned long)b << (8 * c);
     }
+    return ok;
+}
+
+int raa_frame_box(raa_job *j)
+{
+    int ok;
+    raa_inset(j);
+    ok = j->s && j->fill && raa_frame_beside(j);   /* beside the corners, before the box is painted */
     if (!flat_frame_draw_round(j->s, j->ids, j->ox, j->oy, j->w, j->h, j->fill, j->role, j->fn, j->rd, j->ctx))
         return RAA_BOX_NONE;
     return ok ? RAA_BOX_BLEND : RAA_BOX_PLAIN;

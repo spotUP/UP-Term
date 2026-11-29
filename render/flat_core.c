@@ -787,6 +787,14 @@ int flat_dimtext_pen(const flat_state *s, int depth)
     return s->pen_text;
 }
 
+int flat_dimlabel_pen(const flat_state *s, int depth, unsigned long fill, unsigned long muted)
+{
+    int pen = flat_dimtext_pen(s, depth);
+    if (pen != s->pen_text && gt_contrast((uc_u32)muted, (uc_u32)fill) < GT_FLOOR_MUTED)
+        return s->pen_text;
+    return pen;
+}
+
 unsigned long flat_knob_colour(unsigned long surface, unsigned long muted)
 {
     return (unsigned long)gt_scale((uc_u32)surface, 100 - FLAT_KNOB_PCT) + (unsigned long)gt_scale((uc_u32)muted, FLAT_KNOB_PCT);

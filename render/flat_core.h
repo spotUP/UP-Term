@@ -546,6 +546,10 @@ void flat_gh_text(flat_gh *g, const void *surf, const void *task, int cx, int cy
  * else (a screen under 8 colours cannot hold a third tone, or no dim pen) the plain button pen flat_button_pen. */
 int flat_dim_pen(const flat_state *s, int depth);
 int flat_dimtext_pen(const flat_state *s, int depth);
+/* RAA-CORNER-EYE: the disabled button label pen on its dim fill. flat_dimtext_pen, unless that is the muted pen and its colour (muted,
+ * 0xRRGGBB) falls below GT_FLOOR_MUTED against the dim fill colour (fill): then pen_text, so the label stays readable (16-colour
+ * screens, where the muted pen sits close to the dim fill). */
+int flat_dimlabel_pen(const flat_state *s, int depth, unsigned long fill, unsigned long muted);
 /* KNOB-PEN: the scroller knob mix. The surface colour moved FLAT_KNOB_PCT percent toward the muted text colour (0xRRGGBB, per channel):
  * vantablack (000000, 7A7A7A) gives 494949 (about 4A4A4A: gt_scale truncates). Shared by patina-flat (screen colours) and the host tests (theme colours). */
 #define FLAT_KNOB_PCT 60

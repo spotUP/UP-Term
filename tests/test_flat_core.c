@@ -907,6 +907,10 @@ static void test_disabled_button_dim_fill(void)
     s.pen_dim = 9;
     CHECK_INT(flat_dim_pen(&s, 3), 4);
     CHECK_INT(flat_dimtext_pen(&s, 2), 2);
+    /* RAA-CORNER-EYE: the owner's 16-colour Locale shot: muted #565a78 on dim fill #444858 is unreadable, the label takes pen_text */
+    CHECK_INT(flat_dimlabel_pen(&s, 8, 0x444858UL, 0x565a78UL), s.pen_text);
+    CHECK_INT(flat_dimlabel_pen(&s, 8, 0x1c1d26UL, 0xa0a4c0UL), 5);              /* muted clears the floor: kept */
+    CHECK_INT(flat_dimlabel_pen(&s, 2, 0x444858UL, 0x565a78UL), s.pen_text);     /* no muted pen: pen_text */
 }
 
 static void test_title_accent(void)

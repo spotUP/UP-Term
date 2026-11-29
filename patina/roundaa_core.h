@@ -56,6 +56,10 @@ typedef struct raa_job {
 #define RAA_BOX_NONE  0
 #define RAA_BOX_PLAIN 1
 #define RAA_BOX_BLEND 2
+/* The pen beside each corner of the job's box (ox, oy, w, h) into j->bg, corner c in bits 8c .. 8c+7, for raa_frame_corners. 1 when
+ * all four are pens of the palette and the box is at least 3 x 3; 0 (no blend) otherwise. raa_frame_box calls it; the disabled button
+ * dim fill (flat.c rf_disabled) calls it on its own solid box, so both states round their corners by the one two-pen rule. */
+int raa_frame_beside(raa_job *j);
 int raa_frame_box(raa_job *j);
 void raa_frame_corners(const raa_job *j, int *blended);
 int raa_frame_draw(const flat_state *s, int ids, int ox, int oy, int w, int h, int fill, int role, flat_fill_fn fn, flat_read_fn rd,
