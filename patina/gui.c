@@ -246,8 +246,8 @@ static void fill(gui *g, int role, int x0, int y0, int x1, int y1)
     RectFill(g->rp, x0, y0, x1, y1);
 }
 
-/* RL20: one corner pixel of a rounded box. A true-colour screen draws the mixed colour itself, a pen screen the pen that
- * looks nearest to it (roundaa_core raa_nearest over the screen's palette). */
+/* RL20: one corner pixel of a rounded box. A true-colour screen draws the mixed colour itself, a pen screen the face or the
+ * background role pen, whichever looks nearer (roundaa_core raa_pen_colour). */
 static unsigned long rich_pen_rgb(void *u, int pen)
 {
     return pen_rgb((const gui *)u, pen);
@@ -259,7 +259,7 @@ static void rich_put(void *u, int x, int y, unsigned long rgb, unsigned long fg,
     int r;
     if (mt_fill(g->mt, g->rp, x, y, x, y, (ULONG)rgb))
         return;
-    rgb = rich_pen_colour(rgb, fg, bg);
+    rgb = raa_pen_colour(rgb, fg, bg);
     for (r = 0; r < MT_ROLES; r++)          /* the role pen the menu holds, not a same-coloured pen it does not */
         if (g->ink[r] == rgb) {
             SetAPen(g->rp, (ULONG)g->pen[r]);

@@ -16,10 +16,10 @@ static void put(void *ctx, int x, int y, unsigned long rgb, unsigned long fg, un
     ((fb *)ctx)->px[y * 32 + x] = rgb;
 }
 
-/* a pen screen as patina/gui.c rich_put draws it: the corner pixel's colour from rich_pen_colour */
+/* a pen screen as patina/gui.c rich_put draws it: the corner pixel's colour from raa_pen_colour */
 static void put_pen(void *ctx, int x, int y, unsigned long rgb, unsigned long fg, unsigned long bg)
 {
-    ((fb *)ctx)->px[y * 32 + x] = rich_pen_colour(rgb, fg, bg);
+    ((fb *)ctx)->px[y * 32 + x] = raa_pen_colour(rgb, fg, bg);
 }
 
 /* PATINA-BUTTON-CORNER-AA: on the 16-colour AGA welcome the Close / Open Help corners showed accent blue. Every corner pixel
@@ -47,8 +47,52 @@ static void t_pen_screen_two_pens(void)
         CHECK_INT(other, 0);
         CHECK(nf > 0 && nb > 0);
     }
-    CHECK(rich_pen_colour(0x2F344BUL, 0x191B26UL, 0x414868UL) == 0x414868UL);   /* 44% dark over slate: slate */
-    CHECK(rich_pen_colour(0x25293AUL, 0x191B26UL, 0x414868UL) == 0x191B26UL);   /* 69%: dark */
+    CHECK(raa_pen_colour(0x2F344BUL, 0x191B26UL, 0x414868UL) == 0x414868UL);   /* 44% dark over slate: slate */
+    CHECK(raa_pen_colour(0x25293AUL, 0x191B26UL, 0x414868UL) == 0x191B26UL);   /* 69%: dark */
+}
+
+/* PATINA-RAA-CORNER-PX: the patina-flat corner blend (roundaa_core raa_frame_corners) on a 16-pen screen. Palette as the AGA
+ * welcome: pen 0 dialog ground, pen 1 button face, pen 2 accent blue sitting near their mixes. Every corner pixel is pen 0 or 1,
+ * never the accent, and both show. */
+static const unsigned long flat_pal[16] = { 0x414868UL, 0x191B26UL, 0x2D3350UL, 0x7AA2F7UL };
+static int flat_px[24][40];
+static unsigned long flat_rgb(void *ctx, int pen) { (void)ctx; return flat_pal[pen & 15]; }
+static void flat_fill(void *ctx, int x0, int y0, int x1, int y1, int pen)
+{
+    int x, y;
+    (void)ctx;
+    for (y = y0 < 0 ? 0 : y0; y <= y1 && y < 24; y++)
+        for (x = x0 < 0 ? 0 : x0; x <= x1 && x < 40; x++)
+            flat_px[y][x] = pen;
+}
+static int flat_read(void *ctx, int x, int y)
+{
+    (void)ctx;
+    return x < 0 || y < 0 || x >= 40 || y >= 24 ? -1 : flat_px[y][x];
+}
+static void t_flat_corner_two_pens(void)
+{
+    flat_state fs;
+    int x, y, n0 = 0, n1 = 0, other = 0, blended = 0;
+    memset(&fs, 0, sizeof fs);
+    memset(flat_px, 0, sizeof flat_px);
+    fs.enabled = 1; fs.pen_line = 1; fs.pen_back = 0; fs.pen_button = 1; fs.pen_text = 3;
+    CHECK(raa_frame_draw(&fs, 0, 4, 4, 30, 16, 1, 0, flat_fill, flat_read, flat_rgb, 16, 0, &blended) == 1);
+    CHECK(blended > 0);
+    for (y = 0; y < 24; y++)
+        for (x = 0; x < 40; x++) {
+            int corner = (x < 9 || x >= 29) && (y < 9 || y >= 15);
+            if (!corner)
+                continue;
+            if (flat_px[y][x] == 0)
+                n0++;
+            else if (flat_px[y][x] == 1)
+                n1++;
+            else
+                other++;
+        }
+    CHECK_INT(other, 0);
+    CHECK(n0 > 0 && n1 > 0);
 }
 
 static void t_corners(void)
@@ -95,4 +139,5 @@ void suite_richaa(void)
     t_corners();
     t_fallbacks();
     t_pen_screen_two_pens();
+    t_flat_corner_two_pens();
 }

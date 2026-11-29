@@ -1,6 +1,6 @@
 /* roundaa_core -- RL19 SELECTA-AA-ROUND: antialiased rounded corners for Patina's own filled boxes (flat buttons, cycle and
- * scroller knobs). The box is drawn as before; each pixel of a corner then takes the pen that looks nearest to the box colour
- * mixed over the colour around it at the pixel's coverage of the rounded rectangle.
+ * scroller knobs). The box is drawn as before; each pixel of a corner then takes the box pen or the pen around it, whichever
+ * looks nearer to the box colour mixed over the colour around it at the pixel's coverage (raa_pen_colour).
  *
  * The maths follows Selecta's mui_aa_round_inset (MusicPlayer plugins/ui/mui/map/mui_aa.c, MIT, Copyright (c) 2026 Johan
  * Samuelsson): the circle through doubled integer coordinates. Reused here, not copied again: ce_mix (render/emoji.c) for the
@@ -28,6 +28,11 @@ unsigned raa_partial_mask(int w, int h, int r);
 typedef unsigned long (*raa_rgb_fn)(void *ctx, int pen);
 /* The pen of 0..npens-1 whose colour looks nearest to rgb (pen_match's redmean + chroma distance) */
 int raa_nearest(raa_rgb_fn rgb, void *ctx, int npens, unsigned long want);
+/* The colour a corner pixel of colour mix (fg over bg) takes on a pen screen: fg or bg, whichever looks nearer (pm_dist), so
+ * the host draws it in the box's own pen or the background's. A nearest pen over the whole palette let a third pen stand in,
+ * one the owner of the box does not hold and whose colour the palette owner may change after the draw (AGA welcome,
+ * 2026-11-28: accent blue in the corners of Close / Open Help). Used by gui.c rich_put and raa_frame_corners. */
+unsigned long raa_pen_colour(unsigned long mix, unsigned long fg, unsigned long bg);
 /* flat_frame_draw_round, then the antialiased corners. Falls back to flat_frame_draw_round alone (return as it) when rd or rgb is
  * null, the box is not filled, has no readable pixel beyond a corner, or npens is 0 or over
  * RAA_MAX_PENS. Returns the number of corner pixels it blended in *blended when that is not null. */

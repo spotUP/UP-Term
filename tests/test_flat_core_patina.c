@@ -539,17 +539,18 @@ static void test_round_aa(void)
     CHECK_INT(flat_frame_draw_round(&fs, 0, 10, 10, 20, 14, 1, 0, round_fill, round_read, cv), 1);
     stock0 = cv->pix[11][11];
     CHECK_INT(stock0 == 1 || stock0 == 0, 1);                       /* stock: hard, one of fill or backdrop */
-    /* the antialiased box: intermediate pens appear in the corners, the middle keeps the fill */
+    /* the antialiased box: PATINA-RAA-CORNER-PX a corner pixel takes the box pen (1) or the pen beside it (0), never a grey
+     * between them (raa_pen_colour), the middle keeps the fill */
     for (y = 0; y < 40; y++) for (x = 0; x < 60; x++) cv->pix[y][x] = 0;
     CHECK_INT(raa_frame_draw(&fs, 0, 9, 9, 22, 16, 1, 0, round_fill, round_read, raa_test_rgb, 5, cv, &blended), 1);
     CHECK_INT(cv->pix[17][20], 1);                                  /* body */
     CHECK_INT(cv->pix[10][10], 0);                                  /* corner pixel: backdrop */
     for (y = 10; y < 14; y++) for (x = 10; x < 14; x++) if (cv->pix[y][x] >= 2) mid++;
-    CHECK_INT(mid > 0, 1);                                          /* grey pens in the corner: the blend ran */
+    CHECK_INT(mid, 0);                                              /* no third pen in the corner */
     CHECK_INT(blended > 0, 1);
     pen_bd = cv->pix[10][12];
-    CHECK_INT(pen_bd >= 2 && pen_bd <= 4, 1);                       /* edge pixel (2,0): between box and backdrop */
-    CHECK_INT(cv->pix[10][27] >= 2 && cv->pix[23][29] == 0, 1);     /* other corners alike */
+    CHECK_INT(pen_bd == 0 || pen_bd == 1, 1);                       /* edge pixel (2,0): box or backdrop */
+    CHECK_INT(cv->pix[10][27] == pen_bd && cv->pix[23][29] == 0, 1);   /* other corners alike */
     /* RL19 right corners: a wide button (40x14, the rig's is 80x14) blends all four corners alike, mirrored, on a plain backdrop */
     for (y = 0; y < 40; y++) for (x = 0; x < 60; x++) cv->pix[y][x] = 0;
     CHECK_INT(raa_frame_draw(&fs, 0, 9, 9, 42, 16, 1, 0, round_fill, round_read, raa_test_rgb, 5, cv, &blended), 1);
@@ -561,7 +562,7 @@ static void test_round_aa(void)
             CHECK_INT(cv->pix[23 - y][49 - x], tl);
             mid += tl >= 2;
         }
-    CHECK_INT(mid > 0, 1);
+    CHECK_INT(mid, 0);
     /* RL19 rig reading: on the btnbgprobe 2x2 checker the blend mixes the ONE pen diagonally outside each corner. FLAT-SPACING:
      * that pen now lies on the band the inset painted in pen_back (0), so all four corners blend against the window ground alike,
      * whatever the checker held there. */
@@ -574,7 +575,7 @@ static void test_round_aa(void)
             CHECK_INT(cv->pix[10 + y][49 - x], cv->pix[10 + y][10 + x]);                /* right corners: the band's pen 0 too */
             CHECK_INT(cv->pix[23 - y][49 - x], cv->pix[10 + y][10 + x]);
         }
-    CHECK_INT(cv->pix[10][12] >= 2 && cv->pix[10][12] <= 4, 1);                         /* left edge pixel still between */
+    CHECK_INT(cv->pix[10][12], pen_bd);                                                 /* left edge pixel as on the plain backdrop */
     CHECK_INT(cv->pix[9][50] == 0 && cv->pix[24][50] == 0 && cv->pix[16][9] == 0 && cv->pix[16][50] == 0, 1);   /* the band is ground */
     /* fallbacks: the stock corners, no blend */
     for (y = 0; y < 40; y++) for (x = 0; x < 60; x++) cv->pix[y][x] = 0;
@@ -600,8 +601,8 @@ static void test_round_aa(void)
     CHECK_INT(cv->pix[10][10], 0);
     CHECK_INT(cv->pix[14][14] == flat_knob_state_pen(&fs, 8, 1), 1);
     mid = 0;
-    for (y = 10; y < 14; y++) for (x = 10; x < 14; x++) if (cv->pix[y][x] >= 2) mid++;
-    CHECK_INT(mid > 0, 1);
+    for (y = 10; y < 14; y++) for (x = 10; x < 14; x++) if (cv->pix[y][x] != 0 && cv->pix[y][x] != flat_knob_state_pen(&fs, 8, 1)) mid++;
+    CHECK_INT(mid, 0);                                              /* knob corner: knob pen or backdrop only */
     /* INPUT-GROUND: ground pen >= 0 = the whole box in that pen, rounded as the buttons, no outline; pen < 0 draws nothing */
     for (y = 0; y < 40; y++) for (x = 0; x < 60; x++) cv->pix[y][x] = 0;
     blended = 0;

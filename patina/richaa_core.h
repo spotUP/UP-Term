@@ -11,14 +11,8 @@
 #define RICH_MIN_DEPTH 4       /* below 16 colours the pens cannot show a shade: the box keeps its stock square corners */
 
 /* Writes the colour of one pixel (screen coordinates), rgb a mix of the box colour fg over bg; the host decides colour or pen
- * (a pen screen: rich_pen_colour) */
+ * (a pen screen: raa_pen_colour, roundaa_core.h) */
 typedef void (*rich_put_fn)(void *ctx, int x, int y, unsigned long rgb, unsigned long fg, unsigned long bg);
-
-/* The colour a corner pixel of colour mix (fg over bg) takes on a pen screen: fg or bg, whichever looks nearer (pm_dist), so
- * the host draws it in the box's own pen or the background's. A nearest pen over the whole palette let a third pen stand in,
- * one the menu does not hold and whose colour the palette owner may change after the draw (AGA welcome, 2026-11-28: accent
- * blue in the corners of Close / Open Help). */
-unsigned long rich_pen_colour(unsigned long mix, unsigned long fg, unsigned long bg);
 
 /* Blends the four corners of the filled box (x, y, w, h) of colour fg over bg. Returns the pixels written (corner pixels with
  * coverage under 255, those with coverage 0 included: they take bg back); 0 and nothing written when the box is under 3 x 3 or

@@ -90,22 +90,36 @@ int raa_nearest(raa_rgb_fn rgb, void *ctx, int npens, unsigned long want)
     return best;
 }
 
+unsigned long raa_pen_colour(unsigned long mix, unsigned long fg, unsigned long bg)
+{
+    pm_target t;
+    pm_aim(mix, &t);
+    return pm_dist(&t, fg) < pm_dist(&t, bg) ? fg : bg;
+}
+
 /* The corner blend of raa_frame_draw, after the box is painted: each corner pixel the rounded box does not fully cover takes the
  * mix of the box's inner pen and the pen read beside that corner (bg: corner c's pen in bits 8c .. 8c+7, as raa_frame_box packs it).
  * S62-FLAT-RF-TX-BUDGET: the box half and this half run one after the other, not nested, so a caller on a foreign task's stack
  * (flat.c bb_draw) holds no raa_frame_draw frame under the nearest-pen search. */
-/* Pixel k (row k / r, column k % r, from the corner) of corner c of the job's box, corner radius r, inner colour fg: a pixel the
- * rounded box does not fully cover takes the mix of fg and the pen beside the corner. Returns 1 when it blended (coverage 1..254).
+/* Pixel k (row k / r, column k % r, from the corner) of corner c of the job's box, corner radius r, inner pen inner: a pixel the
+ * rounded box does not fully cover takes the inner pen or the pen beside the corner, whichever looks nearer to their mix at the
+ * pixel's coverage (raa_pen_colour: never a third pen of the palette). Returns 1 when it blended (coverage 1..254).
  * A helper of its own so the corner loop keeps few values live (S62-FLAT-RF-TX-BUDGET). */
-static int raa_corner_px(const raa_job *j, unsigned long fg, int r, int c, int k)
+static int raa_corner_px(const raa_job *j, int inner, int r, int c, int k)
 {
     int w = j->w, h = j->h, dx = k % r, dy = k / r;
     int px = (c & 1) ? w - 1 - dx : dx, py = (c & 2) ? h - 1 - dy : dy;
-    int cov = raa_cover(w, h, r, px, py), bp, pen;
+    int cov = raa_cover(w, h, r, px, py), pen;
+    unsigned long fg, bc;
     if (cov >= 255)
         return 0;
-    bp = (int)((j->bg >> (8 * c)) & 255);
-    pen = cov == 0 ? bp : raa_nearest(j->rgb, j->ctx, j->npens, ce_mix(fg, j->rgb(j->ctx, bp), cov));
+    pen = (int)((j->bg >> (8 * c)) & 255);
+    if (cov > 0) {
+        fg = j->rgb(j->ctx, inner);
+        bc = j->rgb(j->ctx, pen);
+        if (raa_pen_colour(ce_mix(fg, bc, cov), fg, bc) == fg)
+            pen = inner;
+    }
     j->fn(j->ctx, j->ox + px, j->oy + py, j->ox + px, j->oy + py, pen);
     return cov > 0;
 }
@@ -113,7 +127,6 @@ static int raa_corner_px(const raa_job *j, unsigned long fg, int r, int c, int k
 void raa_frame_corners(const raa_job *j, int *blended)
 {
     int c, k, r, inner, n = 0;
-    unsigned long fg;
     r = raa_radius(j->h);
     if (r > j->h / 2)
         r = j->h / 2;
@@ -122,10 +135,9 @@ void raa_frame_corners(const raa_job *j, int *blended)
     inner = j->rd(j->ctx, j->ox + j->w / 2, j->oy + j->h / 2);
     if (inner < 0 || inner >= j->npens)
         return;
-    fg = j->rgb(j->ctx, inner);
     for (c = 0; c < 4; c++)
         for (k = 0; k < r * r; k++)        /* row by row, as the box is painted */
-            n += raa_corner_px(j, fg, r, c, k);
+            n += raa_corner_px(j, inner, r, c, k);
     if (blended)
         *blended += n;
 }
