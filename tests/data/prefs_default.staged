@@ -22,6 +22,7 @@ reflow = on
 ansi-music = on
 scrollbar = show
 window-border = on
+window-title = off
 completion = unix
 kingcon-info = hide
 kingcon-cache = on

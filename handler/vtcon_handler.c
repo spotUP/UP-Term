@@ -339,6 +339,7 @@ typedef struct con {
      * showing the active terminal's knob (a tab's arrives by TM_KNOB) */
     UBYTE sbar_on;               /* the setting: profile scrollbar = show | hide, the menu (UBYTE: packed with the border bytes under the con size bound) */
     UBYTE border_on;             /* the setting: profile window-border = on | off, Settings > Window border, /border */
+    UBYTE title_on;              /* the setting: profile window-title = on | off (with the border off), Settings > Window title bar, /titlebar */
     UBYTE border_want;           /* screen_pending reopens the window with or without its border */
     UBYTE knob_last_valid;       /* knob_last holds a knob (packed here, see sbar_on) */
     UWORD border_bits;           /* the gadget flags (all in the low word) the border took away, given back when it returns */
@@ -1836,6 +1837,8 @@ static void apply_profile(con *c)
         c->sbar_on = sd_conf_key_index("scrollbar", c->conf, p);
     if (upconf_get(c->conf, p, "window-border"))
         c->border_on = sd_conf_key_index("window-border", c->conf, p);
+    if (upconf_get(c->conf, p, "window-title"))
+        c->title_on = sd_conf_key_index("window-title", c->conf, p);
     v = upconf_str(c->conf, p, "completion", 0);
     c->kingcon = v && str_ieq(v, "kingcon");
     rip_apply(c, sd_conf_key_index("rip", c->conf, p));
@@ -1851,17 +1854,17 @@ static void apply_profile(con *c)
  * width or height (winspec.h), resolved when the window opens. */
 /* The window flags with or without the border (window-border, Settings > Window border): off is NOBORDER's
  * set, no drag bar, depth or size gadget (no scroll bar either: sbar_gad_fits), so the text gets the whole
- * window; on gives back the gadgets it took. Flags only: create_window opens with them. */
+ * window; with window-title = off the close gadget goes too: a close gadget alone makes Intuition draw a
+ * title bar (borderless windows get no WA_Title, winspec_wa_title), so the bare window's text starts at
+ * row 0. On gives back everything it took. Always from the on state, so a title bar change while the
+ * border is off takes or gives the close gadget. Flags only: create_window opens with them. */
 static void border_flags(con *c, int on)
 {
-    const ULONG gads = WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_SIZEGADGET;
-    if (on) {
-        c->wflags = (c->wflags | c->border_bits) & ~WFLG_BORDERLESS;
-        c->border_bits = 0;
-    } else if (!(c->wflags & WFLG_BORDERLESS)) {
-        c->border_bits = (UWORD)(c->wflags & gads);
+    const ULONG gads = WFLG_DRAGBAR | WFLG_DEPTHGADGET | WFLG_SIZEGADGET | (c->title_on ? 0 : WFLG_CLOSEGADGET);
+    c->wflags = (c->wflags | c->border_bits) & ~WFLG_BORDERLESS;
+    c->border_bits = (UWORD)(on ? 0 : c->wflags & gads);
+    if (!on)
         c->wflags = (c->wflags & ~gads) | WFLG_BORDERLESS;
-    }
 }
 
 static void parse_spec(con *c, const char *s)
@@ -1895,6 +1898,7 @@ static void parse_spec(con *c, const char *s)
                 WFLG_ACTIVATE | WFLG_SMART_REFRESH;
     c->sbar_on = 1; /* a sizable window shows its scroll bar unless the profile hides it */
     c->border_on = 1;
+    c->title_on = 0; /* window-title default off: with the border off, a bare window */
     for (;;) {
         int n = 0;
         const char *rest;
@@ -2056,8 +2060,8 @@ static void parse_spec(con *c, const char *s)
     c->spec_fg = c->w.fg_rgb;
     c->spec_bg = c->w.bg_rgb;
     apply_profile(c); /* the profile's values, under the spec's own options */
-    if (!c->border_on)
-        border_flags(c, 0); /* window-border = off: as NOBORDER; a spec's NOBORDER stays either way */
+    if (!c->border_on && !(c->wflags & WFLG_BORDERLESS))
+        border_flags(c, 0); /* window-border = off: as NOBORDER; a spec's NOBORDER (and its CLOSE) stays either way */
 }
 
 static void le_out(void *u, const unsigned char *b, long n);
@@ -2131,7 +2135,7 @@ static const struct NewMenu menu_help[MENU_HELP_ITEMS] = {
  * pick changes the window only -- Prefs keeps the profile. MutualExclude
  * bits are the item's place in its submenu. KingCON's .info and cache
  * switches are in its Complete menu. */
-#define MENU_SET_ITEMS 70
+#define MENU_SET_ITEMS 71
 static const struct NewMenu menu_set[MENU_SET_ITEMS] = {
     { NM_TITLE, (STRPTR)"Settings", 0, 0, 0, 0 },
     { NM_ITEM, (STRPTR)"Font...", 0, 0, 0, (APTR)MENU_SET_FONT },
@@ -2176,6 +2180,7 @@ static const struct NewMenu menu_set[MENU_SET_ITEMS] = {
     { NM_ITEM, (STRPTR)"Reflow text", 0, CHECKIT | MENUTOGGLE, 0, (APTR)MENU_SET_REFLOW },
     { NM_ITEM, (STRPTR)"Scroll bar", 0, CHECKIT | MENUTOGGLE, 0, (APTR)MENU_SET_SCROLLBAR },
     { NM_ITEM, (STRPTR)"Window border", 0, CHECKIT | MENUTOGGLE, 0, (APTR)MENU_SET_BORDER },
+    { NM_ITEM, (STRPTR)"Window title bar", 0, CHECKIT | MENUTOGGLE, 0, (APTR)MENU_SET_TITLEBAR },
     { NM_ITEM, (STRPTR)"Backspace key sends", 0, 0, 0, 0 },
     { NM_SUB, (STRPTR)"Delete", 0, CHECKIT, 2, (APTR)MENU_SET_BS_DEL },
     { NM_SUB, (STRPTR)"Backspace", 0, CHECKIT, 1, (APTR)MENU_SET_BS_BS },
@@ -2237,6 +2242,7 @@ static int menu_checked(const con *c, LONG id)
     case MENU_SET_REFLOW: return c->w.reflow;
     case MENU_SET_SCROLLBAR: return c->sbar_on;
     case MENU_SET_BORDER: return !(c->wflags & WFLG_BORDERLESS);
+    case MENU_SET_TITLEBAR: return c->title_on;
     case MENU_SET_BS_DEL: return !c->w.backspace_bs;
     case MENU_SET_BS_BS: return c->w.backspace_bs;
     case MENU_SET_AMIGA_KEYS: return c->w.amiga_keys;
@@ -2456,6 +2462,7 @@ static void window_fields(con *c, prefs_fields *f)
     f->music = c->w.music != 0;
     f->scrollbar = c->sbar_on != 0;
     f->win_border = c->border_on != 0;
+    f->win_title = c->title_on != 0;
     f->completion = c->kingcon ? PREFS_COMPLETE_KINGCON : PREFS_COMPLETE_UNIX;
     f->backspace_bs = c->w.backspace_bs != 0;
     f->amiga_keys = c->w.amiga_keys != 0;
@@ -2892,6 +2899,7 @@ static void profile_switch(con *c, int k)
     c->w.fontname[0] = 0; /* apply_profile sets it only when empty */
     c->sbar_on = 1;
     c->border_on = !(c->wflags & WFLG_BORDERLESS); /* no window-border key: the window keeps what it has */
+    c->title_on = !c->border_on && (c->wflags & WFLG_CLOSEGADGET); /* likewise its title bar */
     apply_profile(c);
     c->border_want = !c->is_tab; /* the profile's border, live: screen_pending reopens only on a change */
     if (!c->is_tab)
@@ -2983,7 +2991,11 @@ static int menu_setting(con *c, LONG id, int on)
         tab_command(c, MENU_SET_SCROLLBAR); /* the window's: its owner shows or hides it */
         break;
     case MENU_SET_BORDER:
-        c->border_on = on;
+    case MENU_SET_TITLEBAR:
+        if (id == MENU_SET_BORDER)
+            c->border_on = on;
+        else
+            c->title_on = on;
         c->border_want = 1; /* after the IDCMP loop has replied its messages (the window goes) */
         break;
     case MENU_SET_BS_DEL: c->w.backspace_bs = 0; restyle = 1; break;
@@ -3737,24 +3749,30 @@ static int border_switch(con *c)
 {
     struct Screen *scr;
     struct Window *win, *old = c->own_win;
+    ULONG of = c->wflags;
+    UWORD ob = c->border_bits;
     if (!old || !c->w.t)
         return 0;
-    if (!(old->Flags & WFLG_BORDERLESS) == !!c->border_on)
+    border_flags(c, c->border_on);
+    if (!((c->wflags ^ old->Flags) & (WFLG_BORDERLESS | WFLG_CLOSEGADGET)))
         return 1;
-    if (c->is_tab || c->foreign || tabslot_all(c->slots, c->ntabs) >= 2 || c->own_screen == 2)
+    if (c->is_tab || c->foreign || tabslot_all(c->slots, c->ntabs) >= 2 || c->own_screen == 2) {
+        c->wflags = of;
+        c->border_bits = ob;
         return 0;
+    }
     c->wb_box[0] = old->LeftEdge; /* create_window reopens at the box the user left it in */
     c->wb_box[1] = old->TopEdge;
     c->wb_box[2] = old->Width;
     c->wb_box[3] = old->Height;
     c->wb_box_on = 1;
     window_unbind(c);
-    border_flags(c, c->border_on);
     scr = lock_screen(c);
     win = scr ? create_window(c, scr) : 0;
     if (!win) {
-        border_flags(c, !c->border_on); /* back as it was */
-        c->border_on = !c->border_on;
+        c->wflags = of; /* back as it was */
+        c->border_bits = ob;
+        c->border_on = !(of & WFLG_BORDERLESS);
         win = scr ? create_window(c, scr) : 0;
     }
     if (!win) {

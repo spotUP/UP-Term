@@ -41,6 +41,7 @@ typedef struct prefs_fields {
     int bell;       /* PREFS_BELL_* */
     int blink, bold, meta_alt, copy_sel, wheel, reflow, music; /* 0 / 1 */
     int scrollbar;  /* the scroll bar in a sizable window's border (default on) */
+    int win_title; /* window-title: with the border off, the title bar (close gadget) stays (default off: a bare window) */
     int win_border; /* window-border: the window's border, title bar and gadgets (default on; off: the text gets the whole window) */
     int completion; /* PREFS_COMPLETE_* */
     int screen;     /* PREFS_SCREEN_*: screen = workbench | own | fullscreen */

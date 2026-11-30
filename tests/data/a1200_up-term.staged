@@ -74,3 +74,4 @@ outline-blend-dest = on
 split-restore = off
 rip = auto
 window-border = on
+window-title = off

@@ -47,6 +47,9 @@ static const slash_value v_scrollbar[] = {
 static const slash_value v_border[] = {
     { "on", MENU_SET_BORDER, 1 }, { "off", MENU_SET_BORDER, 0 }, { 0, 0, 0 }
 };
+static const slash_value v_titlebar[] = {
+    { "on", MENU_SET_TITLEBAR, 1 }, { "off", MENU_SET_TITLEBAR, 0 }, { 0, 0, 0 }
+};
 static const slash_value v_completion[] = {
     { "unix", MENU_SET_UNIX, 1 }, { "kingcon", MENU_SET_KINGCON, 1 }, { 0, 0, 0 }
 };
@@ -155,6 +158,7 @@ static const slash_def table[] = {
     { "term", SL_ARG, SLASH_TERM, 1, 0, "NAME | none",
       "TERM for programs vsh starts here (vtcon, xterm-256color, screen-256color)" },
     { "theme", SL_ARG, SLASH_THEME, 0, 0, "[NAME]", "a colour theme (no name: a list, Up/Down and Enter)" },
+    { "titlebar", SL_CHOICE, 0, 0, v_titlebar, "on | off", "with the border off, the title bar and close gadget (off: a bare window)" },
     { "tutorial", SL_ACTION, MENU_TUTORIAL, 0, 0, "", "the shell tutorial, in a new tab" },
     { "wheel", SL_CHOICE, 0, 0, v_wheel, "scroll | ignore", "the mouse wheel moves the scrollback" }
 };
