@@ -1354,11 +1354,14 @@ static void test_which_from_gtype(void)
             CHECK_INT(w == 50 && h == 20, 1);
             flat_frame_size(1, 0, 0, 30, 12, &w, &h);
             CHECK_INT(w == 30 && h == 12, 1);
-            CHECK_INT(flat_button_gadget(&img, &img, &img), 1);               /* button / cycle: render == select == frame */
-            CHECK_INT(flat_button_gadget(&img, 0, &img), 0);                  /* slider / string: no select image */
-            CHECK_INT(flat_button_gadget(&img, &other, &img), 0);
-            CHECK_INT(flat_button_gadget(&other, &other, &img), 0);           /* another gadget's image */
-            CHECK_INT(flat_button_gadget(0, 0, 0), 0);
+            CHECK_INT(flat_button_gadget(&img, &img, &img, 0), 1);            /* button / cycle: render == select == frame */
+            CHECK_INT(flat_button_gadget(&img, 0, &img, 0), 0);               /* slider / string: no select image */
+            CHECK_INT(flat_button_gadget(&img, 0, &img, 1), 1);               /* 3.1 EasyRequest frbutton: no select image */
+            CHECK_INT(flat_button_gadget(&img, &other, &img, 1), 0);
+            CHECK_INT(flat_button_gadget(&img, &other, &img, 0), 0);
+            CHECK_INT(flat_button_gadget(&other, &other, &img, 0), 0);        /* another gadget's image */
+            CHECK_INT(flat_button_gadget(&other, 0, &img, 1), 0);
+            CHECK_INT(flat_button_gadget(0, 0, 0, 1), 0);
             /* PALETTE-CYCLE-FLAT: rig 12 Palette 40.2 "Multicolor Settings" cycle, bool gadget 315,17 293x14 */
             CHECK_INT(flat_cycle_frame(0x0001, 0x0001, 315, 17, 293, 14, 315, 17, 293, 14), 1);
             CHECK_INT(flat_cycle_frame(0x1001, 0x0001, 315, 17, 293, 14, 315, 17, 293, 14), 1);   /* GTYP_GADTOOLS bit set */

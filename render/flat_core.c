@@ -758,6 +758,12 @@ void flat_gh_text(flat_gh *g, const void *surf, const void *task, int cx, int cy
     }
 }
 
+int flat_checker_fill(int ptsz, unsigned p0, unsigned p1)
+{
+    p0 &= 0xFFFF; p1 &= 0xFFFF;
+    return ptsz == 1 && (p0 == 0xAAAA || p0 == 0x5555) && (p0 ^ p1) == 0xFFFF;
+}
+
 int flat_ghost_custom(int ptsz, int custom_disabled, int gx, int gy, int gw, int gh, int x0, int y0, int x1, int y1)
 {
     if (!ptsz || !custom_disabled || gw <= 0 || gh <= 0)
@@ -1121,9 +1127,9 @@ void flat_frame_size(int draw_frame, int dim_w, int dim_h, int img_w, int img_h,
     *h = draw_frame && dim_h ? dim_h : img_h;
 }
 
-int flat_button_gadget(const void *gadget_render, const void *select_render, const void *image)
+int flat_button_gadget(const void *gadget_render, const void *select_render, const void *image, int plain_button)
 {
-    return image && gadget_render == image && select_render == image;
+    return image && gadget_render == image && (select_render == image || (!select_render && plain_button));
 }
 
 int flat_cycle_frame(unsigned gadget_type, unsigned activation, int gx, int gy, int gw, int gh, int fx, int fy, int fw, int fh)

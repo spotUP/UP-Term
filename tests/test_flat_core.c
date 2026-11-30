@@ -877,6 +877,12 @@ static void test_disabled_button_dim_fill(void)
     CHECK_INT(flat_gh_match(&s, &g, &a, &c1, 2, 12, 22, 20, 30) != 0, 1);
     CHECK_INT(flat_gh_match(&s, &g, &a, &c1, 0, 10, 20, 49, 39) == 0, 1);
     /* PALETTE-G17-GHOST: Palette G17 315,147 293x20 */
+    CHECK_INT(flat_checker_fill(1, 0xAAAA, 0x5555), 1);   /* PATINA-REQ-DITHER-16COL: the 3.1 sysreq checker */
+    CHECK_INT(flat_checker_fill(1, 0x5555, 0xAAAA), 1);
+    CHECK_INT(flat_checker_fill(1, 0x8888, 0x2222), 0);   /* ghost dither */
+    CHECK_INT(flat_checker_fill(0, 0xAAAA, 0x5555), 0);   /* size 0: a dotted line */
+    CHECK_INT(flat_checker_fill(2, 0xAAAA, 0x5555), 0);
+    CHECK_INT(flat_checker_fill(1, 0xAAAA, 0xAAAA), 0);
     CHECK_INT(flat_ghost_custom(1, 1, 315, 147, 293, 20, 315, 147, 607, 166), 1);
     CHECK_INT(flat_ghost_custom(1, 1, 315, 147, 293, 20, 317, 148, 605, 165), 1);   /* inset ghost */
     CHECK_INT(flat_ghost_custom(0, 1, 315, 147, 293, 20, 315, 147, 607, 166), 0);   /* solid fill: not a ghost */

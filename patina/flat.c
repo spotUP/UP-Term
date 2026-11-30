@@ -916,6 +916,16 @@ ULONG c2_disp_stk(void *caller_return, struct Hook *h, Object *obj, Msg msg)
 /* ---- FLAT-C8: the frameiclass dispatcher. Under flat pens (shine == background) the stock bevel leaves its shadow half
  * as a one-sided right/bottom L; flat_frame_decide says draw flat, flat_frame_draw paints the box fill and a full 1 px outline instead. Every other
  * call goes to the saved routine with the arguments as received. */
+static int gadget_class_has(struct Gadget *g, const char *id, int cap);
+
+/* PATINA-REQ-DITHER-16COL: a bool gadget or a buttongclass one (the 3.1 EasyRequest's frbuttonclass button: frame render, no select
+ * image), the flat_button_gadget plain_button flag. String and prop gadgets are neither. */
+static int plain_button(struct Gadget *g)
+{
+    UWORD t = g->GadgetType & GTYP_GTYPEMASK;
+    return t == GTYP_BOOLGADGET || (t == GTYP_CUSTOMGADGET && gadget_class_has(g, "buttongclass", 8));
+}
+
 /* BUTTON-ROLES: collect the window's button gadgets (render == select == frame, as flat_button_gadget) in gadget coordinates and let
  * flat_button_role decide for the one drawn through obj. Gadgets with relative flags keep their raw offsets (unresolved). */
 static int role_of(struct RastPort *rp, Object *obj)
@@ -926,7 +936,7 @@ static int role_of(struct RastPort *rp, Object *obj)
     struct Gadget *g;
     int n = 0, found = 0, i;
     for (g = win ? win->FirstGadget : NULL, i = 0; g && i < 64 && n < 32; g = g->NextGadget, i++) {
-        if (!g->GadgetRender || g->GadgetRender != g->SelectRender)
+        if (!flat_button_gadget(g->GadgetRender, g->SelectRender, g->GadgetRender, plain_button(g)))
             continue;
         {   /* S56-CYCLE-PLAIN: only push buttons take part in the row; a cycle gadget keeps the plain pen_button fill */
             struct IntuiText *it = g->GadgetText;
@@ -971,7 +981,7 @@ static struct Gadget *gadget_of_image(struct RastPort *rp, Object *obj)
     struct Gadget *g;
     int n;
     for (g = win ? win->FirstGadget : NULL, n = 0; g && n < 64; g = g->NextGadget, n++)
-        if (flat_button_gadget(g->GadgetRender, g->SelectRender, obj))
+        if (flat_button_gadget(g->GadgetRender, g->SelectRender, obj, plain_button(g)))
             return g;
     return NULL;
 }
@@ -3133,6 +3143,26 @@ static int rf_ghost_custom(flatshared *r, struct RastPort *rp, struct Window *w,
     return 1;
 }
 
+/* PATINA-REQ-DITHER-16COL (owner 2026-11-30, rig 5 KS 3.1 depth 4, no palette.prefs): the 3.1 system requester lays a SHINE/BACKGROUND
+ * checker over its ground. Live 3.1 pens keep SHINEPEN apart from BACKGROUNDPEN (no palette.prefs pen map at boot), so the checker
+ * shows; a flat window has no dither, the fill becomes the solid ground pen. After rf_scroller: a prop container keeps its own rule. */
+static int rf_checker(flatshared *r, struct RastPort *rp, struct Window *w, const LONG *b)
+{
+    UBYTE fg, dm, pt;
+    UWORD *pa = (UWORD *)rp->AreaPtrn;
+    if (!pa || !flat_checker_fill(rp->AreaPtSz, pa[0], pa[1]))
+        return 0;
+    fg = rp->FgPen; dm = rp->DrawMode; pt = rp->AreaPtSz;
+    rp->AreaPtrn = 0; rp->AreaPtSz = 0;
+    SetDrMd(rp, JAM2);
+    SetAPen(rp, (UBYTE)st_scr(r, w->WScreen)->pen_back);
+    ((rectfn)r->rsw.saved)(rp, b[0], b[1], b[2], b[3], (struct Library *)GfxBase);
+    SetAPen(rp, fg);
+    SetDrMd(rp, dm);
+    rp->AreaPtrn = pa; rp->AreaPtSz = pt;
+    return 1;
+}
+
 void flat_rf_c(struct RastPort *rp, LONG x0, LONG y0, LONG x1, LONG y1, ULONG ret)
 {
     flatshared *r = g_r;
@@ -3178,7 +3208,7 @@ void flat_rf_c(struct RastPort *rp, LONG x0, LONG y0, LONG x1, LONG y1, ULONG re
         rf_strfill(r, rp, b);
     if (on && rf_gbox(r, rp, b))
         return;
-    if (on && w && rom && (rf_disabled(r, rp, w, b) || rf_scroller(r, rp, w, b)))
+    if (on && w && rom && (rf_disabled(r, rp, w, b) || rf_scroller(r, rp, w, b) || rf_checker(r, rp, w, b)))
         return;
     if (on && r->st.pen_outline && w && !(w->Flags & WFLG_BORDERLESS) && rom && (rf_edge(r, rp, w, b) || rf_side(r, rp, w, b) || rf_inner(r, rp, w, b)))
         return;

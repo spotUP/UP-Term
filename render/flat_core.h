@@ -561,6 +561,10 @@ int flat_knob_pen(const flat_state *s, int depth);
  * no pattern, no record of that surface and task containing the rect). */
 /* PALETTE-G17-GHOST (owner 2026-11-25): 1 when a patterned fill x0,y0..x1,y1 (ptsz = rp->AreaPtSz) is the ghost dither over a
  * disabled custom gadget's box gx,gy gw x gh: every edge within 2 px of the box edge, in or out. Any caller (GadTools ghosts its own). */
+/* PATINA-REQ-DITHER-16COL (owner 2026-11-30, KS 3.1, 16 colours, no palette.prefs): 1 when a patterned fill is a two-row
+ * checker (ptsz = rp->AreaPtSz 1, words p0/p1 complementary 0xAAAA/0x5555), the stock SHINE/BACKGROUND dither the 3.1 system
+ * requester lays over its ground. A ghost (0x8888/0x2222) or a dotted line is no checker. */
+int flat_checker_fill(int ptsz, unsigned p0, unsigned p1);
 int flat_ghost_custom(int ptsz, int custom_disabled, int gx, int gy, int gw, int gh, int x0, int y0, int x1, int y1);
 const flat_gbox *flat_gh_match(const flat_state *s, const flat_gh *g, const void *surf, const void *task, int ptsz, int x0, int y0, int x1, int y1);
 
@@ -677,7 +681,9 @@ void flat_frame_size(int draw_frame, int dim_w, int dim_h, int img_w, int img_h,
 
 /* FLAT-BUTTON-FILL, 3.1 (frameiclass does not answer OM_GET): is this window gadget a button or cycle drawn by image? GadTools
  * BUTTON and CYCLE have GadgetRender == SelectRender == the frame; STRING, LISTVIEW, SLIDER have no select image. */
-int flat_button_gadget(const void *gadget_render, const void *select_render, const void *image);
+int flat_button_gadget(const void *gadget_render, const void *select_render, const void *image, int plain_button);
+/* PATINA-REQ-DITHER-16COL: plain_button = the gadget is a bool or buttongclass gadget. The 3.1 EasyRequest button renders the
+ * frame with no select image (select_render 0); such a gadget is a button too. A STRING or SLIDER is never plain_button. */
 /* PALETTE-CYCLE-FLAT: 3.1 GadTools CYCLE_KIND draws its frameiclass bevel from inside its own image (the frame is not the gadget's
  * render == select image, so flat_button_gadget misses it and the frame drew edges only: no ground, square ring). 1 when the
  * unanswered frame box is exactly the box of a GTYP_BOOLGADGET without GACT_IMMEDIATE (not a scroller arrow): fill it, role PLAIN. */
