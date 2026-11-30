@@ -128,6 +128,8 @@ struct vr_dither {
     ULONG tmpl_size;
 };
 
+struct vr_hc;
+
 typedef struct vr_render {
     struct Window *win;
     struct RastPort *rp;
@@ -177,11 +179,13 @@ typedef struct vr_render {
     UBYTE dither_on;      /* W-T9: a screen of few pens dithers colours no pen shows closely (1, default); 0 the nearest pen only */
     UBYTE pad_extend;     /* W-T14: the strips beside the grid take their nearest edge cell's colour (0: the window background) */
     UBYTE pad_dirty;      /* cells were drawn since the strips were extended */
-    UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
     WORD cursor_x, cursor_y;
     BYTE cursor_drawn;
     BYTE cursor_colorful;  /* the cursor cell was filled with the profile colour */
     BYTE cursor_hollow;    /* NS3.4: another pane of the window has the keys: a block cursor is its outline */
+    UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
+    struct vr_hc *hc;      /* HappyCursor (its port API, render/happycursor.h) draws this cursor: its message
+                            * and state, made by the drawing task on the first message (0: none yet) */
     ULONG cursor_ink;      /* the profile's cursor colour (a pen, or VR_INK_RGB on
                               * true colour), or VR_KEEP: the inverted cell */
     ULONG sel_ink[2];      /* the profile's selection foreground and background: a
