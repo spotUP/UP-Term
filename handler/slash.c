@@ -44,6 +44,9 @@ static const slash_value v_wheel[] = {
 static const slash_value v_scrollbar[] = {
     { "show", MENU_SET_SCROLLBAR, 1 }, { "hide", MENU_SET_SCROLLBAR, 0 }, { 0, 0, 0 }
 };
+static const slash_value v_border[] = {
+    { "on", MENU_SET_BORDER, 1 }, { "off", MENU_SET_BORDER, 0 }, { 0, 0, 0 }
+};
 static const slash_value v_completion[] = {
     { "unix", MENU_SET_UNIX, 1 }, { "kingcon", MENU_SET_KINGCON, 1 }, { 0, 0, 0 }
 };
@@ -90,6 +93,7 @@ static const slash_def table[] = {
     { "bell", SL_CHOICE, 0, 0, v_bell, "none | beep | visual", "the bell" },
     { "bg", SL_ARG, SLASH_BG, 1, 0, "RRGGBB | none", "the background colour" },
     { "bold-bright", SL_CHOICE, 0, 0, v_bold, "on | off", "bold text takes the bright colours (xterm)" },
+    { "border", SL_CHOICE, 0, 0, v_border, "on | off", "the window's border, title bar and gadgets (off: the text gets the whole window)" },
     { "claude", SL_ACTION, MENU_CLAUDE, 0, 0, "", "Claude, in a new tab" },
     { "clear", SL_CHOICE, 0, 0, v_clear, "screen | scrollback", "clear the screen or the scrollback" },
     { "colors", SL_ARG, SLASH_COLORS, 1, 0, "rgb | 256 | 16 | none",

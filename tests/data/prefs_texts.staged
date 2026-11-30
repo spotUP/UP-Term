@@ -32,6 +32,7 @@ wheel = scroll
 reflow = on
 ansi-music = on
 scrollbar = show
+window-border = on
 completion = unix
 kingcon-info = hide
 kingcon-cache = on
