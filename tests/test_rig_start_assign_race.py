@@ -18,11 +18,21 @@ GO_DONE = GO_EARLY + "XCON mounted\nUP-Term shadows done\nassigns done\n"
 
 
 class GoAssignsDone(unittest.TestCase):
-    def test_only_gos_own_line_counts(self):
-        self.assertFalse(rig.go_assigns_done(""))
-        self.assertFalse(rig.go_assigns_done(GO_EARLY), "the early-LIBS line is not go's assigns")
-        self.assertTrue(rig.go_assigns_done(GO_DONE))
-        self.assertTrue(rig.go_assigns_done(GO_DONE + "wasabid started\n"))
+    def test_both_markers_count(self):
+        with tempfile.TemporaryDirectory() as d:
+            boot = pathlib.Path(d)
+            self.assertFalse(rig.go_assigns_done(boot))
+            (boot / "assigns.done").write_text("done\n")
+            self.assertFalse(rig.go_assigns_done(boot), "go's assigns without the shadow pass")
+            (boot / "shadows.done").write_text("done\n")
+            self.assertTrue(rig.go_assigns_done(boot))
+
+    def test_scripts_write_the_markers_and_the_boot_clears_them(self):
+        self.assertIn('Echo >BOOTX:assigns.done "done"', rig.GO)
+        self.assertIn('Echo >BOOTX:shadows.done "done"', rig.SHADOWS_UP_SCRIPT)
+        st = rig.STARTUP
+        self.assertLess(st.index("C:Delete >NIL: BOOTX:assigns.done"), st.index("C:Execute BOOTX:go"))
+        self.assertLess(st.index("C:Delete >NIL: BOOTX:shadows.done"), st.index("C:Execute BOOTX:go"))
 
 
 class StartWaitsForAssigns(unittest.TestCase):
@@ -47,6 +57,9 @@ class StartWaitsForAssigns(unittest.TestCase):
                     cls.polls += 1
                     log.parent.mkdir(parents=True, exist_ok=True)
                     log.write_text(GO_DONE if cls.polls >= 4 else GO_EARLY)
+                    if cls.polls >= 4:
+                        for m in rig.BOOT_MARKERS:
+                            (log.parent / m).write_text("done\n")
                     # start deletes boot.console before the boot; BOOTX:bootcap writes its marker line (the up gate)
                     log.with_name("boot.console").write_text(rig.BOOT_CONSOLE_MARKER + "\n")
 

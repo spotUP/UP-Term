@@ -34,8 +34,8 @@ class GoHasNoShadowCopy(unittest.TestCase):
         self.assertNotIn("Mount XCON", rig.GO)
 
     def test_boot_ready_needs_the_shadow_pass(self):
-        self.assertFalse(rig.go_assigns_done("go started\nassigns done\n"))
-        self.assertTrue(rig.go_assigns_done("go started\nXCON mounted\nUP-Term shadows done\nassigns done\n"))
+        s = rig.SHADOWS_UP_SCRIPT
+        self.assertLess(s.index("C:Mount >NIL: XCON:"), s.index('Echo >BOOTX:shadows.done "done"'))
 
 
 if __name__ == "__main__":

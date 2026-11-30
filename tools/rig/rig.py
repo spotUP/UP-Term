@@ -197,6 +197,12 @@ DH0:C/Assign >NIL: DEVS: DH0:Devs
 DH0:C/Assign >NIL: FONTS: DH0:Fonts
 DH0:C/Assign >NIL: VTC: VTCX:
 Echo >BOOTX:boot.log "boot started"
+If EXISTS BOOTX:assigns.done
+  C:Delete >NIL: BOOTX:assigns.done QUIET
+EndIf
+If EXISTS BOOTX:shadows.done
+  C:Delete >NIL: BOOTX:shadows.done QUIET
+EndIf
 C:Run >NIL: C:Execute BOOTX:go
 BOOTX:bootcap BOOTX:boot.console C:Execute DH0:S/Startup-Sequence
 EndCLI >NIL:
@@ -460,6 +466,7 @@ If NOT WARN
     EndIf
   EndIf
   Echo >>BOOTX:boot.log "UP-Term shadows done"
+  Echo >BOOTX:shadows.done "done"
 EndIf
 C:Resident >NIL: Copy REMOVE
 """
@@ -637,6 +644,7 @@ If NOT WARN
   EndIf
 EndIf
 Echo >>BOOTX:boot.log "assigns done"
+Echo >BOOTX:assigns.done "done"
 Run >NIL: SYS:System/RexxMast
 %(wasabid_start)s
 Echo >>BOOTX:boot.log "wasabid started"
@@ -2594,14 +2602,16 @@ def boot_console_errors(text):
     the Workbench opened) that are AmigaDOS error shapes (BOOT_CONSOLE_ERRORS)."""
     return [l.strip() for l in text.splitlines() if any(e in l.lower() for e in BOOT_CONSOLE_ERRORS)]
 
-def go_assigns_done(text):
-    """BOOTX:go has made the rig's assigns: its own "assigns done" line is in boot.log. go runs beside the
-    Startup-Sequence (Run >NIL: C:Execute BOOTX:go), while the early S:User-Startup block (BOOTX:wasabid-up) starts
-    wasabid on its own, so wasabid can answer before go reaches its assigns. start took that first answer as "up" and
-    failed "the boot lacks the assigns ETC" on a boot whose log said "assigns done" a moment later (rig 68, fresh
-    folder, RIG-START-ASSIGN-RACE 2026-11-03). Exact line: the early-LIBS line also ends in "assigns done"."""
-    lines = [l.strip() for l in text.splitlines()]
-    return "assigns done" in lines and "UP-Term shadows done" in lines   # the shadow pass (S:User-Startup) mounts XCON: last
+BOOT_MARKERS = ("assigns.done", "shadows.done")   # one writer each: BOOTX:go, the S:User-Startup shadow pass
+
+def go_assigns_done(boot):
+    """BOOTX:go has made the rig's assigns and the shadow pass (S:User-Startup) has mounted XCON: (its last step):
+    both marker files are in the boot drawer. go runs beside the Startup-Sequence (Run >NIL: C:Execute BOOTX:go),
+    while the early S:User-Startup block (BOOTX:wasabid-up) starts wasabid on its own, so wasabid can answer before
+    go reaches its assigns (rig 68, RIG-START-ASSIGN-RACE 2026-11-03). Not boot.log lines: go and the shadow pass
+    append to boot.log at once, and an append that lands on the same end offset overwrites the other's line ("env
+    ok" over "UP-Term" left " shadows done", rig 5 hung, RIG-BOOTLOG-APPEND-RACE 2026-11-30)."""
+    return all((boot / m).exists() for m in BOOT_MARKERS)
 
 def boot_frozen(text, since_change, elapsed):
     """The boot is dead: BOOTX:go started and boot.log gained nothing for BOOT_STALL s, or BOOT_CAP passed.
@@ -2910,6 +2920,8 @@ def _start(retries):
     log = RIG / "boot/boot.log"
     if log.exists():
         log.unlink()
+    for m in BOOT_MARKERS:
+        (RIG / "boot" / m).unlink(missing_ok=True)
     (RIG / "boot/boot.console").unlink(missing_ok=True)
     with phase("boot_device_check"):
         boot_device_check()   # no boot device = an emulator on the insert-disk screen; refuse before launching either one
@@ -2944,7 +2956,7 @@ def _start(retries):
         if gone:
             sys.exit(gone)
         text = log.read_text() if log.exists() else ""
-        if go_assigns_done(text) and status(quiet=True):
+        if go_assigns_done(RIG / "boot") and status(quiet=True):
             print("up")
             phase_note("boot-until-wasabid-up", t0)
             t_post = time.time()
