@@ -344,11 +344,17 @@ static int dk_live_palette(const unsigned char *pal, long len)
     struct GfxBase *GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
     struct Screen *scr = IntuitionBase && GfxBase ? ipd_lock_wb_screen() : 0;
     if (scr) {
+        int src[4] = { 0, 1, 2, 3 };
+        struct DrawInfo *dri = GetScreenDrawInfo(scr);
         depth = scr->RastPort.BitMap->Depth;
         cnt = depth >= 8 ? 256 : 1 << depth;
+        if (dri) { /* PATINA-EASYREQ-PENS: the colours follow the DrawInfo pens in force, not the pen map the file names */
+            desk_live_pen_src(pal, len, depth, dri->dri_Pens, (int)dri->dri_NumPens, src);
+            FreeScreenDrawInfo(scr, dri);
+        }
         GetRGB32(scr->ViewPort.ColorMap, 0, (ULONG)cnt, tab + 1);   /* pens the file has no entry for keep their colour */
         for (i = 0; i < cnt; i++) {
-            long c = desk_palette_rgb(pal, len, i, depth);
+            long c = desk_palette_rgb(pal, len, i < 4 ? src[i] : i, depth);
             if (c < 0)
                 continue;
             tab[1 + 3 * i] = ((c >> 16) & 255) * 0x01010101UL;

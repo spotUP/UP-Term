@@ -81,6 +81,39 @@ static int golden_same(const unsigned char *out, const unsigned char *gold)
     return !memcmp(a, gold, DK_PALETTE_SIZE);
 }
 
+/* PATINA-EASYREQ-PENS: live palette puts the text colour on the TEXTPEN in force. 3.1 boots with no palette.prefs, so DrawInfo keeps
+ * Intuition's default pens (TEXT 1, BACKGROUND 0, FILL 3); placing the desk file's colours by pen number put muted on TEXTPEN (rig 5). */
+static void test_desk_live_pen_src(void)
+{
+    static unsigned char out[BUF_MAX];
+    unsigned char pens[DK_SLOTS];
+    unsigned short live[DK_SLOTS] = { 0, 1, 1, 2, 1, 3, 1, 0, 2, 1, 2, 1, 0 }, same[DK_SLOTS];
+    int src[4], i, depth;
+    gtheme t;
+    long n;
+    probe_theme(&t);
+    desk_pens(pens);
+    n = desk_palette(&t, 8, pens, out, sizeof out);
+    for (depth = 2; depth <= 4; depth += 2) {
+        CHECK_INT(desk_live_pen_src(out, n, depth, live, DK_SLOTS, src), 1);
+        CHECK_INT(src[live[DK_TEXT]], desk_pen_fold(pens[DK_TEXT], 4));             /* fg on TEXTPEN 1 */
+        CHECK_INT(src[live[DK_BACKGROUND]], desk_pen_fold(pens[DK_BACKGROUND], 4));
+        CHECK_INT(src[live[DK_FILL]], desk_pen_fold(pens[DK_FILL], 4));
+        CHECK_INT(src[0] + src[1] + src[2] + src[3], 6);                           /* a permutation of 0-3 */
+    }
+    /* the pens in force are the file's own: identity */
+    for (i = 0; i < DK_SLOTS; i++)
+        same[i] = (unsigned short)desk_pen_fold(pens[i], 4);
+    CHECK_INT(desk_live_pen_src(out, n, 3, same, DK_SLOTS, src), 0);
+    for (i = 0; i < 4; i++)
+        CHECK_INT(src[i], i);
+    /* no file, too few live pens, 1 plane: identity */
+    CHECK_INT(desk_live_pen_src(0, 0, 3, live, DK_SLOTS, src), 0);
+    CHECK_INT(desk_live_pen_src(out, n, 3, live, DK_FILL, src), 0);
+    CHECK_INT(desk_live_pen_src(out, n, 1, live, DK_SLOTS, src), 0);
+    CHECK_INT(src[1], 1);
+}
+
 static void test_desk_palette(void)
 {
     static unsigned char gold[BUF_MAX], out[BUF_MAX], out4[BUF_MAX];
@@ -2429,6 +2462,7 @@ void suite_desk(void)
 {
     test_desk_icons_state();
     test_desk_palette();
+    test_desk_live_pen_src();
     test_desk_palette_flat();
     test_desk_filename_pen();
     test_desk_live_baseline_ignores_menu();

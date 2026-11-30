@@ -596,6 +596,50 @@ long desk_palette_rgb(const unsigned char *cur, long curlen, int pen, int depth)
     return ((long)cur[e + 2] << 16) | ((long)cur[e + 4] << 8) | (long)cur[e + 6];
 }
 
+/* PATINA-EASYREQ-PENS: which file pen (0-3) gives its colour to each live pen 0-3 when the colours go on live (dk_live_palette) and the
+ * DrawInfo pens in force are not the ones the file names. 3.1 boots with no ENV:Sys/palette.prefs, so Intuition's default pens hold
+ * (TEXT 1, BACKGROUND 0, FILL 3) while the file says TEXT 2: placing by pen number put the muted colour on TEXTPEN (1.06:1, rig 5).
+ * The TEXT, BACKGROUND and FILL colours follow the live pens; the other pens take the left-over colours in order. src[i] = file pen
+ * for live pen i. Returns 1 when that differs from identity; 0 (src identity) when it matches, or the file, the live pens or depth
+ * leave nothing to remap safely. */
+int desk_live_pen_src(const unsigned char *pal, long len, int depth, const unsigned short *live, int nlive, int src[4])
+{
+    static const int slot[3] = { DK_TEXT, DK_BACKGROUND, DK_FILL };
+    long pos = DK_HDR, body = -1, size, off;
+    int i, j, k, used[4] = { 0, 0, 0, 0 }, set[4] = { 0, 0, 0, 0 }, moved = 0;
+    char id[4];
+    for (i = 0; i < 4; i++)
+        src[i] = i;
+    if (!pal || !is_prefs(pal, len) || !live || nlive <= DK_FILL || depth < 2)
+        return 0;
+    while (body < 0 && next_chunk(pal, len, &pos, id, &body, &size))
+        if (memcmp(id, "PALT", 4) || size < PAL_COLORS)
+            body = -1;
+    if (body < 0)
+        return 0;
+    off = body + (depth >= 3 ? PAL_8PENS : PAL_4PENS);
+    for (j = 0; j <= DK_FILL; j++)
+        if (get16(pal + off + 2 * j) == 0xffff)
+            return 0; /* list ends before FILL: the file names no pen for a slot */
+    for (k = 0; k < 3; k++) {
+        unsigned f = get16(pal + off + 2 * slot[k]), l = live[slot[k]];
+        if (f > 3 || l > 3 || set[l] || used[f])
+            return 0;
+        src[l] = (int)f;
+        set[l] = used[f] = 1;
+    }
+    for (i = 0, j = 0; i < 4; i++)
+        if (!set[i]) {
+            while (used[j])
+                j++;
+            src[i] = j;
+            used[j] = 1;
+        }
+    for (i = 0; i < 4; i++)
+        moved |= src[i] != i;
+    return moved;
+}
+
 /* S85-FIRST-REDRAW: 1 when every pen the palette.prefs pal sets shows its colour on the live screen (rgb4 = nlive 4-bit 0x0RGB
  * entries, GetRGB4). IPrefs reads a palette notice 1.5-7 s late while it looks idle, so the colours on the screen are the only proof. */
 int desk_palette_landed(const unsigned char *pal, long len, const unsigned short *rgb4, int nlive, int depth)

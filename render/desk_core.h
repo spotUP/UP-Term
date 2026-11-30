@@ -148,6 +148,9 @@ int desk_backdrop_pen_at(int depth);
 /* FLAT-VIS-1: the screen pen the backdrop tile pen is drawn in (tile pens 4-7 land on 2^depth-8+pen: 255 on 8 planes, = the tile pen at depth <= 3) */
 int desk_backdrop_screen_pen(int depth);
 long desk_palette_rgb(const unsigned char *cur, long curlen, int pen, int depth);
+/* PATINA-EASYREQ-PENS: src[i] = the file pen whose colour goes on live pen i (0-3) so TEXT/BACKGROUND/FILL follow the DrawInfo pens in
+ * force (live[DK_SLOTS order]); 1 when not identity. */
+int desk_live_pen_src(const unsigned char *pal, long len, int depth, const unsigned short *live, int nlive, int src[4]);
 /* S85-FIRST-REDRAW: 1 when the live colours (rgb4, nlive GetRGB4 entries) show every pen the palette.prefs pal sets */
 int desk_palette_landed(const unsigned char *pal, long len, const unsigned short *rgb4, int nlive, int depth);
 long desk_palette_set_rgb(const unsigned char *cur, long curlen, int pen, int depth, uc_u32 c, unsigned char *out, long cap);
