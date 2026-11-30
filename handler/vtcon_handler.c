@@ -337,13 +337,13 @@ typedef struct con {
     struct Menu *menustrip;     /* the window's menu (GadTools), 0 without one */
     /* the scroll bar (SB1): the window owner's gadget in its right border,
      * showing the active terminal's knob (a tab's arrives by TM_KNOB) */
-    int sbar_on;                 /* the setting: profile scrollbar = show | hide, the menu */
-    int border_on;               /* the setting: profile window-border = on | off, Settings > Window border, /border */
-    int border_want;             /* screen_pending reopens the window with or without its border */
-    ULONG border_bits;           /* the gadget flags the border took away, given back when it returns */
+    UBYTE sbar_on;               /* the setting: profile scrollbar = show | hide, the menu (UBYTE: packed with the border bytes under the con size bound) */
+    UBYTE border_on;             /* the setting: profile window-border = on | off, Settings > Window border, /border */
+    UBYTE border_want;           /* screen_pending reopens the window with or without its border */
+    UBYTE knob_last_valid;       /* knob_last holds a knob (packed here, see sbar_on) */
+    UWORD border_bits;           /* the gadget flags (all in the low word) the border took away, given back when it returns */
     sbar_gad sbar;
     sbar_knob knob_last;         /* the knob the window shows, for a scroll bar turned on */
-    int knob_last_valid;
     char *menu;                  /* the last completion's names (COMPLETE_NAMES, made at the first menu) */
     int menu_len, menu_n, menu_i, menu_start;
     struct theme_menu *tm;       /* /theme's list (W30), 0 when none */
@@ -1859,7 +1859,7 @@ static void border_flags(con *c, int on)
         c->wflags = (c->wflags | c->border_bits) & ~WFLG_BORDERLESS;
         c->border_bits = 0;
     } else if (!(c->wflags & WFLG_BORDERLESS)) {
-        c->border_bits = c->wflags & gads;
+        c->border_bits = (UWORD)(c->wflags & gads);
         c->wflags = (c->wflags & ~gads) | WFLG_BORDERLESS;
     }
 }
@@ -2131,7 +2131,7 @@ static const struct NewMenu menu_help[MENU_HELP_ITEMS] = {
  * pick changes the window only -- Prefs keeps the profile. MutualExclude
  * bits are the item's place in its submenu. KingCON's .info and cache
  * switches are in its Complete menu. */
-#define MENU_SET_ITEMS 69
+#define MENU_SET_ITEMS 70
 static const struct NewMenu menu_set[MENU_SET_ITEMS] = {
     { NM_TITLE, (STRPTR)"Settings", 0, 0, 0, 0 },
     { NM_ITEM, (STRPTR)"Font...", 0, 0, 0, (APTR)MENU_SET_FONT },
