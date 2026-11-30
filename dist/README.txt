@@ -244,6 +244,14 @@ CONFIGURATION (profiles)
   A program's notification (OSC 9, OSC 777: a build finished...)
   shows in the title bar for 5 seconds.
      scrollbar = show          show | hide (the scroll bar in a sizable window's border)
+     window-border = on        on | off (off: no border, title bar or gadgets;
+                               the text gets the whole window, 80 columns of
+                               an 8 pixel font on a 640 wide screen; Settings >
+                               Window border or /border switches it live)
+     window-title = off        on | off (with the border off: on keeps the
+                               title bar and close gadget, off leaves a bare
+                               window; Settings > Window title bar or
+                               /titlebar switches it live)
      palette = 1,0x00CD00,4,0x5C5CFF
                                remap ANSI colours: index,RRGGBB pairs
 

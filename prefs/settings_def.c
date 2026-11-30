@@ -90,6 +90,12 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_SCROLLBAR, "scrollbar", 0, PG_PAGE_GENERAL, SD_CHECK, "Scroll b_ar",
       "Show the scroll bar in the window border.",
       VALS(v_hide_show), "show", SD_UPTERM, SDF_INT, FO(scrollbar), 0, NORANGE, PG_SCROLLBAR, 0, 0, 1, 0 },
+    { SDI_WINBORDER, "window-border", 0, PG_PAGE_GENERAL, SD_CHECK, "_Window border",
+      "Off: no border, title bar or gadgets; the text gets the whole window.",
+      VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(win_border), 0, NORANGE, PG_WINBORDER, 0, 0, 1, 0 },
+    { SDI_WINTITLE, "window-title", 0, PG_PAGE_GENERAL, SD_CHECK, "Window title bar",
+      "With the border off: on keeps the title bar, off leaves a bare window.",
+      VALS(v_off_on), "off", SD_UPTERM, SDF_INT, FO(win_title), 0, NORANGE, PG_WINTITLE, 0, 0, 1, 0 },
     /* Colors */
     { SDI_FG, "fg", 0, PG_PAGE_COLORS, SD_COLOUR, "_Text colour",
       "The colour of text. Click to pick one.",
@@ -385,7 +391,7 @@ int sd_conf_key_index(const char *key, const upconf *c, const char *p)
 const int sd_write_order[] = {
     SDI_FALLBACK, SDI_SCREEN, SDI_SCREEN_MODE, SDI_SCROLLBACK, SDI_ASPECT, SDI_BACKSPACE, SDI_AMIGAKEYS,
     SDI_DITHER, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
-    SDI_CURSOR, SDI_BLINK, SDI_BELL, SDI_BOLD, SDI_META, SDI_COPY, SDI_WHEEL, SDI_REFLOW, SDI_MUSIC, SDI_SCROLLBAR,
+    SDI_CURSOR, SDI_BLINK, SDI_BELL, SDI_BOLD, SDI_META, SDI_COPY, SDI_WHEEL, SDI_REFLOW, SDI_MUSIC, SDI_SCROLLBAR, SDI_WINBORDER, SDI_WINTITLE,
     SDI_COMPLETE, SDI_KC_MATCH, SDI_KC_INFO, SDI_KC_CACHE,
     /* the look */
     SDI_FONT, SDI_CURSOR_COLOUR, SDI_FG, SDI_BG, SDI_SELFG, SDI_SELBG, SDI_PALETTE

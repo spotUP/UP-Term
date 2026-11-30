@@ -316,6 +316,8 @@ static int *int_of(struct app *a, int id)
     case PG_WHEEL: return &a->f.wheel;
     case PG_COPY: return &a->f.copy_sel;
     case PG_SCROLLBAR: return &a->f.scrollbar;
+    case PG_WINBORDER: return &a->f.win_border;
+    case PG_WINTITLE: return &a->f.win_title;
     case PG_REFLOW: return &a->f.reflow;
     case PG_MUSIC: return &a->f.music;
     case PG_DITHER: return &a->f.dither;

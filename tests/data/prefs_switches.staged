@@ -29,6 +29,8 @@ outline-blend-dest = on
 split-restore = off
 rip = auto
 ansi-music = on
+window-border = on
+window-title = off
 
 
 [profile vim]

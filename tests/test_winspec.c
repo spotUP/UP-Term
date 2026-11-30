@@ -83,6 +83,18 @@ static void box(void)
     x = 0; y = 0; w = 0; h = 0;
     winspec_box(&cc, 8, 16, 0, 0, 0, 0, 640, 256, &x, &y, &w, &h);
     CHECK_INT(w == 272 && h == 144 && x == 184 && y == 56, 1);
+    /* window-border = off on the A1200 Workbench (640 wide, 8x8 font): 80 columns fit the screen whole,
+     * with the border the window shrinks to the screen and keeps 79 (632 / 8, SHELL-BORDER-TOGGLE) */
+    {
+        winspec_opts c80 = {80, 24, 0, 0, 0};
+        x = 0; y = 0; w = 0; h = 0;
+        winspec_box(&c80, 8, 8, 0, 0, 0, 0, 640, 256, &x, &y, &w, &h);
+        CHECK_INT(w, 640);
+        CHECK_INT(w / 8, 80);
+        x = 0; y = 0; w = 0; h = 0;
+        winspec_box(&c80, 8, 8, 4, 11, 4, 2, 640, 256, &x, &y, &w, &h);
+        CHECK_INT((w - 8) / 8, 79);
+    }
     /* CENTRE alone centres the spec's own size */
     x = 0; y = 0; w = 200; h = 100;
     winspec_box(&ce, 8, 16, 4, 11, 4, 2, 640, 256, &x, &y, &w, &h);
