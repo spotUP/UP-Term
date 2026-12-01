@@ -29,7 +29,7 @@ def templates(pkg_id):
         d = ROOT / 'dist'
         return (d / 'Install.installer', d / 'install.dos', d / 'Uninstall', d / 'README.txt',
                 d / 'LICENSES.txt', d / 'parts.txt')
-    a = ROOT / 'dist/addons' / pkg_id
+    a = mkinstaller.kitsize.addon_dir(pkg_id)   # up-patina's from the Patina pin (S9)
     return (a / 'Install.installer', a / 'install.dos', ROOT / 'dist/common/uninstall-addon.dos',
             a / 'README.txt', a / 'LICENSES.txt', a / 'parts.txt')
 
