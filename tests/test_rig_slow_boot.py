@@ -106,10 +106,15 @@ class StartWaitsForProgress(unittest.TestCase):
                                    + ("assigns done\nUP-Term shadows done\nwasabid started\n" if state["now"] >= 630 else ""))
                     # start deletes boot.console before the boot; BOOTX:bootcap writes its marker line (the up gate)
                     log.with_name("boot.console").write_text(rig.BOOT_CONSOLE_MARKER + "\n")
+                    if state["now"] >= 630:   # BOOTX:go and the shadow pass write their marker files (the gate, a1b9c757)
+                        for m in rig.BOOT_MARKERS:
+                            log.with_name(m).touch()
 
                 @staticmethod
                 def time():
                     return state["now"]
+
+                strftime = staticmethod(__import__("time").strftime)   # phase_note stamps start-timing.log lines
 
             class Proc:
                 DEVNULL = None
