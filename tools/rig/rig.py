@@ -2081,6 +2081,7 @@ def stage_openmui(vtc, d):
         if mark.exists():
             (ix / "muimaster.library").unlink(missing_ok=True)
             shutil.rmtree(ix / "mui", ignore_errors=True)
+            shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
             mark.unlink()
         return
     lib = openmui_check(d)
@@ -2089,6 +2090,12 @@ def stage_openmui(vtc, d):
     shutil.rmtree(ix / "mui", ignore_errors=True)
     if (lib.parent / "mui").is_dir():
         shutil.copytree(lib.parent / "mui", ix / "mui")
+    # OpenMUI loads its class files from LIBS:OpenMUI/; without them ARexx commands return rc 20
+    shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
+    if (lib.parent / "OpenMUI").is_dir():
+        shutil.copytree(lib.parent / "OpenMUI", ix / "OpenMUI")
+    else:
+        print("rig: warning: %s has no Libs/OpenMUI (old build); ARexx commands will fail" % d)
     mark.write_text(str(d))
     print("staged OpenMUI from %s into ixp6" % d)
 
