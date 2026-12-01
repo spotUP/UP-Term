@@ -15,7 +15,7 @@ import paths
 BUILD = paths.VTCON / 'build/amiga'   # this checkout's probes (idleprobe, wbfake...)
 # program -> make target that builds it: the Patina programs come from the pinned Patina source (patina split S8-c,
 # paths.PATINA_BUILD), the probes from this checkout (patina-menu needs upterm-ports built, see the Makefile)
-TARGETS = {n: str(paths.amiga_program(n).relative_to(paths.VTCON))
+TARGETS = {n: os.path.relpath(paths.amiga_program(n), paths.VTCON)   # relpath: PATINA_BUILD may sit outside vtcon
            for n in ('Patina', 'patina-menu', 'patina-gui', 'patina-index', 'wbfake', 'scrprobe',
                      'lcmdprobe', 'AmTile', 'patina-flat', 'pubscreen')}
 local_file = paths.amiga_program   # the host build of program n (tests point it at a temp dir)
