@@ -28,17 +28,23 @@ def link_lines():
     return lines
 
 
+def names(word, path):
+    # patina.mk names $(PATINA)/patina/... absolute and the pinned overlay's
+    # build/patina/<commit>/moved/render/...: the same file under a prefix
+    return word == path or word.endswith("/" + path)
+
+
 lines = link_lines()
 bad = []
 found = {}
 for user, provider in PAIRS:
-    users = [(t, w) for t, w in lines if user in w]
+    users = [(t, w) for t, w in lines if any(names(x, user) for x in w)]
     found[user] = len(users)
     if len(users) < MIN_LINES:
         bad.append("only %d link lines name %s, need %d (parser found nothing?)"
                    % (len(users), user, MIN_LINES))
     for target, words in users:
-        n = words.count(provider)
+        n = sum(names(x, provider) for x in words)
         if n == 0:
             bad.append("%s links %s without %s" % (target, user, provider))
         elif n > 1:
