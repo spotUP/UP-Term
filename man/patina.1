@@ -63,7 +63,8 @@ or
 in
 .Pa ENVARC:up-term/up-term
 (before the first section; default graphical) chooses which program Left Amiga
-+ Space and Left Amiga + K start. No shipped chord starts the other one; bind
++ Space and Left Amiga + K start.
+No shipped chord starts the other one; bind
 .Ql othermenu:root
 or
 .Ql otherviewer
@@ -86,15 +87,16 @@ the source), so a row of
 cannot name an icon.
 Window placement keys: Super plus Ctrl plus Shift plus an arrow key snaps the focused window to a half
 of the screen, Super plus Ctrl plus Shift plus 1, 2, 3 or 4 to a quarter (top left, top right, bottom left,
-bottom right) and Super plus Ctrl plus Shift plus C to the centre. Super plus an arrow key moves focus to the
-neighbouring window. Super plus Ctrl plus Shift plus H, J, K or L swaps the focused tile with its neighbour,
+bottom right) and Super plus Ctrl plus Shift plus C to the centre.
+Super plus an arrow key moves focus to the
+neighbouring window.
+Super plus Ctrl plus Shift plus H, J, K or L swaps the focused tile with its neighbour,
 and Super plus Ctrl plus Shift plus T floats or tiles the focused window (AmTile FLOAT TOGGLE).
 Super plus Left and Right no longer switch tabs; Super plus comma and period still do.
 .\" BEGIN GENERATED patina.help: do not edit, run tools/gen_patina_help.py --man
 .Sh GETTING STARTED
 Patina puts the whole Amiga under one key, called Super.
 Super is the Left Amiga key.
-.Pp
 .Bd -literal -offset indent
 Open the menu:      Super+Space
 Snap a window left: Super+Ctrl+Shift+Left
@@ -110,49 +112,56 @@ Every key above can be changed in the keymap file.
 This text then shows your new key.
 .Pp
 Tick the box below to stop this window from opening at start.
-.Pp
 .Ss The menu
-Press Super+Space to open the menu. Use the arrow keys and Return, or
-the mouse. Escape closes a level. Apps open with Super+Shift+Space. The
+Press Super+Space to open the menu.
+Use the arrow keys and Return, or
+the mouse.
+Escape closes a level.
+Apps open with Super+Shift+Space.
+The
 list of every key is on Super+K.
-.Pp
 .Ss Windows and tiling
-Windows can be snapped to a half or a corner of the screen. Snap
-left with Super+Ctrl+Shift+Left and right with Super+Ctrl+Shift+Right. Snap to the
-top left corner with Super+Ctrl+Shift+1. Centre a window with Super+Ctrl+Shift+C.
+Windows can be snapped to a half or a corner of the screen.
+Snap
+left with Super+Ctrl+Shift+Left and right with Super+Ctrl+Shift+Right.
+Snap to the
+top left corner with Super+Ctrl+Shift+1.
+Centre a window with Super+Ctrl+Shift+C.
 Bring a window to the front with Super+O, zoom or restore it
-with Super+Z. Save its position and size with Super+Ctrl+S.
-.Pp
+with Super+Z.
+Save its position and size with Super+Ctrl+S.
 .Ss Themes
 Choose Style > Patina theme from the menu to change the look of the
-whole desktop: colours, pointer, fonts and backdrop. The change
+whole desktop: colours, pointer, fonts and backdrop.
+The change
 applies at once and is kept for the next start.
-.Pp
 .Ss Screen capture
 Super+Help saves a dragged region, Super+Shift+Help the whole screen and
-Super+Ctrl+Help the active window. The picture is stored in
+Super+Ctrl+Help the active window.
+The picture is stored in
 RAM:Shots as an IFF file and also placed on the clipboard.
-.Pp
 .Ss The status bar
 The bar at the top of the screen shows the clock, memory and other
-segments. Its rows are set in ENVARC:Patina/bar.conf.
-.Pp
+segments.
+Its rows are set in ENVARC:Patina/bar.conf.
 .Ss Preferences
-Patina settings are in the menu under Settings. They are kept in
+Patina settings are in the menu under Settings.
+They are kept in
 ENV:Patina and ENVARC:Patina.
-.Pp
 .Ss The keymap file
-Every key is a line in ENVARC:up-term/keymap. Put your own lines
+Every key is a line in ENVARC:up-term/keymap.
+Put your own lines
 in ENVARC:up-term/keymap.user so an Install does not replace
-them. Then reload the keys from the menu or with the ARexx
+them.
+Then reload the keys from the menu or with the ARexx
 command RELOAD.
-.Pp
 .Ss ARexx
-The port PATINA takes STATUS, RELOAD, RUN, SHOW and QUIT. The
+The port PATINA takes STATUS, RELOAD, RUN, SHOW and QUIT.
+The
 manual page lists every command: read it with man patina.
-.Pp
 .Ss Quitting
-Quit Patina with Super+Ctrl+Shift+Q. Its keys stop working until you
+Quit Patina with Super+Ctrl+Shift+Q.
+Its keys stop working until you
 start it again.
 .\" END GENERATED patina.help
 .Sh FILES
@@ -171,12 +180,14 @@ A row replaces the row for the same key;
 .Ql super+t = none
 unbinds one.
 .It Pa ENVARC:Patina/prefs
-Patina's settings. The key
+Patina's settings.
+The key
 .Ql welcome-shown
 is
 .Ql on
 once the welcome window was closed with Don't show this again ticked; delete the line to see the welcome window at
-the next start. Open the window again at any time with
+the next start.
+Open the window again at any time with
 .Ql patina-gui welcome ,
 and the Help view with
 .Ql patina-gui help
@@ -274,7 +285,6 @@ show or hide one segment.
 .It Cm run Ar label command line
 a tray entry (label one word up to 15 characters, command up to 95; at most 8 rows).
 .El
-.Pp
 .Sh ARexx
 The port PATINA takes STATUS (hits, rows, enabled and active), RELOAD (read
 the key files again), RUN

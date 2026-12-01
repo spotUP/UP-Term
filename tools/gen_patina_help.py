@@ -105,9 +105,9 @@ def man_section(sec, binds, menu):
             if out[-1] != ".Pp":
                 out.append(".Pp")
         else:
-            out.append(esc(ln))
-    while out[-1] == ".Pp":
-        out.pop()
+            out += [esc(x) for x in re.split(r"(?<=[.!?]) +(?=[A-Z])", ln)]  # mandoc: new sentence, new line
+    # a .Pp before .Ss or .Bd, or at the end, is one mandoc -T lint skips with a warning
+    out = [x for i, x in enumerate(out) if x != ".Pp" or (i + 1 < len(out) and out[i + 1] not in (".Pp", ".Bd -literal -offset indent") and not out[i + 1].startswith(".Ss "))]
     return "\n".join(out) + "\n"
 
 
