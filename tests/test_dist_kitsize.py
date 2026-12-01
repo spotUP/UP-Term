@@ -16,8 +16,20 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import kitsize, mkinstaller as mi, pkgs
 
+# Patina's sources (patina split S9): up-patina's drawer lives in the pinned Patina source the patina-src target extracts
+PATINA_SRC = ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / 'tools/patina.rev').read_text().splitlines() if l.strip() and not l.startswith('#'))['commit'].strip() / 'src'
+
+
+def addon_dir(pid):
+    return PATINA_SRC / 'dist/addons/patina' if pid == 'patina' else ROOT / 'dist/addons' / pid
+
+
+# mkinstaller reads up-patina's parts.txt through kitsize, so it comes from the pin too
+_parts_file = kitsize.parts_file
+kitsize.parts_file = lambda pid: addon_dir(pid) / 'parts.txt' if pid == 'patina' else _parts_file(pid)
+
 ROWS = {r['id']: r for r in pkgs.rows()}
-SCRIPTS = {i: ROOT / ('dist/Install.installer' if i == 'base' else 'dist/addons/%s/Install.installer' % i) for i in ROWS}
+SCRIPTS = {i: ROOT / 'dist/Install.installer' if i == 'base' else addon_dir(i) / 'Install.installer' for i in ROWS}
 
 
 def raw(i):
