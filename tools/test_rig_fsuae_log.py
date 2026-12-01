@@ -91,12 +91,14 @@ with tempfile.TemporaryDirectory() as d:
     # the system disk steps (fresh clone of the master, then the edits into it) need the master image: not here
     sys_steps = ("fresh_sys_hdf", "sys_hdf_screenmode", "sys_hdf_monitors", "sys_hdf_no_wasabid", "sys_hdf_shadows_block",
                  "sys_hdf_no_dopus", "sys_hdf_dopus", "sys_hdf_kit",
-                 "sys_hdf_cpu_lib")
+                 "sys_hdf_cpu_lib", "sys_hdf_upterm_bin", "sys_hdf_edit_file",
+                 "sys_hdf_a500", "sys_hdf_skip_blocks")
     # the host-only guards read the real machine (git origin, lsof, build/ folders); the boot loop waits for go's
     # "assigns done" line in boot.log (RIG-START-ASSIGN-RACE), which no real go writes here
     host_steps = {"guard_stale_base": lambda *a, **k: None, "refuse_port_clash": lambda *a, **k: None,
                   "gc": lambda *a, **k: [], "go_assigns_done": lambda text: True,
-                  "start_watchdog": lambda *a, **k: None}
+                  "start_watchdog": lambda *a, **k: None, "session_pid": lambda: None,
+                  "guard_upterm_assign": lambda *a, **k: None}
     # after the boot, start asks the live wasabid for a guru (warn_guru): no wasabid runs here
     saved_guru = rig.rigwasabi.warn_guru
     rig.rigwasabi.warn_guru = lambda *a, **k: None
