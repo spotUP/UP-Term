@@ -160,7 +160,7 @@ class Renames(unittest.TestCase):
 
 class Readme(unittest.TestCase):
     """K2-9: the Aminet readme of every archive (dist/aminet/<id>.readme.in, tools/mkreadme.py)."""
-    IDS = [r['id'] for r in ROWS] + ['src']
+    IDS = [r['id'] for r in ROWS if r['id'] != 'patina'] + ['src']   # up-patina's readme.in is Patina's (S9)
 
     def test_every_archive_has_a_readme_with_every_field_in_order(self):
         for i in self.IDS:
@@ -175,6 +175,8 @@ class Readme(unittest.TestCase):
 
     def test_version_is_the_one_of_packages_txt(self):
         for r in ROWS:
+            if r['id'] == 'patina':
+                continue
             self.assertEqual(mr.fields(mr.build(r['id'])[1])['Version'], r['version'])
         bumped = [dict(r, version='2.7') if r['id'] == 'nvim' else dict(r) for r in ROWS]
         self.assertEqual(mr.fields(mr.build('nvim', table=bumped)[1])['Version'], '2.7')
@@ -182,6 +184,8 @@ class Readme(unittest.TestCase):
 
     def test_an_add_on_requires_the_base_at_the_version_packages_txt_names(self):
         for r in ROWS[1:]:
+            if r['id'] == 'patina':   # up-patina's readme.in is Patina's (S9)
+                continue
             req = mr.fields(mr.build(r['id'])[1])['Requires']
             if r['needs-base'] == '-':
                 self.assertNotIn('up-term.lha', req, r['id'] + ': stand-alone')

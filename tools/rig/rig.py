@@ -1956,10 +1956,10 @@ def stage_upterm(dest, vsh):
                     str(dest.with_name(dest.name + ".info")), "--drawer"], check=True)
 
 def stage_patina_assets(vtc):
-    """RIG-NO-THEMES: dist/patina-themes to VTC:patina-themes and the kit's JetBrainsMono.ttf (the
+    """RIG-NO-THEMES: the pinned Patina's dist/patina-themes to VTC:patina-themes and the kit's JetBrainsMono.ttf (the
     Makefile's JBMONO_TTF, installed as Files/fonts/JetBrainsMono.ttf) to VTC:fonts; the boot
     (PATINA_ASSETS_BOOT) puts them at UP-Term:Patina/Themes and FONTS:."""
-    themes = sorted((ROOT / "dist/patina-themes").glob("*.theme"))
+    themes = sorted((paths.PATINA_PIN / "src/dist/patina-themes").glob("*.theme"))   # Patina's since the split (S9)
     if themes:
         (vtc / "patina-themes").mkdir(parents=True, exist_ok=True)
         for f in themes:

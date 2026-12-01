@@ -36,12 +36,12 @@ class SeedVtc(unittest.TestCase):
 
 class StageThemes(unittest.TestCase):
     def test_setup_path_stages_every_patina_theme_into_the_drawer(self):
-        """stage_rig_vtc (setup's call) fills VTC:patina-themes with every dist/patina-themes file, without `install`"""
+        """stage_rig_vtc (setup's call) fills VTC:patina-themes with every pinned Patina dist/patina-themes file, without `install`"""
         vtc = pathlib.Path(tempfile.mkdtemp())
         (vtc / rig.paths.UPTERM_DRAWER / "bin").mkdir(parents=True)
         (vtc / rig.paths.UPTERM_DRAWER / "bin/vsh").write_text("x")   # skip stage_upterm: it needs the built vsh
         rig.stage_rig_vtc(vtc)
-        want = sorted(p.name for p in (ROOT / "dist/patina-themes").glob("*.theme"))
+        want = sorted(p.name for p in (rig.paths.PATINA_PIN / "src/dist/patina-themes").glob("*.theme"))   # Patina's (S9)
         self.assertGreater(len(want), 1)
         self.assertEqual(sorted(p.name for p in (vtc / "patina-themes").glob("*.theme")), want)
 

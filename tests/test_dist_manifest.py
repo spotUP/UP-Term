@@ -128,8 +128,8 @@ class Manifest(unittest.TestCase):
         amiga = set(re.search(r"^amiga:(.*)$", mk, re.M).group(1).split())
         copies = [l for l in mk.splitlines() if l.startswith("\tcp ") and l.rstrip().endswith(("$(KIT)/Files/", "$(KIT_patina)/Files/"))]
         shipped = {w for l in copies for w in l.split() if w.startswith("$(BUILD)/amiga/")}
-        self.assertIn("$(BUILD)/amiga/patina-gui", shipped)
-        self.assertEqual(shipped - amiga, {"$(BUILD)/amiga/patina-menu"})
+        self.assertTrue(shipped, "parser found no kit copies")
+        self.assertEqual(shipped - amiga, set())   # patina-gui/-menu build and ship in Patina since S9
 
     def test_every_program_a_keymap_run_row_starts_is_shipped(self):
         """dist/keymap rows `run:<program> ...` start a program by name: a name the kit does not ship

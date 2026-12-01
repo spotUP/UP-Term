@@ -9,7 +9,9 @@ KEYWORDS = {"if", "else", "endif"}
 SCRIPT = (ROOT / "dist/S/safe-off").read_text()
 DOS = (ROOT / "dist/install.dos").read_text()
 PARTS = (ROOT / "dist/parts.txt").read_text()
-ADDON_DOS = (ROOT / "dist/addons/patina/install.dos").read_text()
+# up-patina's drawer is in the pinned Patina source (patina split S9)
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
+ADDON_DOS = (PATINA_SRC / "dist/addons/patina/install.dos").read_text()
 
 
 def words():

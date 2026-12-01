@@ -4,7 +4,9 @@ name (and a plain strip of the sequence removes it), the base Uninstall runs the
 import pathlib, re, subprocess, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ADDON = ROOT / "dist/addons/patina"
+# up-patina's drawer and its kit rule are in the pinned Patina source (patina split S9)
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
+ADDON = PATINA_SRC / "dist/addons/patina"
 DOS = (ADDON / "install.dos").read_text()
 BLOCK = [";BEGIN UP-Term Patina-Flat", "If EXISTS Work:UP-Term/bin/patina-flat",
          "  Run >NIL: Work:UP-Term/bin/patina-flat BOOT", "EndIf", ";END UP-Term Patina-Flat"]
@@ -33,8 +35,7 @@ class FlatStartupBlock(unittest.TestCase):
 
     def test_kit_ships_the_binary(self):
         self.assertRegex((ADDON / "parts.txt").read_text(), r"(?m)^patina\s+Files/patina-flat$")
-        mk = (ROOT / "Makefile").read_text()
-        self.assertIn("$(BUILD)/amiga/patina-flat $(BUILD)/amiga/amnotify", mk)
+        # the kit copy rule is Patina's dist-patina (patina.mk) since S9
         self.assertRegex(DOS, r"(?m)^Copy Patina .*\bpatina-flat\b.* UPTREAL:bin CLONE")
 
     def test_uninstall_strips_the_block_from_both_files(self):

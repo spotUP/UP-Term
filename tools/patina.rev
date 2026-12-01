@@ -2,6 +2,6 @@
 # and checks tools/patina-upcore.txt against. tag and the two sha256 are filled by S10, the first Patina release;
 # `make patina-assets` refuses while the tag is pending.
 tag         pending
-commit      cd6729d9da5fd31b184a8d8dba741a0e167260e4
+commit      beccd61b9a63d239378760b58d626ef436481966
 lha_sha256  pending
 ipk_sha256  pending

@@ -20,8 +20,12 @@ INSTALLER = (ROOT / 'dist/Install.installer').read_text(encoding='latin-1')
 DOS = mi.build(ROOT / 'dist/install.dos', 'base')
 UNINSTALL = (ROOT / 'dist/Uninstall').read_text(encoding='latin-1')
 # the Patina-Flat block moved to the up-patina add-on with the Patina split (a60c6561)
-PATINA_DOS = mi.build(ROOT / 'dist/addons/patina/install.dos', 'patina')
-PATINA_INSTALLER = mi.build(ROOT / 'dist/addons/patina/Install.installer', 'patina')
+# up-patina's drawer and parts.txt are in the pinned Patina source (patina split S9), as in test_dist_installer
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
+_parts_file = mi.kitsize.parts_file
+mi.kitsize.parts_file = lambda pid: PATINA_SRC / 'dist/addons/patina/parts.txt' if pid == 'patina' else _parts_file(pid)
+PATINA_DOS = mi.build(PATINA_SRC / 'dist/addons/patina/install.dos', 'patina')
+PATINA_INSTALLER = mi.build(PATINA_SRC / 'dist/addons/patina/Install.installer', 'patina')
 
 
 def option():
@@ -140,8 +144,8 @@ class IconLib(unittest.TestCase):
             self.assertFalse((pathlib.Path(d) / 'Startup-Sequence.up-term').exists())
 
     def test_install_dos_and_installer_report_a_block_that_found_no_anchor(self):
-        for name, cmd, dos, installer in (('FLAT', 'Patina-Flat IPrefs', PATINA_DOS, PATINA_INSTALLER),
-                                          ('REMLIB', 'RemLib SetPatch', DOS, INSTALLER)):
+        # the FLAT block is up-patina's: its scripts are assembled by Patina's own mkinstaller (S9, as e395e1bd)
+        for name, cmd, dos, installer in (('REMLIB', 'RemLib SetPatch', DOS, INSTALLER),):
             i = dos.index('vsh instssblock.sh ' + cmd)
             self.assertIn('Delete >NIL: ENV:UPTSSFAIL' + name, dos[i - 200:i])
             self.assertRegex(dos[i:i + 700], r'(?s)If ERROR.*?ENV:UPTSSFAIL' + name)

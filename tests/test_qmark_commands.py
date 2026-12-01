@@ -109,7 +109,8 @@ for n in EXCLUDED:
     check(n in names, 'excluded %s is still a Makefile program' % n)
 
 for n in sorted(COMMANDS):
-    check(n in names, '%s is built by the Makefile' % n)
+    if not COMMANDS[n].startswith(PATINA_SRC):   # Patina's programs build in Patina's Makefile (S9)
+        check(n in names, '%s is built by the Makefile' % n)
     src = open(os.path.join(ROOT, COMMANDS[n])).read()
     check('#include "../tty/qmark.h"' in src or '#include "tty/qmark.h"' in src, '%s: %s includes tty/qmark.h' % (n, COMMANDS[n]))
     body = src[src.find('main('):] if 'main(' in src else ''
