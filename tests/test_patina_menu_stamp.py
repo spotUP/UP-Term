@@ -5,7 +5,7 @@
 
 The commodity (patina/patina.c, act.c, menu_open.c) is Amiga-only code that no host binary links, so
 this walks the call chain a hotkey press takes and fails when a link is missing:
-  act_menu_kind (patina.c) -> act_menu_open (act.c) -> ms_open (menusrv_core.c) -> ms_binary_changed,
+  act_menu_kind (patina.c) -> act_menu_open -> menu_open_req (act.c) -> ms_open (menusrv_core.c) -> ms_binary_changed,
   with ms_open reading ops->stamp (mo_srv_ops, menu_open.c, from mo_srv.stamp, set in act.c srv_get) and
   ops->quit (mo_srv_ops). Without either hook ms_open skips the check and an old server keeps running.
 Exit 1 on a missing link."""
@@ -25,8 +25,9 @@ def body(path, name):
 
 CHAIN = [
     ('patina.c', 'act_menu_kind', r'\bact_menu_open\('),
-    ('act.c', 'act_menu_open', r'\bms_open\(&ops'),
-    ('act.c', 'act_menu_open', r'\bmo_srv_ops\(&ops'),
+    ('act.c', 'act_menu_open', r'\bmenu_open_req\('),
+    ('act.c', 'menu_open_req', r'\bms_open\(&ops'),
+    ('act.c', 'menu_open_req', r'\bmo_srv_ops\(&ops'),
     ('act.c', 'srv_get', r's->stamp\s*=\s*srv_stamp_file'),
     ('menu_open.c', 'mo_srv_ops', r'ops->stamp\s*=\s*srv_stamp'),
     ('menu_open.c', 'mo_srv_ops', r'ops->quit\s*=\s*srv_quit'),
