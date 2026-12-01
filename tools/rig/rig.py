@@ -36,8 +36,9 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   --os <30|31|314|32|321|322|35|39>: boot the owner's clean installed
                   Workbench of that version (paths.OS_IMAGES; own copy per rig,
                   --fresh copies it anew; the Kickstart goes with it)
-                  --screen <aga|aga256|rtg>: the Workbench screen mode from this start's first boot (as `rig.py aga|aga256|rtg`
+                  --screen <aga8|aga|aga256|rtg>: the Workbench screen mode from this start's first boot (as `rig.py aga8|aga|aga256|rtg`
                   without their reboot of a running rig; kept for later starts; rtg refused with --a500)
+  rig.py aga8     Workbench on native AGA (PAL hires, 8 colours) from next boot
   rig.py aga      Workbench on native AGA (PAL hires, 16 colours) from next boot
   rig.py rtg      Workbench back on the graphics card from next boot
   (The screen mode is the Workbench's ScreenMode prefs, not the config: the
@@ -170,8 +171,8 @@ if OS is not None and OS not in OS_NAMES:
 # and the reboot froze rig 30). It is written to RIG/screenmode.name before the clone, so later reboots keep it too.
 # Without it a start keeps the last choice. --a500 has no graphics card: rtg is refused there.
 SCREEN = sys.argv[sys.argv.index("--screen") + 1] if "--screen" in sys.argv[:-1] else None
-if SCREEN is not None and SCREEN not in ("aga", "aga256", "rtg"):
-    sys.exit("rig: --screen %s: one of aga aga256 rtg" % SCREEN)
+if SCREEN is not None and SCREEN not in ("aga8", "aga", "aga256", "rtg"):
+    sys.exit("rig: --screen %s: one of aga8 aga aga256 rtg" % SCREEN)
 if SCREEN == "rtg" and "--a500" in sys.argv:
     sys.exit("rig: --screen rtg: the --a500 machine has no graphics card")
 FRESH = "--fresh" in sys.argv
@@ -1535,7 +1536,7 @@ def unimplemented_lines():
 # The Amiga picture each screen mode puts in the window, in Amiga pixels: the master sys.hdf's
 # ScreenMode prefs is uaegfx mode 0x5004xxxx (800x600, `rig.py rtg`); `rig.py aga|aga256` and the
 # --os images are PAL hires (640x256, line-doubled to 640x512 and cropped there by FS-UAE's zoom).
-SCREEN_SIZES = {"rtg": (800, 600), "aga": (640, 512), "aga256": (640, 512)}
+SCREEN_SIZES = {"rtg": (800, 600), "aga8": (640, 512), "aga": (640, 512), "aga256": (640, 512)}
 WINDOW_BUDGET = (1280, 1024)   # the window size the rigs opened at before integer scaling
 
 def window_size():
@@ -1619,7 +1620,8 @@ HOST_KEYS = [
 # The ScreenMode prefs files VTC: holds (IFF PREF/PRHD/SCRM, 62 bytes): rig.py aga|aga256|rtg copy them to
 # ENVARC:Sys/screenmode.prefs and os_image_copy puts aga256 into a clean image. They had no source in the repo;
 # a rig other than rig 1 got them only by a hand copy. (name, DisplayID, width, height, depth) as rig 1 holds them.
-SCREENMODE_PREFS = [("aga16", 0x00029000, 0x280, 0x100, 4), ("aga256", 0x00029000, 0x280, 0x100, 8),
+# aga8: depth 3, for checks that need a Workbench of 8 colours (Patina AA gate, S10 2026-12-01).
+SCREENMODE_PREFS = [("aga8", 0x00029000, 0x280, 0x100, 3), ("aga16", 0x00029000, 0x280, 0x100, 4), ("aga256", 0x00029000, 0x280, 0x100, 8),
                     ("rtg", 0x50041303, 0xffff, 0xffff, 24), ("rtg360", 0x50041303, 0x280, 0x168, 24)]
 
 
@@ -2473,12 +2475,8 @@ def screenmode(name):
     """Install a ScreenMode prefs file (saved from ours) and reboot."""
     sys.path.insert(0, str(ROOT / "tools/rig"))
     import ami
-    if name == "aga":
-        cmd = b"Copy VTC:screenmode.aga16.prefs ENVARC:Sys/screenmode.prefs"
-    elif name == "aga256":  # the aga16 file with depth 8 (SCRM sm_Depth)
-        cmd = b"Copy VTC:screenmode.aga256.prefs ENVARC:Sys/screenmode.prefs"
-    else:
-        cmd = b"Copy VTC:screenmode.rtg.prefs ENVARC:Sys/screenmode.prefs"
+    # aga is the aga16 file; aga8/aga256 are the aga16 file with depth 3/8 (SCRM sm_Depth)
+    cmd = b"Copy VTC:screenmode.%s.prefs ENVARC:Sys/screenmode.prefs" % {"aga": "aga16"}.get(name, name).encode()
     print(ami.req(0x02, (20).to_bytes(2, "big") + cmd)[4:].decode("latin-1"))
     SCREENMODE_NAME.write_text(name)   # the reboot's fresh sys.hdf gets the mode from here (sys_hdf_screenmode)
     args = reboot_args(sys.argv[2:])
@@ -3654,7 +3652,7 @@ def dopus():
 
 # the commands that talk to a running rig; start, setup and install bring VTC: to the build themselves, stop, status,
 # reboot, kit-restore, logwatch and watchdog send it nothing. Every other path to a rig (ami.py, the scripts) passes ami.req.
-GATED = ("dbg", "dbgbreak", "wasabi", "muforce", "aga", "aga256", "rtg", "dopus")
+GATED = ("dbg", "dbgbreak", "wasabi", "muforce", "aga8", "aga", "aga256", "rtg", "dopus")
 
 CLEAR_TRIES = 4
 GC_IDLE_SECONDS = 2 * 3600   # a rig folder idle this long, with no emulator on it and no start in progress, is stale
@@ -3983,7 +3981,7 @@ def main(argv):
     """Run the command argv[1]. --help, -h, help and ? (alone or after a command) print this file's usage (rc 0), the command not run; no command or an
     unknown one prints it to stderr (rc 2)."""
     cmds = {"setup": setup, "start": start, "stop": stop_command, "clear": clear, "gc": gc, "reboot": reboot, "install": install, "kit-restore": kit_restore,
-            "status": status, "upterm-sync": upterm_sync_command, "logwatch": logwatch, "serialwatch": serialwatch, "muforce": muforce, "dbg": dbg, "dbgbreak": dbgbreak, "softreset": softreset, "watchdog": watchdog, "hold": hold, "wasabi": wasabi, "aga": lambda: screenmode("aga"),
+            "status": status, "upterm-sync": upterm_sync_command, "logwatch": logwatch, "serialwatch": serialwatch, "muforce": muforce, "dbg": dbg, "dbgbreak": dbgbreak, "softreset": softreset, "watchdog": watchdog, "hold": hold, "wasabi": wasabi, "aga8": lambda: screenmode("aga8"), "aga": lambda: screenmode("aga"),
             "aga256": lambda: screenmode("aga256"), "rtg": lambda: screenmode("rtg"), "dopus": dopus}
     helps = ("--help", "-h", "help", "?")
     if len(argv) > 1 and (argv[1] in helps or (argv[1] in cmds and any(a in helps for a in argv[2:]))):
