@@ -3,6 +3,30 @@
 HOSTCC  ?= cc
 HOSTCFLAGS := -std=c89 -pedantic -Wno-long-long -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -DVT_CHECK_USED
 BUILD   := build
+# Patina pin (patina split S8, thoughts/shared/patina-split-plan-v2.md): tools/patina.rev names the Patina release
+# commit. `make patina-src` archives it into build/patina/<commit>/src and copies the 14 moved files (tools/patina-move-set.txt)
+# into build/patina/<commit>/moved at their own relative paths; upprefs, vttest_host, patina_host, flat-budget and the
+# Patina programs compile them from there (-I$(PATINA_MOVED) first). PATINA_GIT=<patina checkout> skips the clone.
+PATINA_COMMIT := $(strip $(shell awk '$$1=="commit"{print $$2}' tools/patina.rev))
+PATINA_PIN    := $(BUILD)/patina/$(PATINA_COMMIT)
+PATINA_MOVED  := $(PATINA_PIN)/moved
+PATINA_GIT    ?= $(BUILD)/patina/repo
+PATINA_URL    ?= https://github.com/spotUP/patina.git
+PATINA_MOVED_FILES := $(addprefix $(PATINA_MOVED)/,$(shell grep -v '^\#' tools/patina-move-set.txt))
+.PHONY: patina-src patina-assets
+patina-src: $(PATINA_PIN)/src/.stamp
+$(PATINA_PIN)/src/.stamp: tools/patina.rev tools/patina-move-set.txt
+	rm -rf $(PATINA_PIN)
+	mkdir -p $(PATINA_PIN)/src $(PATINA_MOVED)
+	[ -d $(PATINA_GIT)/.git ] || git clone -q --no-checkout $(PATINA_URL) $(PATINA_GIT)
+	git -C $(PATINA_GIT) cat-file -e $(PATINA_COMMIT) 2>/dev/null || git -C $(PATINA_GIT) fetch -q origin
+	git -C $(PATINA_GIT) archive $(PATINA_COMMIT) | tar -x -C $(PATINA_PIN)/src
+	for f in $(shell grep -v '^\#' tools/patina-move-set.txt); do mkdir -p $(PATINA_MOVED)/$$(dirname $$f) && cp -p $(PATINA_PIN)/src/$$f $(PATINA_MOVED)/$$f || exit 1; done
+	touch $@
+$(PATINA_MOVED_FILES): $(PATINA_PIN)/src/.stamp ;
+# the release lha and ipk named by tools/patina.rev, fetched by tag and checked by sha256 (S10 publishes the first tag)
+patina-assets:
+	python3 tools/patina_assets.py $(BUILD)/patina/assets
 LHA     := $(CURDIR)/$(BUILD)/host/lha
 export LHA
 # the toolchain, sibling paths, generated headers and the vtcon files Patina links: shared with Patina's build
@@ -232,13 +256,14 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 TEST_ONLY_NAMES := $(shell grep -o '"$$(ONLY)" = [a-z_0-9]*' $(firstword $(MAKEFILE_LIST)) | sed 's/.* //' | sort -u)
 # ONLY= rows that run python3 on files alone: no C binary below is built or run for them (a worktree without the vendor NDK
 # cannot build render_host, and pkg_rows needs none). Add a name only after checking its script starts no $(BUILD) binary.
-TEST_PY_ONLY := put_skips lha_prestart dist_name_len win_refresh gui_chip_pens gen_lucide_icons icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits one_select_level rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar flat_on_hang icat_stderr help_man_sync ipd_no_dos_under_list patina_rows_buffer flat_single_instance flat_clone_stack flat_hook_locks flat_unload_inflight uterm_wiring rig_warn_stale_build rig_softreset
+TEST_PY_ONLY := patina_upcore put_skips lha_prestart dist_name_len win_refresh gui_chip_pens gen_lucide_icons icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits one_select_level rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar flat_on_hang icat_stderr help_man_sync ipd_no_dos_under_list patina_rows_buffer flat_single_instance flat_clone_stack flat_hook_locks flat_unload_inflight uterm_wiring rig_warn_stale_build rig_softreset
 TEST_BINS := $(BUILD)/vttest_host $(BUILD)/patina_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host
 # the icon rows import fontTools: they run in the repo .venv like the icon generators (VENV_PY, below)
 test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -n "$(ONLY)" ] && [ -z "$(filter $(ONLY),$(TEST_ONLY_NAMES))" ] && ! ./$(BUILD)/vttest_host --has $(ONLY) && ! ./$(BUILD)/patina_host --has $(ONLY); then echo "[ERROR] make test: no suite named $(ONLY)"; exit 2; fi
 	@if [ -z "$(filter $(ONLY),$(TEST_PY_ONLY))" ] && { [ -z "$(ONLY)" ] || ./$(BUILD)/vttest_host --has $(ONLY); }; then ./$(BUILD)/vttest_host $(ONLY); fi
 	@if [ -z "$(filter $(ONLY),$(TEST_PY_ONLY))" ] && { [ -z "$(ONLY)" ] || ./$(BUILD)/patina_host --has $(ONLY); }; then ./$(BUILD)/patina_host $(ONLY); fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = patina_upcore ]; then python3 -I tests/test_patina_upcore.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = uptelnetd ]; then python3 tools/test_uptelnetd.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = claude_fixture ]; then python3 tools/test_claude_fixture.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = build_stamp ]; then python3 -I tools/test_build_stamp.py; fi
@@ -460,7 +485,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 # exist before the first compile, and from then on the .d file names it as an ordinary prerequisite.
 # patina/ sources the Patina host suites link (patina_host); vttest_host links none (the split plan, S4)
 PATINA_HOST_CORE := patina/menu_core.c patina/leaf_core.c patina/leaf_pkg.c patina/menu_tree.c patina/index_core.c patina/index_load.c patina/clips_core.c patina/shot_core.c patina/icon_core.c patina/menu_geom.c patina/menu_icon.c patina/menu_theme.c patina/dopustb_core.c patina/dopusenv_core.c patina/dopustb_bank_core.c patina/tile_core.c patina/menu_text_core.c patina/menusrv_core.c patina/pkgs_core.c patina/job_core.c patina/bar_core.c patina/tick_core.c patina/demo_core.c patina/wbmode_core.c patina/status_core.c patina/barconf_core.c patina/note_core.c patina/flat_role_core.c patina/iclabel_core.c patina/iconfile_core.c patina/iconapply_core.c patina/flat_glyph.c patina/roundaa_core.c patina/richaa_core.c patina/wbreset_core.c patina/borderblank_core.c patina/inst_core.c patina/help_core.c patina/themeprev_core.c
-VTTEST_HOST_SRC := handler/brk.c $(ENGINE) $(RENDER) $(SHELL_CORE) $(TTY) $(DEVICE_CORE) $(PROC_CORE) $(CONF) $(SPLITS) config/keymap.c config/cxdesc.c config/amconf_core.c config/amconf_keys.c config/win_core.c handler/keymap_act.c handler/upmru.c $(TERMURL) $(PREFS_CORE) $(ICONSPEC) $(ZMODEM) $(TELNET) demo/updemo.c $(VIEW_CORE) $(CLAUDE_CORE) $(TESTS) render/gthemes_core.c render/desk_core.c render/flat_core.c render/iconpen_core.c handler/pubscr_core.c
+VTTEST_HOST_SRC := handler/brk.c $(ENGINE) $(RENDER) $(SHELL_CORE) $(TTY) $(DEVICE_CORE) $(PROC_CORE) $(CONF) $(SPLITS) config/keymap.c $(PATINA_MOVED)/config/cxdesc.c config/amconf_core.c config/amconf_keys.c config/win_core.c handler/keymap_act.c handler/upmru.c $(TERMURL) $(PREFS_CORE) $(ICONSPEC) $(ZMODEM) $(TELNET) demo/updemo.c $(VIEW_CORE) $(CLAUDE_CORE) $(TESTS) $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/desk_core.c $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c
 # test_brk.c stays: it holds the exec stubs (Forbid, Signal, SysBase) handler/brk.c links against.
 PATINA_HOST_SRC := $(filter-out $(filter-out tests/test_brk.c,$(TESTS)),$(VTTEST_HOST_SRC)) $(PATINA_HOST_CORE) $(PATINA_TESTS)
 VTTEST_HOST_OBJ := $(patsubst %.c,$(BUILD)/host-obj/%.o,$(VTTEST_HOST_SRC))
@@ -468,7 +493,7 @@ PATINA_HOST_OBJ := $(patsubst %.c,$(BUILD)/host-obj/%.o,$(PATINA_HOST_SRC))
 
 $(sort $(VTTEST_HOST_OBJ) $(PATINA_HOST_OBJ)): $(BUILD)/host-obj/%.o: %.c | $(MENU_ICONS_INC)
 	@mkdir -p $(dir $@)
-	$(HOSTCC) $(HOSTCFLAGS) -DVT_COUNT_ALLOC -I$(CURDIR) -Itests/exec_host -I$(BUILD)/amiga -MMD -MP -c -o $@ $<
+	$(HOSTCC) $(HOSTCFLAGS) -DVT_COUNT_ALLOC -I$(PATINA_MOVED) -I$(CURDIR) -Itests/exec_host -I$(BUILD)/amiga -MMD -MP -c -o $@ $<
 
 $(BUILD)/vttest_host: $(VTTEST_HOST_OBJ)
 	@mkdir -p $(BUILD)
@@ -1104,9 +1129,9 @@ $(BUILD)/amiga/breakport: tests/amiga/breakport.c
 # program (its own window), so vc links it. vbcc warns (153, 65) on the
 # (void) parameter casts of the file callbacks, as for vsh.
 # The kit ships it as Files/upprefs; Install copies it to C:UP-Term-Prefs.
-$(BUILD)/amiga/upprefs: prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_merge.h prefs/prefs_core.c prefs/settings_def.c prefs/settings_def.h prefs/prefs_core.h prefs/prefs_dos.c prefs/prefs_dos.h prefs/prefs_asl.c prefs/prefs_asl.h prefs/prefs_ui.c prefs/prefs_ui.h prefs/pick_list.c prefs/pick_list.h prefs/pick_list_gt.c handler/kcmode.c handler/kcmode.h handler/slash.c handler/slash.h config/upconf.c config/upconf_rows.c config/upconf.h config/amconf_core.c config/amconf_core.h config/amconf_dos.c config/amconf_dos.h config/amconf_keys.c render/gthemes_core.c render/gthemes_core.h render/gthemes_scan_dos.c render/gthemes_scan_dos.h render/flat_core.c render/iconpen_core.c handler/pubscr_core.c render/desk_core.c handler/be32.c render/flat_core.h render/flat_shared.h device/romspan.h $(BUILD)/amiga/obj/cpuchk-upprefs.o
+$(BUILD)/amiga/upprefs: prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_merge.h prefs/prefs_core.c prefs/settings_def.c prefs/settings_def.h prefs/prefs_core.h prefs/prefs_dos.c prefs/prefs_dos.h prefs/prefs_asl.c prefs/prefs_asl.h prefs/prefs_ui.c prefs/prefs_ui.h prefs/pick_list.c prefs/pick_list.h prefs/pick_list_gt.c handler/kcmode.c handler/kcmode.h handler/slash.c handler/slash.h config/upconf.c config/upconf_rows.c config/upconf.h config/amconf_core.c config/amconf_core.h config/amconf_dos.c config/amconf_dos.h config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_core.h $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/gthemes_scan_dos.h $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(PATINA_MOVED)/render/flat_core.h $(PATINA_MOVED)/render/flat_shared.h device/romspan.h $(BUILD)/amiga/obj/cpuchk-upprefs.o
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -Dmain=up_main -dontwarn=153,65 -o $@ $(NOBREAK) prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c prefs/prefs_asl.c prefs/prefs_ui.c prefs/pick_list.c prefs/pick_list_gt.c handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_dos.c config/amconf_keys.c render/gthemes_core.c render/gthemes_scan_dos.c render/flat_core.c render/iconpen_core.c handler/pubscr_core.c render/desk_core.c handler/be32.c $(BUILD)/amiga/obj/cpuchk-upprefs.o
+	$(VC) -Dmain=up_main -dontwarn=153,65 -I$(PATINA_MOVED) -I$(CURDIR) -o $@ $(NOBREAK) prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c prefs/prefs_asl.c prefs/prefs_ui.c prefs/pick_list.c prefs/pick_list_gt.c handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_dos.c config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(BUILD)/amiga/obj/cpuchk-upprefs.o
 
 # The Patina programs (Patina, patina-menu, patina-gui, patina-index, patina-flat, patina-icons, amnotify, AmTile,
 # jobprobe, flat-budget) live in patina.mk, already shaped for the stand-alone patina repo (patina split S5):
@@ -2264,6 +2289,7 @@ dist-check-ports:
 	@grep -q '^git_SUMMARY' $(UPTERM_PORTS)/pkgs/git/recipe.mk 2>/dev/null || { echo "dist-check: UPTERM_PORTS=$(UPTERM_PORTS) has no pkgs/git/recipe.mk git_SUMMARY (stale checkout): create the kit-main worktree at $(UPTERM_ROOT)/upterm-ports/.claude/worktrees/kit-main or set UPTERM_PORTS"; exit 1; }
 
 dist-check: dist-check-ports flat-budget $(BUILD)/amiga/keymap.o $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-flat $(BUILD)/amiga/patina-icons $(BUILD)/amiga/patina-menu $(BUILD)/updiff_kit_drv $(CHKABORT_PROGRAMS:%=$(BUILD)/amiga/%) $(BUILD)/amiga/patina-index $(BUILD)/amiga/amnotify $(BUILD)/amiga/AmTile
+	python3 -I tests/test_patina_upcore.py --strict
 	python3 tests/test_dist_installer.py
 	KITSIZE_REQUIRE=1 python3 tests/test_dist_kitsize.py
 	python3 tests/test_dist_addons.py
