@@ -1681,7 +1681,7 @@ HANDLER_FORCE := FORCE
 endif
 FORCE:
 
-$(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(HANDLER_FORCE)
+$(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA_PIN)/src/.stamp $(HANDLER_FORCE)
 	@mkdir -p $(BUILD)/amiga/obj
 	@echo '$(HANDLER_FLAGS)' > $(BUILD)/amiga/handler.flags
 	$(VC) $(if $(DEBUG),-DVTCON_DEBUG) $(if $(SERIAL),-DVTCON_SERIAL) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -DVTCON_BUILD=$(subst -,_,$(GITREV)) -I$(BUILD)/amiga -c -o $(BUILD)/amiga/obj/handler.o handler/vtcon_handler.c

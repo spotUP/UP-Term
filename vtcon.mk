@@ -37,7 +37,7 @@ CPU      ?= 68020
 # headers), so unpack NDK3.2R4 there once, or point this at your own copy:
 #   make amiga VTCON_NDK=<path>/Include_H
 VTCON_NDK ?= $(VENDOR)/ndk-3.2r4-Include_H
-VC       := vc +$(VBCC_CFG) -I$(VTCON_NDK) -I$(PATINA_MOVED) -cpu=$(CPU) -O2 -warn=-1 -dontwarn=163,166,167,168,170,306,307,81 -warnings-as-errors
+VC       := vc +$(VBCC_CFG) -I$(VTCON_NDK) -I$(PATINA_MOVED) -I$(CURDIR) -cpu=$(CPU) -O2 -warn=-1 -dontwarn=163,166,167,168,170,306,307,81 -warnings-as-errors
 # Roadshow's bsdsocket headers (NDK3.2R4 SANA+RoadshowTCP-IP/netinclude), in the tree and freely distributable;
 # C:Claude, C:uptelnet and Patina compile against them (see the C:Claude block of the Makefile)
 VTCON_NETINCLUDE ?= $(VTCON)/third_party/roadshow-netinclude

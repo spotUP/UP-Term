@@ -43,8 +43,9 @@ with tempfile.TemporaryDirectory() as tmp:
     main = pathlib.Path(tmp).resolve() / "vtcon"
     (main / "tools/rig").mkdir(parents=True)
     shutil.copyfile(HERE / "rig/paths.py", main / "tools/rig/paths.py")
+    shutil.copyfile(HERE / "patina.rev", main / "tools/patina.rev")  # paths.py reads the Patina pin at import
     git("init", "-q", cwd=main)
-    git("add", "tools/rig/paths.py", cwd=main)
+    git("add", "tools/rig/paths.py", "tools/patina.rev", cwd=main)
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "paths", cwd=main)
     (main / "vendor").mkdir()
     wt = main / ".claude/worktrees/phase-x"
