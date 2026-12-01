@@ -38,7 +38,10 @@ def check(cond, what):
 def dry(build, target, rev):
     """make -n for build/amiga/<target> as if HEAD were rev."""
     hdr = "%s/amiga/upterm_version.h" % build
-    r = subprocess.run(["make", "-n", "BUILD=%s" % build, "GITREV=%s" % rev, "-o", hdr,
+    pin = dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines()
+               if l and not l.startswith("#"))["commit"].strip()
+    stamp = "%s/patina/%s/src/.stamp" % (build, pin)  # the unpacked Patina pin, a handler prerequisite: treat as old too
+    r = subprocess.run(["make", "-n", "BUILD=%s" % build, "GITREV=%s" % rev, "-o", hdr, "-o", stamp,
                         "%s/amiga/%s" % (build, target)],
                        cwd=ROOT, capture_output=True, text=True)
     if r.returncode != 0:
