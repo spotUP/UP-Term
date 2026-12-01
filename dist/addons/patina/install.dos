@@ -81,10 +81,12 @@ If EXISTS ENVARC:up-term/Dir
     EndIf
   EndIf
   Delete >NIL: T:Startup-Sequence.up-term QUIET
+  Delete >NIL: ENV:UPTSSFAILFLAT QUIET
   UP-Term:bin/vsh instssblock.sh Patina-Flat IPrefs "If EXISTS $upflatdir/bin/patina-flat" "  Run >NIL: $upflatdir/bin/patina-flat BOOT" "EndIf"
-  ; rc 10: S:Startup-Sequence has no IPrefs line, the block was not added
+  ; rc 10: S:Startup-Sequence has no IPrefs line, the block was not added (the Installer's last page says so)
   If ERROR
     Echo "UP-Term: S:Startup-Sequence has no IPrefs line: the Patina-Flat block was NOT added."
+    Echo "1" >ENV:UPTSSFAILFLAT
   EndIf
   If EXISTS T:Startup-Sequence.up-term
     Copy T:Startup-Sequence.up-term S:Startup-Sequence CLONE QUIET

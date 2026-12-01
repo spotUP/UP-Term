@@ -19,6 +19,9 @@ FLAT = ('Patina-Flat', 'IPrefs', 'If EXISTS SYS:UP-Term/bin/patina-flat', '  Run
 INSTALLER = (ROOT / 'dist/Install.installer').read_text(encoding='latin-1')
 DOS = mi.build(ROOT / 'dist/install.dos', 'base')
 UNINSTALL = (ROOT / 'dist/Uninstall').read_text(encoding='latin-1')
+# the Patina-Flat block moved to the up-patina add-on with the Patina split (a60c6561)
+PATINA_DOS = mi.build(ROOT / 'dist/addons/patina/install.dos', 'patina')
+PATINA_INSTALLER = mi.build(ROOT / 'dist/addons/patina/Install.installer', 'patina')
 
 
 def option():
@@ -137,10 +140,12 @@ class IconLib(unittest.TestCase):
             self.assertFalse((pathlib.Path(d) / 'Startup-Sequence.up-term').exists())
 
     def test_install_dos_and_installer_report_a_block_that_found_no_anchor(self):
-        for name, cmd in (('FLAT', 'Patina-Flat IPrefs'), ('REMLIB', 'RemLib SetPatch')):
-            i = DOS.index('vsh instssblock.sh ' + cmd)
-            self.assertRegex(DOS[i:i + 700], r'(?s)If ERROR.*?ENV:UPTSSFAIL' + name)
-            self.assertIn('ENV:UPTSSFAIL' + name, INSTALLER)
+        for name, cmd, dos, installer in (('FLAT', 'Patina-Flat IPrefs', PATINA_DOS, PATINA_INSTALLER),
+                                          ('REMLIB', 'RemLib SetPatch', DOS, INSTALLER)):
+            i = dos.index('vsh instssblock.sh ' + cmd)
+            self.assertIn('Delete >NIL: ENV:UPTSSFAIL' + name, dos[i - 200:i])
+            self.assertRegex(dos[i:i + 700], r'(?s)If ERROR.*?ENV:UPTSSFAIL' + name)
+            self.assertIn('ENV:UPTSSFAIL' + name, installer)
 
     def test_instssblock_flat_is_a_noop_without_iprefs_and_remlib_block_leaves_flat_alone(self):
         import tempfile
