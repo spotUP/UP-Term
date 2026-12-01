@@ -24,7 +24,7 @@
  * Patina's app index rows. */
 #include <dos/dos.h>
 #include <proto/dos.h>
-#include "../../patina/wblaunch.h"
+#include "patina/wblaunch.h"
 
 #define MAXARGS 8
 

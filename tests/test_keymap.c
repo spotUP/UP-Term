@@ -7,13 +7,13 @@
 #include "../config/keymap.h"
 #include "../handler/keymap_act.h"
 #include "../handler/menu_ids.h"
-#include "../config/cxdesc.h"
+#include "config/cxdesc.h"     /* the pinned Patina copy, -I$(PATINA_MOVED) */
 #include "../handler/slash.h"
 #include "../prefs/settings_def.h"
 #include "../render/emoji.h"
 #include "../engine/vtengine.h"
 #include "harness.h"
-#include "../render/gthemes_core.h"
+#include "render/gthemes_core.h" /* the pinned Patina copy, -I$(PATINA_MOVED) */
 #include "../config/amconf_core.h"
 
 #define RAW_K     0x27

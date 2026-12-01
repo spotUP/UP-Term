@@ -11,6 +11,8 @@ rule, so a new program cannot slip into the kit without a stack."""
 import os, re, shutil, sys, tempfile, unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = os.path.join(ROOT, 'build/patina', [l.split()[1] for l in open(os.path.join(ROOT, 'tools/patina.rev')) if l.startswith('commit')][0], 'src')
 
 # Mounted by the system (mountlist / DosNode stack), never started as a command.
 MOUNTED = {'vtcon-handler', 'pty-handler', 'ixpipe-handler', 'up-console.device'}
@@ -85,8 +87,8 @@ def dist_stack_problems(kit, is_base):
 def makefile():
     """The Makefile with its backslash continuations joined."""
     text = ''
-    # sources.mk holds the source-list variables the rules expand; patina.mk the Patina program rules (patina split S5)
-    for name in ('Makefile', 'sources.mk', 'patina.mk'):
+    # sources.mk holds the source-list variables the rules expand (patina.mk left with Patina, patina split S9)
+    for name in ('Makefile', 'sources.mk'):
         with open(os.path.join(ROOT, name)) as f:
             text += f.read() + '\n'
     text = re.sub(r'\$\(call cl_src,([^)]*)\)', r'\1', text)   # cl_src only prefixes CL_DIR, empty here
@@ -184,7 +186,7 @@ class Stack(unittest.TestCase):
 
     def test_the_cookie_macro_builds_the_cookie_string(self):
         # STK_COOKIE counts as a cookie only while patina/stkprobe.h makes it one
-        with open(os.path.join(ROOT, 'patina', 'stkprobe.h'), encoding='latin-1') as f:
+        with open(os.path.join(PATINA_SRC, 'patina', 'stkprobe.h'), encoding='latin-1') as f:
             self.assertRegex(f.read(), r'#define STK_COOKIE\(n\) "\$STACK: " STK_STR\(STK_BYTES\(n\)\)')
 
     def test_every_kit_program_sets_its_own_stack(self):

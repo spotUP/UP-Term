@@ -34,6 +34,9 @@ import sys
 import tarfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Patina's icon tools (patina split S9): the pinned Patina source the patina-src target extracts
+sys.path.append(str(ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / 'src/tools'))
 import gen_lucide_icons as gl  # noqa: E402
 import ilbm_decode  # noqa: E402
 import svg_raster  # noqa: E402

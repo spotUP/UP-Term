@@ -20,6 +20,8 @@ rig). Checked:
 import pathlib, re, sys, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
 sys.path.insert(0, str(ROOT / "tools"))
 import mkinstaller as mi
 INSTALLER = mi.build(ROOT / "dist/Install.installer", "base")
@@ -427,7 +429,7 @@ class LucideDatShipped(unittest.TestCase):
     must copy it to that path. A rig 8 kit install lacked it."""
 
     def test_icons_c_path_is_what_install_dos_copies_to(self):
-        h = (ROOT / "patina/iconapply_core.h").read_text()
+        h = (PATINA_SRC / "patina/iconapply_core.h").read_text()
         self.assertIn('#define IA_DAT        "UP-Term:Patina/Icons/lucide.dat"', h)
         self.assertIn("Copy lucide/lucide.dat UPTREAL:Patina/Icons CLONE QUIET", (ROOT / "dist/addons/patina/install.dos").read_text())
         self.assertIn('#define IA_DAT_OUTLINE "UP-Term:Patina/Icons/outline.dat"', h)

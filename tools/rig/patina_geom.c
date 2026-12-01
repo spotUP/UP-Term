@@ -13,9 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../patina/menu_core.h"
-#include "../../patina/menu_geom.h"
-#include "../../patina/menu_icon.h"
+#include "patina/menu_core.h"
+#include "patina/menu_geom.h"
+#include "patina/menu_icon.h"
 #include "../../config/keymap.h"
 #include "../../render/unifont.h"
 #include "keymap_default.inc"

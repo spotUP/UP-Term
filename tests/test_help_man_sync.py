@@ -7,8 +7,12 @@ import sys
 import tempfile
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-gen = os.path.join(root, "tools", "gen_patina_help.py")
-help_, kmap, man = (os.path.join(root, p) for p in ("dist/patina.help", "dist/keymap", "man/patina.1"))
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+pin = [l.split()[1] for l in open(os.path.join(root, "tools/patina.rev")) if l.startswith("commit")][0]
+src = os.path.join(root, "build/patina", pin, "src")
+gen = os.path.join(src, "tools", "gen_patina_help.py")
+help_, man = (os.path.join(src, p) for p in ("dist/patina.help", "man/patina.1"))
+kmap = os.path.join(root, "dist/keymap")
 
 r = subprocess.run([sys.executable, "-I", gen, "--check", help_, kmap, man], capture_output=True, text=True)
 print(r.stdout.strip() or r.stderr.strip())

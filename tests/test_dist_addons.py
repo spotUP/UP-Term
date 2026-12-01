@@ -7,6 +7,8 @@ stops the install, the record part is last, each Uninstall and parts.txt hold to
 import os, pathlib, re, sys, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 import mkinstaller as mi
@@ -972,12 +974,12 @@ class UhcAddOn(unittest.TestCase):
     def test_one_shared_command_path_copy_serves_vsh_and_patina(self):
         """No second copy loop: vsh's wb_path() and Patina's pl_dup_path()/pl_free_path() use config/cmdpath.h,
         and Patina copies the Workbench process's path first (own CLI path as fallback), UP-Term:bin last."""
-        for f in ('shell/vsh.c', 'patina/proclaunch.c', 'patina/wblaunch.c'):
-            t = (ROOT / f).read_text()
+        for f in (ROOT / 'shell/vsh.c', PATINA_SRC / 'patina/proclaunch.c', PATINA_SRC / 'patina/wblaunch.c'):
+            t = f.read_text()
             self.assertIn('config/cmdpath.h', t, f)
             self.assertNotIn('AllocVec(2 * sizeof(BPTR)', t, f)
         self.assertIn('cmdpath_copy(*field, 0)', (ROOT / 'shell/vsh.c').read_text())
-        pl = (ROOT / 'patina/proclaunch.c').read_text()
+        pl = (PATINA_SRC / 'patina/proclaunch.c').read_text()
         dup = pl[pl.index('BPTR pl_dup_path'):pl.index('void pl_free_path')]
         self.assertLess(dup.index('cmdpath_workbench()'), dup.index('FindTask(0)'))
         self.assertLess(dup.index('cmdpath_copy('), dup.index('PL_BIN_DIR'))

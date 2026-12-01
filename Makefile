@@ -77,7 +77,7 @@ HOST_HDR := $(ENGINE_INC) $(wildcard engine/*.h engine/*.inc render/*.h render/*
 TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.c \
            tests/test_amiga.c tests/test_reflow.c tests/test_sixel.c tests/test_rip.c tests/test_kitty.c tests/test_kittyout.c pic/kittyout.c tests/test_iterm2.c tests/test_pcansi.c tests/test_ansimusic.c tests/test_glyph.c tests/test_mirror.c tests/test_lineedit.c \
            tests/test_sh_parse.c tests/test_sh_expand.c tests/test_sh_exec.c tests/test_ldisc.c \
-           tests/test_desk.c tests/test_upcon.c tests/test_upconf.c tests/test_keymap.c tests/test_prefs.c tests/test_amconf.c tests/test_settings_def.c tests/test_iconspec.c tests/test_updiff.c tests/test_zmodem.c tests/test_ripxfer.c tests/test_ripglue.c tests/test_dlsave.c tests/test_otag.c tests/test_ttf.c tests/test_slash.c tests/test_winspec.c tests/test_screenreq.c tests/test_wbpark.c tests/test_cmdline.c tests/test_fontpair.c tests/test_updemo.c tests/test_tabprog.c tests/test_pace.c tests/test_painter.c tests/test_text.c tests/test_clip.c tests/test_gthemes.c tests/test_flat_core.c tests/test_iconpen.c \
+           tests/test_upcon.c tests/test_upconf.c tests/test_keymap.c tests/test_prefs.c tests/test_amconf.c tests/test_settings_def.c tests/test_iconspec.c tests/test_updiff.c tests/test_zmodem.c tests/test_ripxfer.c tests/test_ripglue.c tests/test_dlsave.c tests/test_otag.c tests/test_ttf.c tests/test_slash.c tests/test_winspec.c tests/test_screenreq.c tests/test_wbpark.c tests/test_cmdline.c tests/test_fontpair.c tests/test_updemo.c tests/test_tabprog.c tests/test_pace.c tests/test_painter.c tests/test_text.c tests/test_clip.c \
            tests/test_input.c tests/test_protocol.c tests/test_sbar.c tests/test_layout.c tests/test_splits_state.c tests/test_tabslot.c tests/test_menudef.c tests/test_telnet.c tests/test_upagent.c tests/test_complete.c tests/test_winmem.c tests/test_sbpack.c tests/test_hl.c tests/test_md.c \
            tests/claude_load.c tests/claude_vol.c tests/claude_screen.c tests/pi_stub.c tests/test_claude_http.c tests/test_claude_json.c tests/test_claude_stream.c tests/test_claude_tools.c tests/test_claude_match.c tests/test_claude_config.c tests/test_pi_llm.c tests/test_claude_repl.c tests/test_claude_cli.c tests/test_claude_tui.c tests/test_unifont.c tests/test_emoji.c tests/test_waitset.c tests/test_brk.c tests/test_sh_pipe.c tests/test_sh_ixargv.c tests/test_sh_own.c tests/test_sh_jobgone.c tests/test_histfile.c tests/test_pens.c tests/test_proc.c tests/test_pty_name.c tests/test_bmsg.c tests/test_qmark.c tests/test_ttyown.c tests/test_closeeof.c tests/test_upassign.c tests/test_bigvol.c tests/test_fssm.c tests/test_win.c
 # the Patina host suites (patina_host, tests/test_main_patina.c): the tests of patina/ code, and the *_patina.c halves of
@@ -87,11 +87,8 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 .PHONY: symbolsnerd phosphor lucide lucide-dat screennotify jbmono wasabi wasabi-clean nas-deploy nas-deploy-dry bebbossh bebbossh-clean bashdiff ratchet-sort unifont emoji claude-tls-check widths demo-host view-host test test-ref te-diff test-terminfo test-rig dist dist-check dist-check-ports golden vttest venv capture quirks amiga clean
 
 # ONLY=iterm2 iTerm2 inline images (OSC 1337 File=): arg parser, units, BEL/ST ends, inline=0 saved through the host writer, name sanitising, 4 MB cap, ReportCellSize, cap, placement and cursor through the engine input (tests/test_iterm2.c)
-# ONLY=desk the native desktop theme core: palette/pointer/font/wbpattern prefs bytes, darker tone, readability guard, targets and marker (tests/test_desk.c)
-# ONLY=desk_start_apply Patina's start writes the icon border, volume gauge and backdrop the prefs ask for, and nothing when ENV: matches (tests/test_desk.c)
 # ONLY=themeprev the Theme Editor preview pane: layout boxes, colours from gt_resolve, placement, drawn through the editor (tests/test_themeprev.c)
 # ONLY=help_core the welcome window and Help view core: placeholder expansion from the live keymap, sections, welcome-shown key, checkbox keys (tests/test_help_core.c)
-# ONLY=uterm_wiring Patina opens UP-Term windows through patina/uterm_dos.c (vsh FROM script, program first), no bare NewShell (tests/test_uterm_wiring.py)
 # ONLY=help_man_sync man/patina.1 GETTING STARTED equals what tools/gen_patina_help.py makes from dist/patina.help (tests/test_help_man_sync.py)
 # ONLY=fssm a device node's startup is read as a FileSysStartupMsg only when it is one (tests/test_fssm.c)
 # ONLY=clips the clipboard history: ring prepend, dedupe, cap 20, labels, file round trip, the menu level (tests/test_clips.c)
@@ -108,11 +105,9 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # ONLY=dopusenv the DOpus environment file's TBAR chunk: get, set (padding, FORM size, identical rest), policy (tests/test_dopusenv.c)
 # ONLY=dopustb_bank flatten a user button bank by function: command -> flat brush path, sizes, rejects, table vs dist/dopus-toolbar.txt (tests/test_dopustb_bank.c)
 # ONLY=dopustb  the Directory Opus toolbar set pick and brush CMAP: dt_pick_set, dt_cmap vs ip_colours, dt_cmap_patch (tests/test_dopustb.c)
-# ONLY=iconpen  the icon pens, pure half: ip_colours, ip_fold, desk_pen_plan_for no-overlap, the pen holder model (tests/test_iconpen.c)
 # ONLY=iclabel RL21 antialiased icon labels: call filter, glyph mask, corner coverage, RGB and pen blends, pen cache (tests/test_iclabel.c)
 # ONLY=richaa RL20 rich menu box corners: reachability sentinel, per-pixel mix, depth and size fallbacks (tests/test_richaa.c)
 # ONLY=flat_role_core the role pens of a themed foreign screen: held, ColorMap, nearest, DrawInfo rows, Workbench parity (tests/test_flat_role_core.c)
-# ONLY=flat_core the patina-flat state block: offsets pinned, version and size mismatch refused, STATUS word (tests/test_flat_core.c)
 # ONLY=shot_core the screenshot ILBM writer: ByteRun1 edges, planes, golden bytes, round trip through tools/ilbm_decode.py (tests/test_shot_core.c)
 # ONLY=winspec the XCON: spec's size fields and the default ground (a CON:/RAW: window looks like an XCON: one) (tests/test_winspec.c)
 # ONLY=screenreq a zeroed screen move request asks for no move, so a new XCON: process does not flash the screen (tests/test_screenreq.c)
@@ -132,29 +127,18 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # ONLY=worktree_ready make worktree-ready dates a source that differs from main newer than the seeded binaries (tools/test_worktree_ready.py)
 # ONLY=menu_stamp the Patina hotkey press path reaches ms_binary_changed (act_menu_open -> ms_open, stamp and quit hooks set) (tests/test_patina_menu_stamp.py)
 # ONLY=wb_lock_guard no patina/*.c calls LockPubScreen with any argument, the default screen (0) included (it reopens a closed Workbench on OS 3.1: BOOT-31-WB-DEADLOCK); ipd_lock_pub_screen only (tests/test_wb_lock_guard.py)
-# ONLY=screens_page_name_guard the Screens page samples public screen names at full length (GT_SCR_PAT), not 32 bytes (TE-10.8b)
-# ONLY=win_refresh win_refresh_frames refreshes only the caller's windows and an idle Workbench's, never a window another task can close in the unlocked gap (fake Intuition; tests/test_win_refresh.py)
-# ONLY=ibase_lock_guard no patina/*.c calls DOS or a blocking Intuition call between LockIBase and UnlockIBase (PATINA-WIN-IBASE-DOS; tests/test_ibase_lock_guard.py)
-# ONLY=ipatch_guard the intuition patch gate counts callers itself, hooks leave through it, gates are never freed (tests/test_ipatch_guard.py)
 # ONLY=gui_rig_setup_breaks the rig's --setup Breaks every running Patina program copy from any path (RAM:patina-flat a pixel helper left), so its fresh copy is the one tested (tests/test_gui_rig_setup_breaks_any_copy.py)
 # ONLY=gui_rig_flat_default the rig helper reads the flat prefs with both keys default on (a header-only prefs file is flat on), off only when both say off (tests/test_gui_rig_flat_prefs_default.py)
-# ONLY=gui_chip_pens the Patina colour chips and theme preview hold their pens until the next full redraw, so no chip releases the pen it just drew with (tests/test_gui_chip_pens.py)
 # ONLY=gui_rig_open_menu the rig's open_menu() closes a menu an earlier step left open before the toggle hotkey, so it never closes it instead (tests/test_patina_gui_rig_open_menu.py)
 # ONLY=desk_rig_pick_waits the rig's desk pick() returns only after Patina wrote PATINA_WBCLOSES again, so pen reads see the applied theme (tests/test_patina_desk_rig_pick_waits.py)
 # ONLY=one_select_level the rig's one_select accepts Style level after a theme pick and checks "(current)" on the reopened theme list (tests/test_patina_one_select_level.py)
 # ONLY=rig_installer_free installer_rig sys_free_bytes reads SYS: free space from Info with DH0: (3.1) and DH0 (3.2) (tests/test_installer_rig_free.py)
 # ONLY=icat_stderr icat prints its error lines (no datatype reads, cannot read) on the error stream and returns 10 (tests/test_icat_stderr.py)
 # ONLY=rig_real_drawer installer_rig judges the drawer the Installer recorded (ENVARC:up-term/Dir), not UPBigVol's prediction; check 10 only off the SYS: volume (tests/test_installer_rig_real_drawer.py)
-# ONLY=flat_icl_pens patina-flat keeps icon-label shade pens across Text calls per screen identity, releases them only on the live map at unload (tests/test_flat_icl_pens_persist.py, behaviour in test_iclabel.c)
-# ONLY=flat_single_instance patina-flat reads its prefs before the single-instance guard, so two boot starters cannot both patch (KS31-BOOT-CRASH; tests/test_flat_single_instance.py)
-# ONLY=flat_on_hang patina-flat passes the library base in a6 on every saved Text/RectFill/DrawBox/FieldBox call, so flat-ON no longer jumps into DOS device data (tests/test_flat_on_hang_wild_call.py)
 # ONLY=rig_install_no_vsh rig.py install without build/amiga/vsh exits with one message naming the file and the make target (tests/test_rig_install_no_vsh.py)
 # ONLY=rig_themes_live rig.py install/start stage the Patina themes into the live drawer UP-Term: points at, no boot needed (tests/test_rig_themes_live.py)
 # ONLY=editor_stack dk_editor gives the prefs editors a pl_stack stack, floor 32768 (tests/test_patina_editor_stack.py)
 # ONLY=put_skips dk_put feeds no editor when the bytes equal ENV:Sys, IPrefs resets on any USE (tests/test_patina_put_skips_unchanged.py)
-# ONLY=palette_closes every palette.prefs write in desk_dos.c (dk_flat_pens too) closes Patina's windows around a pen reset, so IPrefs raises no System Request (tests/test_palette_write_closes_windows.py)
-# ONLY=revert_live_pens the timeout Revert sets the live pens 4-7 after Patina's windows are back, the way apply does, and dk_live_pens holds no Workbench lock across ipd_role_write (KS 3.2 freeze, tests/test_revert_live_pens_deferred.py)
-# ONLY=wb_absent flat off / revert to no Workbench.prefs USEs the stock file and keeps it in ENV: for IPrefs, so the icon border returns (tests/test_wb_absent_restore.py)
 # ONLY=gui_rebind patina-gui takes and drops every screen resource in screen_bind/screen_unbind, so a Workbench reset between gui_hide and gui_show leaves nothing on the freed screen (tests/test_patina_gui_rebind.py)
 # ONLY=dist_stack every kit program sets its stack ($STACK: cookie), no launcher gives a loaded program a fixed stack (tests/test_dist_stack.py)
 # ONLY=ami_screen_text the rig's screen reader asks the focused window and clicks nothing first: a menu opening during the read stays (tests/test_ami_screen_text.py)
@@ -258,7 +242,7 @@ TEST_ONLY_NAMES := $(shell grep -o '"$$(ONLY)" = [a-z_0-9]*' $(firstword $(MAKEF
 TEST_PY ?= python3.14
 # ONLY= rows that run python3 on files alone: no C binary below is built or run for them (a worktree without the vendor NDK
 # cannot build render_host, and pkg_rows needs none). Add a name only after checking its script starts no $(BUILD) binary.
-TEST_PY_ONLY := patina_upcore put_skips lha_prestart dist_name_len win_refresh gui_chip_pens gen_lucide_icons icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits one_select_level rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar flat_on_hang icat_stderr help_man_sync ipd_no_dos_under_list patina_rows_buffer flat_single_instance flat_clone_stack flat_hook_locks flat_unload_inflight uterm_wiring rig_warn_stale_build rig_softreset
+TEST_PY_ONLY := patina_upcore put_skips lha_prestart dist_name_len gen_lucide_icons icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits one_select_level rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr help_man_sync ipd_no_dos_under_list patina_rows_buffer rig_warn_stale_build rig_softreset
 TEST_BINS := $(BUILD)/vttest_host $(BUILD)/patina_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host
 # the icon rows import fontTools: they run in the repo .venv like the icon generators (VENV_PY, below)
 test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
@@ -289,38 +273,21 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = userland_expected ]; then $(TEST_PY) -I tests/test_userland_rig_expected.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_stamp ]; then $(TEST_PY) -I tests/test_patina_menu_stamp.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wb_lock_guard ]; then $(TEST_PY) -I tests/test_wb_lock_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = screens_page_name_guard ]; then $(TEST_PY) -I tests/test_screens_page_name_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ibase_lock_guard ]; then $(TEST_PY) -I tests/test_ibase_lock_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = win_refresh ]; then $(TEST_PY) -I tests/test_win_refresh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ipatch_guard ]; then $(TEST_PY) -I tests/test_ipatch_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_wbr_drop ]; then $(TEST_PY) -I tests/test_gui_wbr_drop.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ipd_no_dos_under_list ]; then $(TEST_PY) -I tests/test_ipd_no_dos_under_list.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = patina_rows_buffer ]; then $(TEST_PY) -I tests/test_patina_rows_buffer.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_wbr_drop ]; then $(TEST_PY) -I tests/test_menu_wbr_drop.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_install_no_vsh ]; then $(TEST_PY) -I tests/test_rig_install_no_vsh.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_themes_live ]; then $(TEST_PY) -I tests/test_rig_themes_live.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_installer_free ]; then $(TEST_PY) -I tests/test_installer_rig_free.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = icat_stderr ]; then $(TEST_PY) -I tests/test_icat_stderr.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = help_man_sync ]; then $(TEST_PY) -I tests/test_help_man_sync.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = uterm_wiring ]; then $(TEST_PY) -I tests/test_uterm_wiring.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_warn_stale_build ]; then $(TEST_PY) -I tests/test_rig_warn_stale_build.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_softreset ]; then $(TEST_PY) -I tests/test_rig_softreset.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_real_drawer ]; then $(TEST_PY) -I tests/test_installer_rig_real_drawer.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_on_hang ]; then $(TEST_PY) -I tests/test_flat_on_hang_wild_call.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_single_instance ]; then $(TEST_PY) -I tests/test_flat_single_instance.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_clone_stack ]; then $(TEST_PY) -I tests/test_flat_clone_stack.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_hook_locks ]; then $(TEST_PY) -I tests/test_flat_hook_locks.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_unload_inflight ]; then $(TEST_PY) -I tests/test_flat_unload_inflight.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_icl_pens ]; then $(TEST_PY) -I tests/test_flat_icl_pens_persist.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rebind ]; then $(TEST_PY) -I tests/test_patina_gui_rebind.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = editor_stack ]; then $(TEST_PY) -I tests/test_patina_editor_stack.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = put_skips ]; then $(TEST_PY) -I tests/test_patina_put_skips_unchanged.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wb_absent ]; then $(TEST_PY) -I tests/test_wb_absent_restore.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = palette_closes ]; then $(TEST_PY) -I tests/test_palette_write_closes_windows.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = revert_live_pens ]; then $(TEST_PY) -I tests/test_revert_live_pens_deferred.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = boot_dopus_after_pens ]; then $(TEST_PY) -I tests/test_boot_dopus_after_pens.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_open_menu ]; then $(TEST_PY) -I tests/test_patina_gui_rig_open_menu.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_chip_pens ]; then $(TEST_PY) -I tests/test_gui_chip_pens.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_setup_breaks ]; then $(TEST_PY) -I tests/test_gui_rig_setup_breaks_any_copy.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_flat_default ]; then $(TEST_PY) -I tests/test_gui_rig_flat_prefs_default.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = desk_rig_pick_waits ]; then $(TEST_PY) -I tests/test_patina_desk_rig_pick_waits.py; fi
@@ -373,7 +340,6 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_install_rig_sys_upterm.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_installer_rig_startup_block.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_flat_startup_block.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_prefs_notify ]; then $(TEST_PY) -I tests/test_flat_prefs_notify.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_install_dos_amissl.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_bebbossh.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_stack ]; then $(TEST_PY) tests/test_dist_stack.py; fi
@@ -468,12 +434,10 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = entry ]; then $(TEST_PY) tests/test_entry_stub.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tab_bg ]; then $(TEST_PY) tests/test_tab_switch_bg.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tab_bar ]; then $(TEST_PY) tests/test_tab_bar_redraw.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = bar ] || [ "$(ONLY)" = bar_font ]; then $(TEST_PY) tests/test_bar_font.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = qmark ]; then $(TEST_PY) -I tests/test_qmark_commands.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = deps ]; then $(TEST_PY) tests/test_host_deps.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul_startfile ]; then $(TEST_PY) -I tests/test_ixemul_startfile.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul_sincos ]; then $(TEST_PY) -I tests/test_ixemul_sincos.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = icons_skip ]; then $(TEST_PY) -I tests/test_icons_skip_glue.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gcc_mul_overflow_cc ]; then $(TEST_PY) -I tests/test_gcc_mul_overflow_cc.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gcc_move2_overlap ]; then $(TEST_PY) -I tests/test_gcc_move2_overlap.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul ]; then $(MAKE) -s -C $(IXEMUL_SRC)/tests/host test; fi

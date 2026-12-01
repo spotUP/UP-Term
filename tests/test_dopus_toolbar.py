@@ -18,6 +18,8 @@ import hashlib, pathlib, re, struct, subprocess, sys, tempfile, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools' / 'rig'))
+# Patina's icon tools (patina split S9): the pinned Patina source the patina-src target extracts
+sys.path.append(str(ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / 'src/tools'))
 import ilbm_decode, paths, svg_raster, gen_lucide_icons
 
 ARCHIVE = pathlib.Path(paths.VENDOR) / 'dopus5-5.104' / 'DOpus5_104_os3.lha'

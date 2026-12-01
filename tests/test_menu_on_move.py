@@ -11,7 +11,9 @@ Exit 1 on a missing link."""
 import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-menu = (ROOT / 'patina' / 'menu.c').read_text()
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / 'src'
+menu = (PATINA_SRC / 'patina' / 'menu.c').read_text()
 
 m = re.search(r'static void on_move\([^)]*\)\s*\{(.*?)^\}', menu, re.S | re.M)
 if not m or 'preview_sync(0)' not in m.group(1):
@@ -21,7 +23,7 @@ moves = len(re.findall(r'ui_on_move\(on_move, 0\)', menu))
 if moves < 2:   # after ui_start, and again after a job view replaced the tick
     sys.exit('FAIL: menu.c sets ui_on_move %d times for %d ui_on_tick(on_tick) sites' % (moves, ticks))
 
-rev = (ROOT / 'tools' / 'upkgui.rev').read_text().strip()
+rev = (PATINA_SRC / 'tools' / 'upkgui.rev').read_text().strip()
 common = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                         capture_output=True, text=True).stdout.strip()
 ports = pathlib.Path(common).parent.parent / 'upterm-ports'   # the peer checkout next to the main vtcon checkout

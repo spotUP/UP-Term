@@ -18,7 +18,7 @@
 #include <proto/intuition.h>
 #include <string.h>
 #include <stdlib.h>
-#include "../../patina/menu_font.h"
+#include "patina/menu_font.h"
 
 struct IntuitionBase *IntuitionBase;
 struct GfxBase *GfxBase;
