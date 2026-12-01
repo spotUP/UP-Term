@@ -85,8 +85,23 @@ def option_files(files, name):
     return out
 
 
+# Patina split (S9): up-patina's drawer lives in the pinned Patina source tools/patina.rev names (make patina-src)
+PATINA_SRC = ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / 'tools/patina.rev').read_text().splitlines()
+                                          if l.strip() and not l.startswith('#'))['commit'].strip() / 'src'
+
+
+def addon_dir(pkg_id):
+    return PATINA_SRC / 'dist/addons/patina' if pkg_id == 'patina' else ROOT / 'dist/addons' / pkg_id
+
+
+def source(rel):
+    """the file a repo-relative dist path names: dist/addons/<id>/... from addon_dir"""
+    parts = pathlib.PurePosixPath(rel).parts
+    return addon_dir(parts[2]).joinpath(*parts[3:]) if parts[:2] == ('dist', 'addons') and len(parts) > 3 else ROOT / rel
+
+
 def parts_file(pkg_id):
-    return ROOT / ('dist/parts.txt' if pkg_id == 'base' else 'dist/addons/%s/parts.txt' % pkg_id)
+    return ROOT / 'dist/parts.txt' if pkg_id == 'base' else addon_dir(pkg_id) / 'parts.txt'
 
 
 def sizes(kit, pkg_id):
