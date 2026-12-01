@@ -2149,21 +2149,23 @@ dist-dopus: $(BUILD)/amiga/upupdate $(LHA)
 	$(MAKE) $(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24
 	mkdir -p $(KIT_dopus)/Files/toolbar && cp -R $(DOPUS_TOOLBAR_DIR)/Images $(DOPUS_TOOLBAR_DIR)/Buttons $(KIT_dopus)/Files/toolbar/
 	python3 tools/mkkit.py dopus
-# up-patina (patina package split): Patina, its menu, GUI, index, flat UI patch, notifier, icon applier and AmTile, with
-# the colour themes, the flat icon sets (Phosphor, Lucide), the WBStartup icons and bar.conf. instssblock.sh is the
-# base's (dist/instssblock.sh), copied so the package installs its Startup-Sequence block by itself.
-dist-patina: $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-menu $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-index $(BUILD)/amiga/patina-flat $(BUILD)/amiga/patina-icons $(BUILD)/amiga/amnotify $(BUILD)/amiga/AmTile $(LUCIDE_DAT) $(OUTLINE_DAT) $(BUILD)/amiga/upupdate $(LHA)
-	$(call ADDON_STAGE,patina)
-	cp $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-menu $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-index $(BUILD)/amiga/patina-flat $(BUILD)/amiga/amnotify $(BUILD)/amiga/patina-icons $(BUILD)/amiga/AmTile dist/bar.conf dist/instssblock.sh $(KIT_patina)/Files/
-	mkdir -p $(KIT_patina)/Files/man && cp man/patina.1 $(KIT_patina)/Files/man/
-	mkdir -p $(KIT_patina)/Files/wbstartup
-	python3 tools/mkicon.py $(KIT_patina)/Files/wbstartup/Patina.info --tool "UP-Term:bin/Patina" --plain --tooltype DONOTWAIT --tooltype STARTPRI=10
-	python3 tools/mkicon.py $(KIT_patina)/Files/wbstartup/patina-index.info --tool "UP-Term:bin/patina-index" --plain --tooltype DONOTWAIT --tooltype STARTPRI=-10 --tooltype TOOLPRI=-5
-	@# the Omarchy colour themes of the drawn Patina menu: install.dos copies this drawer to UP-Term:Patina/Themes
-	cp -R dist/patina-themes $(KIT_patina)/Files/patina-themes
-	@# the icon images of the flat Workbench (Patina/Icons/lucide.dat, file name kept) with the Phosphor licence and source note
-	mkdir -p $(KIT_patina)/Files/lucide $(KIT_patina)/Files/phosphor && cp $(LUCIDE_DAT) $(OUTLINE_DAT) dist/lucide/LICENSE dist/lucide/SOURCE.txt $(KIT_patina)/Files/lucide/ && cp dist/phosphor/LICENSE dist/phosphor/SOURCE.txt $(KIT_patina)/Files/phosphor/
-	python3 tools/mkkit.py patina
+# up-patina (patina split S8-c, owner 2026-12-01 "dist-patina from pin"): Patina's own dist-patina, run in the pinned
+# source build/patina/<commit>/src (tools/patina.rev) with vtcon's NDK, libupkgui sysroot, upupdate, patched lha and
+# font venv, so no Patina tag is needed. Its staged tree and lha are copied to where dist-index and dist-ipk read them.
+# The Patina programs land in $(PATINA_PIN)/src/build/amiga (PATINA_BUILD of tools/rig/paths.py). S10 swaps this for
+# the release assets (make patina-assets).
+PATINA_SRC_BUILD := $(PATINA_PIN)/src/build
+PATINA_MAKE = $(MAKE) -C $(PATINA_PIN)/src NDK=$(abspath $(VTCON_NDK)) UPKGUI_SYS=$(abspath $(UPKGUI_SYS)) \
+	UPTERM_ROOT=$(UPTERM_ROOT) UPTERM_PORTS=$(abspath $(UPTERM_PORTS))
+dist-patina: $(PATINA_PIN)/src/.stamp $(UPKGUI_SYS)/lib/libupkgui.a $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
+	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
+		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-patina
+	rm -rf $(KIT_patina) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-patina $(KIT_patina)
+	cp $(PATINA_SRC_BUILD)/up-patina.lha $(PATINA_SRC_BUILD)/up-patina.readme $(BUILD)/
+# one Patina program from the pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
+# changes under its commit, so the program is current once built against this sysroot
+$(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp $(UPKGUI_SYS)/lib/libupkgui.a
+	$(PATINA_MAKE) build/amiga/$*
 # up-uhc: no UHC files (owner decision 2026-10-27): install.dos downloads the author's installer uhcinstall on the
 # user's machine and runs it. The kit holds only unstartup-uhc.sh (dist/unstartup.sh, copied), which takes the legacy
 # ";BEGIN uhc" block of up-uhc 1.0 to 1.3 out of S:User-Startup.

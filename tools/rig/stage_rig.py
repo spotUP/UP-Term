@@ -12,13 +12,13 @@ import hashlib, os, pathlib, subprocess, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import paths
 
-BUILD = paths.VTCON / 'build/amiga'
-# program -> make target that builds it (patina-menu needs upterm-ports built, see the Makefile)
-TARGETS = {'Patina': 'build/amiga/Patina', 'patina-menu': 'build/amiga/patina-menu',
-           'patina-gui': 'build/amiga/patina-gui', 'patina-index': 'build/amiga/patina-index',
-           'wbfake': 'build/amiga/wbfake', 'scrprobe': 'build/amiga/scrprobe',
-           'lcmdprobe': 'build/amiga/lcmdprobe', 'AmTile': 'build/amiga/AmTile',
-           'patina-flat': 'build/amiga/patina-flat', 'pubscreen': 'build/amiga/pubscreen'}
+BUILD = paths.VTCON / 'build/amiga'   # this checkout's probes (idleprobe, wbfake...)
+# program -> make target that builds it: the Patina programs come from the pinned Patina source (patina split S8-c,
+# paths.PATINA_BUILD), the probes from this checkout (patina-menu needs upterm-ports built, see the Makefile)
+TARGETS = {n: str(paths.amiga_program(n).relative_to(paths.VTCON))
+           for n in ('Patina', 'patina-menu', 'patina-gui', 'patina-index', 'wbfake', 'scrprobe',
+                     'lcmdprobe', 'AmTile', 'patina-flat', 'pubscreen')}
+local_file = paths.amiga_program   # the host build of program n (tests point it at a temp dir)
 
 # staged when a rig script names nothing: patina-gui is the menu Patina draws, patina-menu its text fallback
 DEFAULT = ('Patina', 'patina-menu', 'patina-gui', 'patina-index')
@@ -59,7 +59,7 @@ def stage_build(names=DEFAULT, build=True, dest=None, read=None, put=None, run=s
         make(names, run)
     out = {}
     for n in names:
-        local = BUILD / n
+        local = local_file(n)
         if not local.is_file():
             raise StageError('stage_rig: %s was not built' % local)
         want = local.read_bytes()

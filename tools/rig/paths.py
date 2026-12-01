@@ -38,6 +38,19 @@ UPTERM_ROOT = pathlib.Path(os.environ.get("UPTERM_ROOT") or MAIN_CHECKOUT.parent
 # third-party SDKs and archives (gitignored, so a worktree has none): this checkout's vendor/ if it has one, else the
 # main checkout's. The Makefile asks (`paths.py vendor`).
 VENDOR = VTCON / "vendor" if (VTCON / "vendor").is_dir() else MAIN_CHECKOUT / "vendor"
+# The Patina pin (patina split S8, the Makefile's PATINA_PIN): tools/patina.rev's commit, unpacked by `make patina-src`.
+# PATINA_BUILD holds the Patina programs `make dist-patina` builds in the pinned source (env PATINA_BUILD: another tree).
+PATINA_COMMIT = dict(l.split(None, 1) for l in (VTCON / "tools/patina.rev").read_text().splitlines()
+                     if l.strip() and not l.startswith("#"))["commit"].strip()
+PATINA_PIN = VTCON / "build/patina" / PATINA_COMMIT
+PATINA_BUILD = pathlib.Path(os.environ.get("PATINA_BUILD") or PATINA_PIN / "src/build/amiga")
+# the Patina programs (Patina's Makefile AMIGA_PROGS): rig tools take these from PATINA_BUILD, not build/amiga
+PATINA_PROGRAMS = ("Patina", "patina-menu", "patina-gui", "patina-index", "patina-flat", "patina-icons", "amnotify", "AmTile")
+
+
+def amiga_program(name):
+    """The built Amiga program `name`: PATINA_BUILD for a Patina program, else this checkout's build/amiga."""
+    return (PATINA_BUILD if name in PATINA_PROGRAMS else VTCON / "build/amiga") / name
 # the rig's own UP-Term: drawer in the host drawer VTC: (the Workbench labels a drawer icon with the file name,
 # so the owner sees Apps); rig.py, the rig scripts and their tests all take it from here
 UPTERM_DRAWER = "Apps"

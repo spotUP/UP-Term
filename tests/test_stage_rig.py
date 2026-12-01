@@ -12,7 +12,7 @@ class Stage(unittest.TestCase):
     def setUp(self):
         d = pathlib.Path(tempfile.mkdtemp())
         (d / "Patina").write_bytes(b"new build")
-        stage_rig.BUILD = d
+        stage_rig.local_file = lambda n: d / n
         self.rig, self.puts = {}, []
 
     def read(self, p):
@@ -50,7 +50,7 @@ class Default(unittest.TestCase):
         d = pathlib.Path(tempfile.mkdtemp())
         for n in stage_rig.DEFAULT:
             (d / n).write_bytes(n.encode())
-        stage_rig.BUILD, rig = d, {}
+        stage_rig.local_file, rig = (lambda n: d / n), {}
         res = stage_rig.stage_build(build=False, dest="VTC:Apps/bin", read=rig.get,
                                     put=lambda l, r: rig.__setitem__(r, pathlib.Path(l).read_bytes()))
         self.assertEqual(res.get("patina-gui"), "restaged")
@@ -100,10 +100,10 @@ class RequireFresh(unittest.TestCase):
         return run
 
     def test_stale_target_is_named(self):
-        run = self.run_q({"build/amiga/Patina": 1, "build/amiga/patina-gui": 0})
+        run = self.run_q({stage_rig.TARGETS["Patina"]: 1, stage_rig.TARGETS["patina-gui"]: 0})
         with self.assertRaises(stage_rig.StageError) as e:
             stage_rig.require_fresh(("Patina", "patina-gui"), run)
-        self.assertIn("[ERROR] stale: build/amiga/Patina", str(e.exception))
+        self.assertIn("[ERROR] stale: " + stage_rig.TARGETS["Patina"], str(e.exception))
         self.assertNotIn("patina-gui", str(e.exception))
 
     def test_helper_maps_rc_0_1_2(self):
@@ -115,11 +115,11 @@ class RequireFresh(unittest.TestCase):
         self.assertEqual(seen, ["c"])
 
     def test_current_passes(self):
-        stage_rig.require_fresh(("Patina",), self.run_q({"build/amiga/Patina": 0}))
+        stage_rig.require_fresh(("Patina",), self.run_q({stage_rig.TARGETS["Patina"]: 0}))
 
     def test_make_error_is_not_stale(self):
         with self.assertRaises(stage_rig.StageError) as e:
-            stage_rig.require_fresh(("Patina",), self.run_q({"build/amiga/Patina": 2}))
+            stage_rig.require_fresh(("Patina",), self.run_q({stage_rig.TARGETS["Patina"]: 2}))
         self.assertNotIn("stale", str(e.exception))
 
     def test_setup_no_build_stops_before_any_copy(self):

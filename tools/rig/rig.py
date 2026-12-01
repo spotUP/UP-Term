@@ -2118,9 +2118,11 @@ def program_pairs(vtc, built):
     start, the menu rig's stale_guard) copies them; before, install, start and restage each had their own set and
     the start printed 16 stale programs on every boot (RIG-START-VTC-DRIFT, MENU-STALE-RESTAGE-DRIFT)."""
     pairs = []
-    for f in sorted(built.iterdir()):
-        if f.is_file():
-            pairs += [(f, vtc / f.name), (f, vtc / paths.UPTERM_DRAWER / "bin" / f.name)]
+    files = {f.name: f for f in built.iterdir() if f.is_file()}
+    # the Patina programs come from the pinned Patina build, not build/amiga (patina split S8-c)
+    files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    for name, f in sorted(files.items()):
+        pairs += [(f, vtc / name), (f, vtc / paths.UPTERM_DRAWER / "bin" / name)]
     # the dist's userland in the UP-Term drawer's bin too: the boot's shadow copies it only into what UP-Term:
     # names, so VTC:Apps/bin kept a stale curl that outlived Esc by 22-27 s in the RJ.7 run (rig 7,
     # RJ7-CURL-SHADOW, 2026-10-29)
@@ -2154,12 +2156,15 @@ def ensure_built(files, run=None):
         print("[WARN] RIG_NO_BUILD=1: build/amiga pushed as it is, no stale check")
         return []
     run = run or subprocess.run
-    own = (ROOT / "build/amiga").resolve()
-    names = sorted({f.name for f in map(pathlib.Path, files) if f.resolve().parent == own} - _BUILT_CURRENT)
+    # this tree's build/amiga and the pinned Patina build (the Makefile's pin rule builds those, patina split S8-c)
+    own = {(ROOT / "build/amiga").resolve(), paths.PATINA_BUILD.resolve()}
+    picked = {f.name: f.resolve() for f in map(pathlib.Path, files)
+              if f.resolve().parent in own and f.name not in _BUILT_CURRENT}
+    names = sorted(picked)
     if not names:
         return []
     env = {**os.environ, "UPTERM_ROOT": str(paths.UPTERM_ROOT)}
-    targets = ["build/amiga/" + n for n in names]
+    targets = [os.path.relpath(picked[n], ROOT.resolve()) for n in names]
     with paths.build_lock(ROOT):   # parallel rig starts on this tree wait here instead of racing in build/
         stale = _build_stale(targets, run, env)
     _BUILT_CURRENT.update(names)   # one start calls this 4 times (each a make -n parse, 8-43 s); later calls skip these names
@@ -2379,16 +2384,20 @@ def merge_build():
     install reads (symlinks, in a temporary directory) and sets it as build_amiga()."""
     global _MERGED_BUILD
     mine, main = ROOT / "build/amiga", paths.MAIN_CHECKOUT / "build/amiga"
+    # the Patina programs come from the pinned Patina build, never build/amiga (patina split S8-c)
+    pin = {n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()}
     own = {f.name for f in mine.iterdir() if f.is_file()} if mine.is_dir() else set()
-    theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own] \
+    theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own and f.name not in pin] \
         if main.is_dir() and main.resolve() != mine.resolve() else []
-    if not theirs:
+    if not theirs and not pin:
         _MERGED_BUILD = None
         return build_amiga()
     d = pathlib.Path(tempfile.mkdtemp(prefix="rig-build-amiga-"))
     for f in sorted(mine.iterdir()) if mine.is_dir() else []:
-        if f.is_file():
+        if f.is_file() and f.name not in pin:
             (d / f.name).symlink_to(f.resolve())
+    for f in pin.values():
+        (d / f.name).symlink_to(f.resolve())
     for f in theirs:
         (d / f.name).symlink_to(f.resolve())
         print("[WARN] %s missing: installing the main checkout's %s (make worktree-ready, then make amiga, for this tree's)"
@@ -3093,7 +3102,7 @@ def upterm_sync(check=False):
     [WARN] N stale in <path>: names, or [OK]. Without it the build copies are put there and read back (rc 1 if one differs).
     Rig 84 ran a fixed Patina beside pre-fix patina-gui and patina-menu out of this drawer, nothing warned."""
     import ami
-    built = ROOT / "build/amiga"
+    built = merge_build()   # this tree's build/amiga, the pinned Patina programs, the main checkout's for the rest
     d = upterm_bin()
     import struct
     # only names the drawer holds: reading all of build/amiga back costs one round trip per file on every start

@@ -148,13 +148,16 @@ def media_entries(dist=None):
 
 def main(argv):
     bdir = pathlib.Path(argv[argv.index("--build") + 1]) if "--build" in argv else ROOT / "build/amiga"
-    names = [f.name for f in bdir.iterdir() if f.is_file()]
+    files = {f.name: f for f in bdir.iterdir() if f.is_file()}
+    if "--build" not in argv:   # the Patina programs the kit ships come from the pinned Patina build (patina split S8-c)
+        files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    names = list(files)
     install = (ROOT / "dist/install.dos").read_text(errors="replace")
     entries = install_map(install, names + list(DIST_SOURCES))
     libs = lib_entries("--nofpu" in argv)
     have = [(n, p, src) for n, p, src in libs if src.is_file()]
     skipped = unchecked(install, program_names((ROOT / "Makefile").read_text(errors="replace")), names)
-    build = {n: md5_file(ROOT / "dist" / n if n in DIST_SOURCES else bdir / n) for n, _ in entries}
+    build = {n: md5_file(ROOT / "dist" / n if n in DIST_SOURCES else files[n]) for n, _ in entries}
     build.update({n: md5_file(src) for n, _, src in have})
     entries = entries + [(n, p) for n, p, _ in have]
     data = data_entries(install)
