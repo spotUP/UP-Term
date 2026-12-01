@@ -35,7 +35,7 @@ def main(strict):
         contract = bool(CONTRACT.search(rel))
         print('[%s] %s %s the pinned copy%s' % ('FAIL' if contract and strict else 'WARN', rel, what, ' (contract file)' if contract else ''))
         bad += contract
-    # the row is the pin's: every column but consumes (S9 turns vtcon's into patina,vtcon)
+    # the row is the pin's: every column but consumes (vtcon's said vtcon until S9; now patina, like the pin)
     rows = {r['id']: r for r in pkgs.rows(ROOT / 'dist/packages.txt')}
     pin = {r['id']: r for r in pkgs.rows(src / 'dist/package.txt')}['patina']
     for col in pkgs.COLUMNS:
