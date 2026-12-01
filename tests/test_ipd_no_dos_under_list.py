@@ -12,7 +12,10 @@ hands to ip_sync / ip_recolour must be the cached one (theme read before the loc
 import pathlib, re, unittest
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "patina" / "iconpen_dos.c"
-CORE = SRC.with_name("iconpen_core.c")
+# iconpen_core.c is in the Patina move set: read it where the build compiles it, $(PATINA_MOVED) (Makefile, needs make patina-src)
+ROOT = SRC.parent.parent
+PIN = dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))
+CORE = ROOT / "build/patina" / PIN["commit"].strip() / "moved/render/iconpen_core.c"
 DOS = ("amconf_load(", "gt_load(", "pens_theme(", "Open(", "Read(", "Lock(", "Examine(")
 
 
@@ -44,6 +47,7 @@ class IpdNoDosUnderList(unittest.TestCase):
     def test_theme_read_only_when_pens_are_obtained(self):
         """No unconditional pre-read. The decision lives in iconpen_core.c (ip_screens_sync fills need[] from
         IP_SYNC_NEED_THEME); pens_sync reads a slot's theme only where need[i] is set, after UnlockPubScreenList."""
+        self.assertTrue(CORE.is_file(), f"{CORE} missing: run make patina-src")
         core = nocomments(CORE.read_text(errors="replace"))
         sync = dict(functions(core)).get("ip_screens_sync")
         self.assertIsNotNone(sync, "iconpen_core.c has no ip_screens_sync")
