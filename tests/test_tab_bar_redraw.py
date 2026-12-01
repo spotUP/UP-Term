@@ -6,7 +6,7 @@ handler/vtcon_handler.c is Amiga-only, so the host checks its text. Handing the 
 its own process is a handshake: tab_activate draws the bar at once, but the old tab's HIDE is answered
 later, then the new tab gets SHOW and lays out and redraws its text area on its own task. (The first
 tab added hands over from the host's own session, synchronously, and the bar was drawn last.) The
-invariant: the bar is the last thing drawn after the tab's answers to SHOW and INSET, so tab_replies
+invariant: the bar is the last thing drawn after the tab's answers to SHOW and RECT (the inset, now a pane's rectangle), so tab_replies
 draws it when such an answer arrives.
 """
 import unittest
@@ -25,7 +25,7 @@ class TabBarRedraw(unittest.TestCase):
     def test_replies_to_show_and_inset_redraw_the_bar(self):
         b = body("static void tab_replies(con *c)\n{")
         self.assertIn("TM_SHOW", b)
-        self.assertIn("TM_INSET", b)
+        self.assertIn("TM_RECT", b)  # TM_INSET became TM_RECT with panes (6300b855)
         self.assertRegex(b, r"if \(bar\)\s*bar_draw\(c\);")
 
     def test_the_bar_is_drawn_after_the_loop_not_before_the_reply(self):
