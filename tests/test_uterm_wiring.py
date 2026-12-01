@@ -29,12 +29,13 @@ class UtermWiring(unittest.TestCase):
 
     def test_open_uterm_and_act_open_uterm_build_their_line_in_uterm_dos(self):
         self.assertRegex(code(LEAF), r"uterm_line\(line, sizeof line, spec, prog, task\)")
-        self.assertRegex(code(ACT), r"uterm_line\(line, sizeof line, spec, TAB_SHELL, 0\)")
+        self.assertRegex(code(ACT), r"act_open_uterm\(void\)\s*\{\s*return act_open_uterm_prog\(TAB_SHELL\);")
+        self.assertRegex(code(ACT), r"uterm_line\(line, sizeof line, spec, prog, 0\)")
 
     def test_a_program_row_with_no_terminal_opens_the_program_window(self):
         body = code(LEAF)
         self.assertIn("lf_menu_program(", body)
-        self.assertRegex(body, r"prog != TAB_SHELL\)\s*\n?\s*return open_uterm\(prog,")
+        self.assertRegex(body, r"prog != TAB_SHELL[^\n]*\)\s*\n?\s*return open_uterm\(prog,")
 
     def test_the_shell_window_runs_vsh_from_a_script(self):
         body = code(UTERM)
