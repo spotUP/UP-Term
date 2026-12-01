@@ -1331,7 +1331,7 @@ def r_dopus_listers():
         patina_rig.arexx('RELOAD')
 
 
-THEME_DIR = pathlib.Path(__file__).resolve().parents[2] / 'dist' / 'patina-themes'
+THEME_DIR = paths.PATINA_PIN / 'src/dist/patina-themes'   # Patina's since the split (S9)
 GT_FIXTURES = {'kbg': ('background', '#103020'), 'kfg': ('foreground', '#e0a0a0'),
                'kdf': ('dark_foreground', '#20e0e0'), 'kac': ('accent', '#e02080')}
 

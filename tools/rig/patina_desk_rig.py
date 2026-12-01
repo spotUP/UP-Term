@@ -31,6 +31,7 @@ import os, re, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, HERE)
+import paths
 import ami, condev_rig as c
 import patina_gui_rig as g
 import patina_rig as ar
@@ -39,7 +40,7 @@ import patina_tile_rig as tile
 
 SYS_FILES = ['palette', 'wbpattern', 'pointer', 'font']
 PREFS = 'ENV:Patina/prefs'
-THEMES = os.path.join(ROOT, 'dist', 'patina-themes')
+THEMES = os.path.join(ROOT, str(paths.PATINA_PIN), 'src/dist/patina-themes')   # Patina's since the split (S9)
 failed = 0
 
 
