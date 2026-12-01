@@ -2,8 +2,8 @@
 
 The Installer takes the file to edit from the boot volume, which is the rig's wrapper BOOTX:s/startup-sequence; Proceed on
 it ended the Installer with "Problem with file Startup-Sequence in line 540" and no ;BEGIN DOpus5 block (3 of 3 runs, rig 94,
-2026-11-07). The driver now types S:Startup-Sequence into the page's string gadget (92) before Proceed (90). The drawer page
-(also has gadget 92, plus 89, 93, 94) still gets VTCX:.
+2026-11-07). The driver now types a RAM scratch file into the page's string gadget (92) before Proceed (90), so the real
+S:Startup-Sequence is never edited (669253f1). The drawer page (also has gadget 92, plus 89, 93, 94) still gets VTCX:.
 """
 import pathlib, sys, unittest
 from unittest import mock
@@ -23,8 +23,8 @@ class StartupPage(unittest.TestCase):
         with mock.patch.object(d.inst, "type_into", lambda h, g, text: typed.append((g, text)) or True):
             return d.answer("", "Install DOpus5 (88% done)", gads), typed
 
-    def test_startup_page_points_the_installer_at_the_real_startup_sequence(self):
-        self.assertEqual(self.answer(STARTUP), ([90], [(92, "S:Startup-Sequence")]))
+    def test_startup_page_points_the_installer_at_a_ram_scratch_file(self):
+        self.assertEqual(self.answer(STARTUP), ([90], [(92, "RAM:dopus-startup-scratch")]))
 
     def test_drawer_page_still_gets_vtcx(self):
         self.assertEqual(self.answer(DRAWER), ([90], [(92, "VTCX:")]))
