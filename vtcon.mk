@@ -59,11 +59,15 @@ UPTERM_VERSION_WRITE := $(shell mkdir -p $(dir $(UPTERM_VERSION_H)) && printf '\
 # The dist goals build the release form (UP_FLAT_RELEASE, prefs/prefs_ui.h: flat look off, Flat page hidden); every other
 # goal builds the dev form (both on). UP_FLAT_H records the form, rewritten only when it changes (the version header
 # pattern above), so the programs that compile prefs/settings_def.c rebuild when the form switches.
-UP_FLAT_RELEASE := $(if $(filter dist%,$(MAKECMDGOALS)),1,0)
+# A dist make exports UP_FLAT_RELEASE=1, so its recursive $(MAKE) calls (dist-base, dist-dopus, dist-boot) keep the
+# release form instead of rewriting UP_FLAT_H to the dev form mid-cut. dist-full and dist-boot pack no prefs program:
+# dist-full repacks build/up-term.lha from `make dist` (dist-base depends on amiga), dist-boot builds only tcpprobe.
+UP_FLAT_RELEASE ?= $(if $(filter dist%,$(MAKECMDGOALS)),1,0)
 UP_FLAT_H := $(BUILD)/amiga/up_flat.h
 UP_FLAT_WRITE := $(shell mkdir -p $(dir $(UP_FLAT_H)) && printf '\#define UP_FLAT_FORM %s\n' $(UP_FLAT_RELEASE) > $(UP_FLAT_H).new && if cmp -s $(UP_FLAT_H).new $(UP_FLAT_H); then rm $(UP_FLAT_H).new; else mv $(UP_FLAT_H).new $(UP_FLAT_H); fi)
 ifeq ($(UP_FLAT_RELEASE),1)
 VC += -DUP_FLAT_RELEASE
+export UP_FLAT_RELEASE
 endif
 
 KEYMAP_DEFAULT_INC := $(BUILD)/amiga/keymap_default.inc
