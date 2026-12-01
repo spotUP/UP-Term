@@ -3208,7 +3208,10 @@ void flat_rf_c(struct RastPort *rp, LONG x0, LONG y0, LONG x1, LONG y1, ULONG re
         rf_strfill(r, rp, b);
     if (on && rf_gbox(r, rp, b))
         return;
-    if (on && w && rom && (rf_disabled(r, rp, w, b) || rf_scroller(r, rp, w, b) || rf_checker(r, rp, w, b)))
+    if (on && w && rom && (rf_disabled(r, rp, w, b) || rf_scroller(r, rp, w, b)))
+        return;
+    /* its own test, not a third || term above: there vbcc spilled one more temporary, flat_rf_c frame 68 > 64 (make flat-budget) */
+    if (on && w && rom && rf_checker(r, rp, w, b))
         return;
     if (on && r->st.pen_outline && w && !(w->Flags & WFLG_BORDERLESS) && rom && (rf_edge(r, rp, w, b) || rf_side(r, rp, w, b) || rf_inner(r, rp, w, b)))
         return;
