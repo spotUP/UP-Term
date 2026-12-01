@@ -93,7 +93,7 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_WINBORDER, "window-border", 0, PG_PAGE_GENERAL, SD_CHECK, "_Window border",
       "Off: no border, title bar or gadgets; the text gets the whole window.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(win_border), 0, NORANGE, PG_WINBORDER, 0, 0, 1, 0 },
-    { SDI_WINTITLE, "window-title", 0, PG_PAGE_GENERAL, SD_CHECK, "Window title bar",
+    { SDI_WINTITLE, "window-title", 0, PG_PAGE_GENERAL, SD_CHECK, "Window titl_e bar",
       "With the border off: on keeps the title bar, off leaves a bare window.",
       VALS(v_off_on), "off", SD_UPTERM, SDF_INT, FO(win_title), 0, NORANGE, PG_WINTITLE, 0, 0, 1, 0 },
     /* Colors */

@@ -30,7 +30,7 @@ const pg_item pg_items[] = {
     { PG_PROFILE_NEW, PG_PAGE_GENERAL, PGK_BUTTON, "_New...",
       "Start a new profile with the built-in values.",
       0, 1, 0, PGD_NONE },
-    { PG_PROFILE_RENAME, PG_PAGE_GENERAL, PGK_BUTTON, "R_ename...",
+    { PG_PROFILE_RENAME, PG_PAGE_GENERAL, PGK_BUTTON, "Rena_me...",
       "Give this profile another name.",
       0, 2, 0, PGD_NONE },
     { PG_PROFILE_DELETE, PG_PAGE_GENERAL, PGK_BUTTON, "_Delete",
