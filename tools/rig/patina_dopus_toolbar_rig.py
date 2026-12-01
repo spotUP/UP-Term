@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ami, condev_rig as c
 import patina_gui_rig as g
 import patina_desk_rig as d
+from patina_geom_src import PATINA_SRC, PATINA_MOVED
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TB = os.path.join(ROOT, 'build', 'dopus-toolbar')
@@ -72,13 +73,14 @@ def install_sets():
 
 def expect_exe():
     exe = os.path.join(tempfile.gettempdir(), 'dopustb_expect_rig')
-    srcs = ['tools/rig/dopustb_expect.c', 'patina/dopustb_core.c', 'render/iconpen_core.c', 'patina/iconfile_core.c',
-            'render/gthemes_core.c', 'render/desk_core.c', 'handler/be32.c', 'config/upconf.c', 'config/upconf_rows.c',
+    srcs = ['tools/rig/dopustb_expect.c', PATINA_SRC + '/patina/dopustb_core.c', PATINA_MOVED + '/render/iconpen_core.c',
+            PATINA_SRC + '/patina/iconfile_core.c', PATINA_MOVED + '/render/gthemes_core.c', PATINA_MOVED + '/render/desk_core.c',
+            'handler/be32.c', 'config/upconf.c', 'config/upconf_rows.c',
             'prefs/settings_def.c', 'prefs/prefs_core.c', 'config/amconf_core.c', 'config/amconf_keys.c', 'handler/slash.c',
             'handler/kcmode.c']
     paths = [os.path.join(ROOT, s) for s in srcs]
     if not os.path.exists(exe) or os.path.getmtime(exe) < max(os.path.getmtime(p) for p in paths):
-        subprocess.check_call(['cc', '-std=c89', '-I', os.path.join(ROOT, 'patina'), '-o', exe] + paths)
+        subprocess.check_call(['cc', '-std=c89', '-I', os.path.join(ROOT, PATINA_SRC, 'patina'), '-I', os.path.join(ROOT, PATINA_MOVED), '-I', os.path.join(ROOT, PATINA_SRC), '-I', ROOT, '-o', exe] + paths)
     return exe
 
 
