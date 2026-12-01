@@ -85,7 +85,8 @@ def dist_stack_problems(kit, is_base):
 def makefile():
     """The Makefile with its backslash continuations joined."""
     text = ''
-    for name in ('Makefile', 'sources.mk'):      # sources.mk holds the source-list variables the rules expand
+    # sources.mk holds the source-list variables the rules expand; patina.mk the Patina program rules (patina split S5)
+    for name in ('Makefile', 'sources.mk', 'patina.mk'):
         with open(os.path.join(ROOT, name)) as f:
             text += f.read() + '\n'
     text = re.sub(r'\$\(call cl_src,([^)]*)\)', r'\1', text)   # cl_src only prefixes CL_DIR, empty here
@@ -126,7 +127,21 @@ def target_sources(mk, target):
     m = re.search(r'^\$\(BUILD\)/amiga/%s:([^\n]*)' % re.escape(target), mk, re.M)
     if not m:
         return []
-    return [w for w in expand(mk, m.group(1).split()) if w.endswith('.c')]
+    return [patina_moved(mk, w) for w in expand(mk, m.group(1).split()) if w.endswith('.c')]
+
+
+def patina_moved(mk, src):
+    """src as a repo path: $(PATINA)/ and $(UPCORE)/ dropped; a $(PATINA_MOVED)/<path> source (patina split S8): the pinned copy `make patina-src` extracts to
+    build/patina/<commit>/moved, or, before that has run, the repo's own copy at the same path."""
+    for root in ('$(PATINA)/', '$(UPCORE)/'):   # both are $(CURDIR) when vtcon includes patina.mk
+        if src.startswith(root):
+            return src[len(root):]
+    if not src.startswith('$(PATINA_MOVED)/'):
+        return src
+    rel = src[len('$(PATINA_MOVED)/'):]
+    commit = re.search(r'^commit\s+(\S+)', open(os.path.join(ROOT, 'tools/patina.rev')).read(), re.M).group(1)
+    pinned = os.path.join('build/patina', commit, 'moved', rel)
+    return pinned if os.path.exists(os.path.join(ROOT, pinned)) else rel
 
 
 def sources():
