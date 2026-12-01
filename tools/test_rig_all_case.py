@@ -51,7 +51,7 @@ ir.stock_libs()
 check(any("LIBS:" in c and "AmiSSL" in c for c in sent), "stock_libs adds the system disk's AmiSSL/Libs: %r" % sent)
 check(any(c.rstrip().endswith("VTC:amissl ADD") for c in sent), "stock_libs adds VTC:amissl: %r" % sent)
 check(not any(">NIL:" in c for c in sent), "stock_libs sends plain Assign lines (no redirect)")
-check(ir.amissl_libs() == [l for l in ir.rig_libs() if "amissl" in l.lower()] and len(ir.amissl_libs()) == 2,
+check(ir.amissl_libs() == [l for l in ir.rig_libs() if "amissl" in l.lower()] and len(ir.amissl_libs()) == 3,   # LIBS: DH0:AmiSSL/Libs, VTC:amissl, AmiSSL: (aef4e6a8)
       "the AmiSSL lines come from rig.RIG_LIBS, not a second copy")
 
 print("rig_all_case: %s" % ("FAIL" if fails else "PASS"))

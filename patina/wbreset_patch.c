@@ -156,7 +156,7 @@ int wbr_patch_install(void)
 
 /* S85L-WB-REOPEN, from Patina's 1 s tick: a Workbench reopened outside our OpenWorkBench (Directory Opus' LockPubScreen,
  * or a nested close that ended after the open) brings the hidden clients back. Read under the list lock only: never
- * LockPubScreen("Workbench") here, Intuition would reopen it (iconpen_dos.h). */
+ * lock the Workbench by name here, Intuition would reopen it (iconpen_dos.h). */
 void wbr_patch_poll(long now)
 {
     wbr_sig s[WBR_MAX];
