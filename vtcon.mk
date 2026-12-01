@@ -55,6 +55,17 @@ GITREV  := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git diff --qui
 UPTERM_VERSION_WRITE := $(shell mkdir -p $(dir $(UPTERM_VERSION_H)) && printf '\#define UPTERM_VERSION "%s"\n\#define UPTERM_DATE "%s"\n\#define UPCLAUDE_VERSION "%s"\n' "$$(python3 $(VTCON)/tools/pkgs.py get base version)" "$$(date +%d.%m.%y)" "$$(python3 $(VTCON)/tools/pkgs.py get claude version)" > $(UPTERM_VERSION_H).new && if cmp -s $(UPTERM_VERSION_H).new $(UPTERM_VERSION_H); then rm $(UPTERM_VERSION_H).new; else mv $(UPTERM_VERSION_H).new $(UPTERM_VERSION_H); fi)
 
 
+# shortcut: Flat page hidden for Patina v1.1 (owner 2026-12-01), unhide when the flat look is finished.
+# The dist goals build the release form (UP_FLAT_RELEASE, prefs/prefs_ui.h: flat look off, Flat page hidden); every other
+# goal builds the dev form (both on). UP_FLAT_H records the form, rewritten only when it changes (the version header
+# pattern above), so the programs that compile prefs/settings_def.c rebuild when the form switches.
+UP_FLAT_RELEASE := $(if $(filter dist%,$(MAKECMDGOALS)),1,0)
+UP_FLAT_H := $(BUILD)/amiga/up_flat.h
+UP_FLAT_WRITE := $(shell mkdir -p $(dir $(UP_FLAT_H)) && printf '\#define UP_FLAT_FORM %s\n' $(UP_FLAT_RELEASE) > $(UP_FLAT_H).new && if cmp -s $(UP_FLAT_H).new $(UP_FLAT_H); then rm $(UP_FLAT_H).new; else mv $(UP_FLAT_H).new $(UP_FLAT_H); fi)
+ifeq ($(UP_FLAT_RELEASE),1)
+VC += -DUP_FLAT_RELEASE
+endif
+
 KEYMAP_DEFAULT_INC := $(BUILD)/amiga/keymap_default.inc
 # the shipped keymap, compiled into the handler (the table when no keymap file exists)
 $(KEYMAP_DEFAULT_INC): $(VTCON)/tools/gen_keymap_default.py $(VTCON)/dist/keymap

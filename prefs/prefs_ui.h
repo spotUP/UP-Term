@@ -58,6 +58,17 @@ enum {
 
 enum { PG_PAGE_GENERAL, PG_PAGE_COLORS, PG_PAGE_PALETTE, PG_PAGE_KEYBOARD, PG_PAGE_ADVANCED,
        PG_PAGE_PATINA, PG_PAGE_FLAT, PG_NPAGES };
+/* shortcut: Flat page hidden for Patina v1.1 (owner 2026-12-01), unhide when the flat look is finished.
+ * The one switch: release kits build with -DUP_FLAT_RELEASE (vtcon.mk, Patina Makefile: the dist goals), which turns the
+ * flat look off by default and leaves the Flat page (the last page) out of the page cycle. Dev builds keep both on. */
+#ifdef UP_FLAT_RELEASE
+#define PG_FLAT_SHOWN 0
+#define SD_FLAT_DEFAULT "off"
+#else
+#define PG_FLAT_SHOWN 1
+#define SD_FLAT_DEFAULT "on"
+#endif
+#define PG_NPAGES_SHOWN (PG_NPAGES - 1 + PG_FLAT_SHOWN) /* the pages the Prefs window cycles through */
 /* TE-4: the Theme Editor pages of the Patina menu. They follow PG_NPAGES on purpose: the Prefs window loops over PG_NPAGES pages
  * and draws a gadget per row, and these pages have rows (swatches, groups, elements) with no gadget. Only the menu shows them. */
 enum { PG_PAGE_THEME = PG_NPAGES, PG_PAGE_THEME_SWATCHES, PG_PAGE_THEME_GROUPS, PG_PAGE_THEME_ELEMENTS, PG_PAGE_THEME_TYPE,

@@ -232,10 +232,10 @@ const sd_setting sd_settings[SDI_COUNT] = {
       NOVALS, "", SD_PATINA, SDF_AMSTR, AO(AM_FONT), UC_MAX_VALUE, NORANGE, PG_AM_FONT, 0, 0, 1, 0 },
     { SDI_AM_FLAT, "flat-system-look", 0, PG_PAGE_FLAT, SD_CHECK, "Flat system _look",
       "Flat frames and flat pen roles, your colours stay. Off: stock pens.",
-      VALS(v_off_on), "on", SD_PATINA, SDF_AMSTR, AO(AM_FLAT), UC_MAX_VALUE, NORANGE, PG_AM_FLAT, 0, 0, 1, 0 },
+      VALS(v_off_on), SD_FLAT_DEFAULT, SD_PATINA, SDF_AMSTR, AO(AM_FLAT), UC_MAX_VALUE, NORANGE, PG_AM_FLAT, 0, 0, 1, 0 },
     { SDI_AM_FLATGAD, "flat-window-gadgets", 0, PG_PAGE_FLAT, SD_CHECK, "Flat _window gadgets",
       "Draw the close, depth and zoom gadgets of windows as flat glyphs.",
-      VALS(v_off_on), "on", SD_PATINA, SDF_AMSTR, AO(AM_FLATGAD), UC_MAX_VALUE, NORANGE, PG_AM_FLATGAD, 0, 0, 1, 0 },
+      VALS(v_off_on), SD_FLAT_DEFAULT, SD_PATINA, SDF_AMSTR, AO(AM_FLATGAD), UC_MAX_VALUE, NORANGE, PG_AM_FLATGAD, 0, 0, 1, 0 },
     { SDI_AM_FLATSIZE, "flat-border-size", 0, PG_PAGE_FLAT, SD_CYCLE, "_Border and title size",
       "Stock: the size of the system. Thin: slimmer window borders and title bars.",
       VALS(v_flatsize), "stock", SD_PATINA, SDF_AMSTR, AO(AM_FLATSIZE), UC_MAX_VALUE, NORANGE,
@@ -519,7 +519,7 @@ int sd_page_by_name(const char *name)
     int i;
     for (i = 0; name && i < PG_NPAGES_ALL; i++)
         if (!strcmp(name, sd_page_names[i]))
-            return i;
+            return i >= PG_NPAGES_SHOWN && i < PG_NPAGES ? -1 : i; /* a hidden Prefs page (prefs_ui.h) is not there */
     return -1;
 }
 

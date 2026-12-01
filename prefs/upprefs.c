@@ -151,7 +151,11 @@ struct app {
 static struct TextAttr topaz8 = { (STRPTR)"topaz.font", 8, FS_NORMAL, FPF_ROMFONT };
 
 static STRPTR page_labels[] = { (STRPTR)"General", (STRPTR)"Colors", (STRPTR)"Palette",
-                                (STRPTR)"Keyboard", (STRPTR)"Advanced", (STRPTR)"Patina", (STRPTR)"Flat Look", 0 };
+                                (STRPTR)"Keyboard", (STRPTR)"Advanced", (STRPTR)"Patina",
+#if PG_FLAT_SHOWN
+                                (STRPTR)"Flat Look",
+#endif
+                                0 };
 /* A taglist from (tag, data) pairs, ended by TAG_DONE: t has room for them.
  * (A compound literal: vbcc warns about va_start, and the values are not
  * constants.) */
@@ -685,6 +689,8 @@ static void show_page(struct app *a, int page);
 static void goto_gadget(struct app *a, int id)
 {
     int pg = page_of(id);
+    if (pg >= PG_NPAGES_SHOWN)
+        return; /* a hidden page */
     if (pg >= 0 && pg != a->page) {
         show_page(a, pg);
         set_attr(a, PG_PAGE, GTCY_Active, (ULONG)pg);
@@ -1886,7 +1892,7 @@ static int act(struct app *a, int id, int val)
         return 0;
     switch (id) {
     case PG_PAGE:
-        show_page(a, val >= 0 && val < PG_NPAGES ? val : 0);
+        show_page(a, val >= 0 && val < PG_NPAGES_SHOWN ? val : 0);
         return 0;
     case PG_PROFILE:
         switch_profile(a, val);
@@ -2028,7 +2034,7 @@ static int on_key(struct app *a, int key)
         return act(a, it->id, v);
     case PGK_CYCLE:
         if (it->id == PG_PAGE)
-            n = PG_NPAGES;
+            n = PG_NPAGES_SHOWN;
         else if (it->id == PG_PROFILE)
             prof_labels(a), n = count_of(a->plab);
         else

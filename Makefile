@@ -1020,7 +1020,7 @@ $(BUILD)/amiga/breakport: tests/amiga/breakport.c
 # program (its own window), so vc links it. vbcc warns (153, 65) on the
 # (void) parameter casts of the file callbacks, as for vsh.
 # The kit ships it as Files/upprefs; Install copies it to C:UP-Term-Prefs.
-$(BUILD)/amiga/upprefs: prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_merge.h prefs/prefs_core.c prefs/settings_def.c prefs/settings_def.h prefs/prefs_core.h prefs/prefs_dos.c prefs/prefs_dos.h prefs/prefs_asl.c prefs/prefs_asl.h prefs/prefs_ui.c prefs/prefs_ui.h prefs/pick_list.c prefs/pick_list.h prefs/pick_list_gt.c handler/kcmode.c handler/kcmode.h handler/slash.c handler/slash.h config/upconf.c config/upconf_rows.c config/upconf.h config/amconf_core.c config/amconf_core.h config/amconf_dos.c config/amconf_dos.h config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_core.h $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/gthemes_scan_dos.h $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(PATINA_MOVED)/render/flat_core.h $(PATINA_MOVED)/render/flat_shared.h device/romspan.h $(BUILD)/amiga/obj/cpuchk-upprefs.o
+$(BUILD)/amiga/upprefs: prefs/upprefs.c $(UP_FLAT_H) prefs/prefs_merge.c prefs/prefs_merge.h prefs/prefs_core.c prefs/settings_def.c prefs/settings_def.h prefs/prefs_core.h prefs/prefs_dos.c prefs/prefs_dos.h prefs/prefs_asl.c prefs/prefs_asl.h prefs/prefs_ui.c prefs/prefs_ui.h prefs/pick_list.c prefs/pick_list.h prefs/pick_list_gt.c handler/kcmode.c handler/kcmode.h handler/slash.c handler/slash.h config/upconf.c config/upconf_rows.c config/upconf.h config/amconf_core.c config/amconf_core.h config/amconf_dos.c config/amconf_dos.h config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_core.h $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/gthemes_scan_dos.h $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(PATINA_MOVED)/render/flat_core.h $(PATINA_MOVED)/render/flat_shared.h device/romspan.h $(BUILD)/amiga/obj/cpuchk-upprefs.o
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -Dmain=up_main -dontwarn=153,65 -I$(PATINA_MOVED) -I$(CURDIR) -o $@ $(NOBREAK) prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c prefs/prefs_asl.c prefs/prefs_ui.c prefs/pick_list.c prefs/pick_list_gt.c handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_dos.c config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(BUILD)/amiga/obj/cpuchk-upprefs.o
 
@@ -1680,7 +1680,7 @@ HANDLER_FORCE := FORCE
 endif
 FORCE:
 
-$(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA_PIN)/src/.stamp $(HANDLER_FORCE)
+$(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA_PIN)/src/.stamp $(HANDLER_FORCE)
 	@mkdir -p $(BUILD)/amiga/obj
 	@echo '$(HANDLER_FLAGS)' > $(BUILD)/amiga/handler.flags
 	$(VC) $(if $(DEBUG),-DVTCON_DEBUG) $(if $(SERIAL),-DVTCON_SERIAL) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -DVTCON_BUILD=$(subst -,_,$(GITREV)) -I$(BUILD)/amiga -c -o $(BUILD)/amiga/obj/handler.o handler/vtcon_handler.c
