@@ -8424,8 +8424,8 @@ static int type_names_file(sh_shell *sh, const sh_list *argv)
     int i;
     for (i = 1; i < argv->n; i++) {
         const char *a = argv->v[i];
-        if (!a[0] || (a[0] == '-' && a[1]))
-            continue;
+        if (!a[0] || (a[0] == '-' && a[1]) || find_bi(sh, a))
+            continue; /* a builtin's name (`type :`) is the command, not a file */
         if (strchr(a, ':') || strchr(a, '/') || sh_exists(sh, a, 0))
             return 1;
     }
