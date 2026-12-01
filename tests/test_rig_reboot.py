@@ -27,6 +27,7 @@ class RigReboot(unittest.TestCase):
         for name in ("sys_hdf_screenmode", "sys_hdf_monitors", "sys_hdf_no_wasabid", "sys_hdf_shadows_block", "sys_hdf_no_dopus",
                      "sys_hdf_dopus", "sys_hdf_kit", "sys_hdf_cpu_lib", "sys_hdf_upterm_bin"):
             p(name, lambda image, _n=name: self.calls.append(_n))
+        p("sys_hdf_edit_file", lambda *a, **k: None)   # xdftool read/write of S:Startup-Sequence (loadresource, skip blocks)
         p("mine", lambda: [])
         p("gc", lambda: [])   # the start sweep reads the real build/ folders
         p("refuse_port_clash", lambda port=None: None)   # lsof sees the real machine
