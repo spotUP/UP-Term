@@ -109,13 +109,37 @@ If WARN
     EndIf
   EndIf
   Echo >>S:User-Startup ";BEGIN UP-Term Patina-Pens"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup "Assign >NIL: UP-Term: EXISTS"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup "If NOT WARN"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup "  If EXISTS UP-Term:bin/patina-flat"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup "    UP-Term:bin/patina-flat PENS"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup "  EndIf"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup "EndIf"
+  If WARN
+    Quit 20
+  EndIf
   Echo >>S:User-Startup ";END UP-Term Patina-Pens"
+  If WARN
+    Quit 20
+  EndIf
 EndIf
 ; Leg W: Patina and the app index start from Workbench's own startup drawer. Two PROJECT icons (default tools
 ; UP-Term:bin/Patina and UP-Term:bin/patina-index, no binary copied, so an Update leaves no stale twin) carry
