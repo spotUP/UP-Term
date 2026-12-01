@@ -75,7 +75,7 @@ class FlatCloneStack(unittest.TestCase):
         asm = (ROOT / "patina" / "flat_stk.s").read_text()
         self.assertEqual(asm.count("-732(a6)"), 2, "StackSwap must be called once in, once out")
         self.assertIn("_flat_on_stack", asm)
-        self.assertIn("flat_stk.o", (ROOT / "Makefile").read_text())
+        self.assertIn("flat_stk.o", (ROOT / "patina.mk").read_text())  # the Patina rules moved to patina.mk (S5)
 
 
 if __name__ == "__main__":
