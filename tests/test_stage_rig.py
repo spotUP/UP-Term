@@ -168,8 +168,12 @@ class RequireFresh(unittest.TestCase):
         with mock.patch.object(sys, "argv", ["x", "--setup"]), mock.patch.object(g.stage_rig, "make") as make, \
                 mock.patch.object(g.c, "run", side_effect=run), mock.patch.object(g.ami, "put") as put, \
                 mock.patch.object(g.patina_window_rig, "port", return_value=("ok", "")), \
+                mock.patch.object(g, "close_menu") as close_menu, \
+                mock.patch("patina_rig.port_up", return_value=False), \
                 mock.patch.object(g.time, "sleep"):
             ok = g.setup()
+        # the old menu server is closed before the new Patina is staged (01bcc285)
+        close_menu.assert_called_once_with()
         return g, ok, make, put
 
     def test_setup_stages_and_proves_fresh_flat(self):
