@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stage_rig on the host (no emulator): a rig copy that differs from the build is restaged and verified, a
 copy that still differs after the put stops the script, and patina_rig.main stages before any row runs."""
-import pathlib, sys, tempfile, unittest
+import pathlib, shutil, sys, tempfile, unittest
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/rig"))
@@ -143,7 +143,7 @@ class RequireFresh(unittest.TestCase):
         def run(cmd, timeout=None):
             cmds.append(cmd)
             if cmd == "Status":
-                return 0, "".join("Process %d: %s\n" % kv for kv in sorted(procs.items()))
+                return 0, "".join("Process %2d: Loaded as command: %s\n" % kv for kv in sorted(procs.items()))
             if cmd.startswith("Break "):
                 n = int(cmd.split()[1])
                 if "patina-flat" not in procs.get(n, "") or not flat_survives_break:
@@ -154,7 +154,8 @@ class RequireFresh(unittest.TestCase):
                 if flat_pref == "on" and not any("patina-flat" in v for v in procs.values()):
                     procs[5] = "UP-Term:bin/patina-flat BOOT"
             if cmd.startswith("Type ENV:Patina/prefs"):
-                return 0, "; Patina preferences.\n[profile default]\nflat-system-look = %s\n" % flat_pref
+                return 0, ("; Patina preferences.\n[profile default]\nflat-system-look = %s\n"
+                        "flat-window-gadgets = %s\n" % (flat_pref, flat_pref))
             if cmd.endswith("patina-flat STATUS"):
                 if not any("patina-flat" in v for v in procs.values()):
                     return 0, "flat=absent\n"
@@ -165,7 +166,14 @@ class RequireFresh(unittest.TestCase):
     def _run_setup(self, run):
         import patina_gui_rig as g
         g.bad = 0
+        # setup md5s build/amiga/<name>: stub binaries, so the test does not depend on a finished build
+        repo = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo)
+        (repo / "build/amiga").mkdir(parents=True)
+        for n in g.SETUP_NAMES:
+            (repo / "build/amiga" / n).write_bytes(b"")
         with mock.patch.object(sys, "argv", ["x", "--setup"]), mock.patch.object(g.stage_rig, "make") as make, \
+                mock.patch.object(g, "REPO", str(repo)), \
                 mock.patch.object(g.c, "run", side_effect=run), mock.patch.object(g.ami, "put") as put, \
                 mock.patch.object(g.patina_window_rig, "port", return_value=("ok", "")), \
                 mock.patch.object(g, "close_menu") as close_menu, \
