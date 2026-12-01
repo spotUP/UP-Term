@@ -29,6 +29,11 @@ def run_main(mod, only):
             mock.patch.object(mod, "stale_guard", lambda f: None).start()
         if hasattr(mod, "g"):
             mock.patch.object(mod.g, "process_running", lambda n: True).start()
+            if hasattr(mod.g, "patina_up"):    # probes the live ARexx port since e7d92547
+                mock.patch.object(mod.g, "patina_up", lambda: True).start()
+        for live in ("open_requesters", "close_text_menu"):   # run_row's live window checks around each row
+            if hasattr(mod, live):
+                mock.patch.object(mod, live, lambda *a, **k: "").start()
         try:
             mod.main()
         finally:
