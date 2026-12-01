@@ -76,7 +76,8 @@ class StartCallsGuard(unittest.TestCase):
         launched = AssertionError("emulator launched without a boot device")   # fails fast if the guard is missing
         popen, run = mock.MagicMock(side_effect=launched), mock.MagicMock(side_effect=launched)
         with mock.patch.multiple(rig, CFG=cfg, RIG=d / "rig", START_ARGS=d / "args", AMIBERRY=False, OS="x", OS32=False,
-                                 mine=lambda: [], refuse_port_clash=lambda: None, setup_config_only=lambda: None), \
+                                 mine=lambda: [], refuse_port_clash=lambda: None, setup_config_only=lambda: None,
+                                 session_pid=lambda: None), \
              mock.patch.object(paths, "EMU_FILE", d / "emu"), \
              mock.patch.object(paths, "cap_fsuae_log", lambda **k: None), \
              mock.patch.object(rig, "boot_device_check", wraps=rig.boot_device_check) as guard, \
