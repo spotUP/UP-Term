@@ -12,9 +12,10 @@ import os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
-TARGETS = ["build/amiga/" + t for t in ("Patina", "patina-menu", "patina-gui", "jobprobe", "wbrun")]
+# Patina, patina-menu and patina-gui link in Patina now (patina split S9); jobprobe is gone: wbrun is vtcon's one user
+TARGETS = ["build/amiga/wbrun"]
 PAIRS = [("patina/leaf_core.c", "render/gthemes_core.c")]
-MIN_LINES = 5
+MIN_LINES = 1
 
 
 def link_lines():

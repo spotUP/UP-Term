@@ -18,6 +18,8 @@ import slim
 import test_dist_installer as ti
 
 ADDONS = [r for r in pkgs.rows() if r['id'] != 'base']
+# up-patina's drawer and its script assembler live in Patina (patina split S9): its scripts are Patina's to check
+DRAWERS = [r for r in ADDONS if r['id'] != 'patina']
 
 
 def scripts(pkg_id):
@@ -34,7 +36,7 @@ def parts_of(dos):
 
 class EveryAddOn(unittest.TestCase):
     def each(self):
-        return [(r['id'], scripts(r['id'])) for r in ADDONS]
+        return [(r['id'], scripts(r['id'])) for r in DRAWERS]
 
     def test_every_add_on_row_has_its_drawer_and_every_slim_package_is_one(self):
         """One loop over the whole table: the add-ons are the hand-written six plus every slim package."""
@@ -759,7 +761,7 @@ class DopusAddOn(unittest.TestCase):
         guard = '(if (and (= "NO" "NO") (or (= (database "cpu") "68000")'
         self.assertIn(abort, scripts('dopus')['installer'])
         self.assertNotIn(guard, scripts('dopus')['installer'])
-        for pkg_id in [r['id'] for r in ADDONS if r['id'] != 'dopus']:
+        for pkg_id in [r['id'] for r in DRAWERS if r['id'] != 'dopus']:
             self.assertIn(guard, scripts(pkg_id)['installer'], pkg_id)
         base = mi.build(ROOT / 'dist/Install.installer', 'base')
         self.assertIn(guard, base)

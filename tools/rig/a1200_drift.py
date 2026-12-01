@@ -27,7 +27,7 @@ MD5 = "UP-Term:bin/md5sum"
 # puts C:SolidWin in every rig's kit set (kitset.derive, RIG-SOLIDWIN) and in the A1200 drift check.
 DIST_SOURCES = ("keymap", "solidwin/SolidWin")
 # Data the kit lays down, by install.dos source name -> file in dist/. lucide.dat and outline.dat are built into dist/Patina
-# (make lucide-dat); bar.conf is the user's once it exists (install.dos copies it only when absent), so it is
+# (Patina's make lucide-dat, in the pinned build); bar.conf is the user's once it exists (install.dos copies it only when absent), so it is
 # checked for existence only (USER_OWNED); the theme drawer (`Copy patina-themes <dir> ALL`) is DATA_DRAWERS.
 DATA_FILES = {"lucide/lucide.dat": "Patina/Icons/lucide.dat", "lucide/outline.dat": "Patina/Icons/outline.dat", "bar.conf": "bar.conf"}
 DATA_DRAWERS = {"patina-themes": "patina-themes"}

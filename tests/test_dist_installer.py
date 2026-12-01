@@ -22,8 +22,17 @@ import pathlib, re, sys, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
 PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
+
+
+def addon_dir(pid):
+    """An add-on's drawer: up-patina's lives in the pinned Patina source (patina split S9), the rest here."""
+    return PATINA_SRC / "dist/addons/patina" if pid == "patina" else ROOT / "dist/addons" / pid
+
 sys.path.insert(0, str(ROOT / "tools"))
 import mkinstaller as mi
+# vtcon's mkinstaller assembles up-patina's scripts only here, for these checks; its parts.txt is in the pin too
+_parts_file = mi.kitsize.parts_file
+mi.kitsize.parts_file = lambda pid: addon_dir(pid) / "parts.txt" if pid == "patina" else _parts_file(pid)
 INSTALLER = mi.build(ROOT / "dist/Install.installer", "base")
 DOS = mi.build(ROOT / "dist/install.dos", "base")
 
@@ -425,19 +434,19 @@ class OffersAReboot(unittest.TestCase):
 
 class LucideDatShipped(unittest.TestCase):
     """patina-icons reads UP-Term:Patina/Icons/lucide.dat (patina/iconapply_core.h IA_DAT). The kit must build it
-    (make lucide-dat, a prerequisite of dist-patina), stage it in Files/lucide, list it in parts.txt, and install.dos
+    (Patina's make lucide-dat, a prerequisite of its dist-patina), stage it in Files/lucide, list it in parts.txt, and install.dos
     must copy it to that path. A rig 8 kit install lacked it."""
 
     def test_icons_c_path_is_what_install_dos_copies_to(self):
         h = (PATINA_SRC / "patina/iconapply_core.h").read_text()
         self.assertIn('#define IA_DAT        "UP-Term:Patina/Icons/lucide.dat"', h)
-        self.assertIn("Copy lucide/lucide.dat UPTREAL:Patina/Icons CLONE QUIET", (ROOT / "dist/addons/patina/install.dos").read_text())
+        self.assertIn("Copy lucide/lucide.dat UPTREAL:Patina/Icons CLONE QUIET", (addon_dir("patina") / "install.dos").read_text())
         self.assertIn('#define IA_DAT_OUTLINE "UP-Term:Patina/Icons/outline.dat"', h)
-        self.assertIn("Copy lucide/outline.dat UPTREAL:Patina/Icons CLONE QUIET", (ROOT / "dist/addons/patina/install.dos").read_text())
+        self.assertIn("Copy lucide/outline.dat UPTREAL:Patina/Icons CLONE QUIET", (addon_dir("patina") / "install.dos").read_text())
 
     def test_kit_lists_and_builds_lucide_dat(self):
-        self.assertRegex((ROOT / "dist/addons/patina/parts.txt").read_text(), r"(?m)^\S+\s+Files/lucide$")
-        mk = (ROOT / "Makefile").read_text()
+        self.assertRegex((addon_dir("patina") / "parts.txt").read_text(), r"(?m)^\S+\s+Files/lucide$")
+        mk = (PATINA_SRC / "Makefile").read_text()  # Patina's own dist-patina builds up-patina (S9)
         base = re.search(r"(?m)^dist-patina:([^\n]*)", mk).group(1)
         self.assertIn("$(LUCIDE_DAT)", base.split())
         self.assertIn("$(OUTLINE_DAT)", base.split())
@@ -862,9 +871,9 @@ class UpdateWithNoRecordedOptions(unittest.TestCase):
     def test_add_ons_do_not_read_the_base_options(self):
         import pkgs
         for row in pkgs.rows():
-            if row['id'] == 'base' or not (ROOT / 'dist/addons' / row['id'] / 'Install.installer').exists():
+            if row['id'] == 'base' or not (addon_dir(row['id']) / 'Install.installer').exists():
                 continue
-            script = mi.build(ROOT / 'dist/addons' / row['id'] / 'Install.installer', row['id'])
+            script = mi.build(addon_dir(row['id']) / 'Install.installer', row['id'])
             self.assertNotIn('UPTOLDOPTS', script, row['id'])
             self.assertIn('(set #oldopts 0)', script, row['id'])
 

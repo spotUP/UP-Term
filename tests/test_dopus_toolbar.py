@@ -19,7 +19,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tools' / 'rig'))
 # Patina's icon tools (patina split S9): the pinned Patina source the patina-src target extracts
-sys.path.append(str(ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / 'src/tools'))
+PATINA_SRC = ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / 'src'
+sys.path.append(str(PATINA_SRC / 'tools'))
 import ilbm_decode, paths, svg_raster, gen_lucide_icons
 
 ARCHIVE = pathlib.Path(paths.VENDOR) / 'dopus5-5.104' / 'DOpus5_104_os3.lha'
@@ -30,7 +31,7 @@ TABLE = ROOT / 'dist' / 'dopus-toolbar.txt'
 HAND = ROOT / 'dist' / 'dopus-toolbar-hand'
 CEILING = {'outline-16': 0.42, 'outline-16t': 0.40, 'outline-24': 0.25, 'outline-24t': 0.36, 'outline-32': 0.25, 'outline-32t': 0.36,
            'filled-16': 0.15, 'filled-16t': 0.20, 'filled-24': 0.12, 'filled-24t': 0.17, 'filled-32': 0.12, 'filled-32t': 0.14}
-DEFAULT = re.search(r'#define DOPUS_TOOLBAR_SET "([^"]+)"', (ROOT / 'patina' / 'menu_theme.h').read_text()).group(1)
+DEFAULT = re.search(r'#define DOPUS_TOOLBAR_SET "([^"]+)"', (PATINA_SRC / 'patina' / 'menu_theme.h').read_text()).group(1)
 FLAGS_OFF = 12 + 8 + 128   # FORM header, BTNW chunk header, CFG_BTNW flags (dopus5.h)
 
 

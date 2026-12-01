@@ -170,7 +170,7 @@ def launches(text):
 class Stack(unittest.TestCase):
     def test_the_kit_list_is_read_from_the_makefile(self):
         progs = kit_programs(makefile())
-        for name in ('upgetty', 'vsh', 'patina-menu', 'upprefs'):
+        for name in ('upgetty', 'vsh', 'pty-handler', 'upprefs'):
             self.assertIn(name, progs)
 
     def test_the_source_rule_reads_every_cookie_spelling(self):

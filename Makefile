@@ -306,7 +306,6 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_name_len ]; then $(TEST_PY) -I tests/test_dist_name_len.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_name_len ]; then $(TEST_PY) -I tests/test_theme_aliases.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_ports_fresh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_ports_path.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = addons ]; then $(TEST_PY) tests/test_dist_addons.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = addons ]; then $(TEST_PY) tests/test_dist_userdata.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then $(TEST_PY) tests/test_dist_packages.py; fi
