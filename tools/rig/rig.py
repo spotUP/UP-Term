@@ -1972,7 +1972,7 @@ def stage_patina_assets(vtc):
         for f in themes:
             shutil.copyfile(f, live / f.name)
     else:
-        print("no themes in %s: the rig's theme list stays empty" % (ROOT / "dist/patina-themes"))
+        print("no themes in %s: the rig's theme list stays empty" % (paths.PATINA_PIN / "src/dist/patina-themes"))
     ttf = ROOT / "build/jbmono/JetBrainsMono-Regular.ttf"
     if ttf.is_file():
         (vtc / "fonts").mkdir(exist_ok=True)
