@@ -57,6 +57,8 @@
 #include "../render/painter.h"
 #include "../render/vtinput.h"
 #include "../render/own_pens.h"
+#define PEN_ORDER 3 /* con.pen_opts: the OP_* pen-order bits */
+#define PEN_EIGHT 4 /* con.pen_opts: eight-color-screen = on */
 #include "../device/upc_public.h"
 #define UPASSIGN_DOS
 #include "../config/upassign.h"
@@ -228,8 +230,6 @@ typedef struct con {
     char pubname[32];            /* PUBSCREEN name; "" = UP-Term, UP-Term.2 ... */
     ULONG mode_id;               /* SCREENMODE 0x...; INVALID_ID = the Workbench's */
     int depth;                   /* DEPTH n; 0 = 4 on a native screen, 8 on a card */
-    int pen_order;               /* pen-order (theme or profile): OP_AUTO, OP_STOCK, OP_TEXT (render/own_pens.h) */
-    int eight_colors;            /* eight-color-screen = on: a themed own screen of 3 planes on a native mode */
     struct Screen *myscreen;     /* the screen opened for this window */
     screenreq screen_want;       /* a move to another screen kind asked for: done after the IDCMP loop */
     wbpark wb;                   /* the window is closed while the Workbench closes (screennotify) */
@@ -345,6 +345,7 @@ typedef struct con {
     UBYTE title_on;              /* the setting: profile window-title = on | off (with the border off), Settings > Window title bar, /titlebar */
     UBYTE border_want;           /* screen_pending reopens the window with or without its border */
     UBYTE knob_last_valid;       /* knob_last holds a knob (packed here, see sbar_on) */
+    UBYTE pen_opts;              /* bits 0-1 pen-order (theme or profile, OP_* in render/own_pens.h), PEN_EIGHT eight-color-screen = on; one byte: the con size bound has no room left */
     UWORD border_bits;           /* the gadget flags (all in the low word) the border took away, given back when it returns */
     sbar_gad sbar;
     sbar_knob knob_last;         /* the knob the window shows, for a scroll bar turned on */
@@ -1661,9 +1662,9 @@ static void apply_colours_rest(con *c, const upconf *cf, const char *p, int them
     /* the own screen's pens 1-2 (own_pens.h): stock or text-first; unset follows the theme's darkness */
     v = upconf_str(cf, p, "pen-order", 0);
     if (v)
-        c->pen_order = str_ieq(v, "stock") ? OP_STOCK : str_ieq(v, "text-first") ? OP_TEXT : OP_AUTO;
+        c->pen_opts = (UBYTE)((c->pen_opts & PEN_EIGHT) | (str_ieq(v, "stock") ? OP_STOCK : str_ieq(v, "text-first") ? OP_TEXT : OP_AUTO));
     else if (theme)
-        c->pen_order = OP_AUTO;
+        c->pen_opts &= PEN_EIGHT; /* OP_AUTO */
     v = upconf_str(cf, p, "palette", 0);
     if (theme)
         for (i = 0; i < 16; i++)
@@ -1779,7 +1780,7 @@ static void apply_profile(con *c)
     v = upconf_str(c->conf, p, "font-aspect", 0);
     c->w.aspect_off = v && str_ieq(v, "off");
     v = upconf_str(c->conf, p, "eight-color-screen", 0);
-    c->eight_colors = v && str_ieq(v, "on");
+    c->pen_opts = (UBYTE)((c->pen_opts & PEN_ORDER) | (v && str_ieq(v, "on") ? PEN_EIGHT : 0));
     apply_profile_colours(c, p, t);
     if (t)
         FreeVec(t);
@@ -3332,7 +3333,7 @@ static int wb_pens(struct Screen *wb, int depth, ULONG *rgb, UWORD *pens)
 static int theme_pens(con *c, int depth, const ULONG *ansi, ULONG *rgb, UWORD *pens)
 {
     op_roles r;
-    int n = op_build(c->w.bg_rgb & 0xFFFFFFUL, c->w.fg_rgb & 0xFFFFFFUL, ansi, c->pen_order,
+    int n = op_build(c->w.bg_rgb & 0xFFFFFFUL, c->w.fg_rgb & 0xFFFFFFUL, ansi, c->pen_opts & PEN_ORDER,
                      depth >= 5 ? OP_MAX : 1 << depth, rgb, &r);
     pens[DETAILPEN] = pens[BACKGROUNDPEN] = pens[BARBLOCKPEN] = (UWORD)OWN_PEN(r.bg, depth);
     pens[BLOCKPEN] = pens[TEXTPEN] = pens[FILLTEXTPEN] = pens[BARDETAILPEN] = (UWORD)OWN_PEN(r.fg, depth);
@@ -3406,7 +3407,7 @@ static struct Screen *own_screen_open(con *c)
                 depth = 5; /* AGA: the Workbench's own colours past the 16 (wb_pens) */
         }
     }
-    if (themed && c->eight_colors && depth <= 5)
+    if (themed && (c->pen_opts & PEN_EIGHT) && depth <= 5)
         depth = 3; /* eight-color-screen: bg, fg and the 6 nearest, the dither covers the rest */
     else if (depth < 4)
         depth = 4; /* 16 pens: the ANSI colours */
