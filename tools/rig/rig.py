@@ -1913,6 +1913,19 @@ def softreset():
 
 SOFTRESET_MARKER = b"fsuae-softreset-v1"
 
+def fsuae_argv():
+    """FS-UAE command line. A wedged coreaudiod (spinning, never answers) blocks SDL_InitAudio
+    forever, so the emulator sits at 0% CPU before the kickstart runs ("go not started");
+    then the rig boots with dummy audio instead of hanging (2026-12-02, rigs 7/8/9/46)."""
+    argv = ["nice", "-n", "19", str(paths.FSUAE), str(CFG)]
+    try:
+        subprocess.run(["system_profiler", "SPAudioDataType"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+    except subprocess.TimeoutExpired:
+        print("[WARN] rig: CoreAudio does not answer (coreaudiod wedged; fix: sudo killall coreaudiod); booting with no sound")
+        argv.append("--audio_driver=dummy")
+    return argv
+
 def fsuae_stdio():
     """stdin, stdout, stderr for the FS-UAE process: the debugger FIFO and log with --debugger, else null."""
     if not DEBUGGER:
@@ -2778,7 +2791,7 @@ def start_ks13():
     pathlib.Path(SERIAL).touch()
     paths.cap_fsuae_log(limit=0)
     fin, fout, ferr = fsuae_stdio()
-    proc = subprocess.Popen(["nice", "-n", "19", str(paths.FSUAE), str(CFG)], stdin=fin, stdout=fout, stderr=ferr,
+    proc = subprocess.Popen(fsuae_argv(), stdin=fin, stdout=fout, stderr=ferr,
                             start_new_session=True)
     t0 = time.time()
     while not (boot / "ks13.up").exists():
@@ -2952,7 +2965,7 @@ def _start(retries):
     else:  # a bare binary: detached, so the rig outlives this command; nice 19 so the
         # machine-load gates of other sessions do not block on the rig
         fin, fout, ferr = fsuae_stdio()
-        emu_proc = subprocess.Popen(["nice", "-n", "19", str(paths.FSUAE), str(CFG)], stdin=fin,
+        emu_proc = subprocess.Popen(fsuae_argv(), stdin=fin,
                          stdout=fout, stderr=ferr, start_new_session=True)
     subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), "logwatch"], stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
