@@ -808,13 +808,15 @@ class Step12(unittest.TestCase):
             'codex': {'input': [{'role': 'user', 'content': 'hello'}]}}
 
     def test_the_fixture_serves_each_adapter_route(self):
-        import json, subprocess, time, urllib.request
+        import json, subprocess, urllib.request
         import amigapi_rig as ar
         port = 18312
         fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools/claude_fixture.py'), '--port', str(port), '--delay', '0'],
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
-            time.sleep(1)
+            # the fixture prints this line after bind(); a fixed sleep lost the race on a loaded machine
+            first = fx.stdout.readline()
+            self.assertTrue(first.startswith('[INFO] serving the recorded streams on port %d' % port), first)
             self.assertEqual(len({r[1] for r in ar.ADAPTERS_12}), 7)
             for tag, _, _, _, route, _ in ar.ADAPTERS_12:
                 req = urllib.request.Request('http://127.0.0.1:%d%s' % (port, route), json.dumps(self.BODY[tag]).encode(),
