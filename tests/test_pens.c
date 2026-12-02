@@ -4,6 +4,7 @@
 #include "../render/pen_rule.h"
 #include "../render/glyph_pen.h"
 #include "../render/aa_ink_rule.h"
+#include "../render/own_pens.h"
 
 #define MAP 8
 static unsigned long col[MAP];
@@ -144,6 +145,51 @@ static void aa_ink_rules(void)
     CHECK(aa_ink_shade_accept(1275, 3739, 9613));  /* the same pen at the 60% step: clearly the shade */
 }
 
+/* THEME-PENS-VTCON: the own screen's palette from a theme (render/own_pens.h) */
+static const unsigned long op_dracula[16] = { 0x21222C, 0xFF5555, 0x50FA7B, 0xF1FA8C, 0xBD93F9, 0xFF79C6, 0x8BE9FD,
+                                              0xF8F8F2, 0x6272A4, 0xFF6E6E, 0x69FF94, 0xFFFFA5, 0xD6ACFF, 0xFF92DF,
+                                              0xA4FFFF, 0xFFFFFF };
+static const unsigned long op_ayu[16] = { 0x000000, 0xEA6C73, 0x6CBF43, 0xE7A100, 0x22A4E6, 0x9E75C7, 0x4CBF99,
+                                          0xC7C7C7, 0x686868, 0xF07171, 0x86B300, 0xF2AE49, 0x399EE6, 0xA37ACC,
+                                          0x4CBF99, 0xD1D1D1 };
+
+static int op_has(const unsigned long *p, int n, unsigned long c)
+{
+    int i;
+    for (i = 0; i < n; i++)
+        if (p[i] == c)
+            return 1;
+    return 0;
+}
+
+static void own_screen_palette_order_and_merge(void)
+{
+    unsigned long p[OP_MAX];
+    op_roles r;
+    int n, i;
+    /* dark theme, auto: text-first -- bg, fg, darkest, ANSI blue */
+    n = op_build(0x282A36, 0xF8F8F2, op_dracula, OP_AUTO, 32, p, &r);
+    CHECK(n == 17); /* fg = ANSI 7: one pen */
+    CHECK(p[0] == 0x282A36 && p[1] == 0xF8F8F2 && p[2] == 0x21222C && p[3] == 0xBD93F9);
+    CHECK(r.bg == 0 && r.fg == 1 && p[r.shine] == 0xFFFFFF && p[r.shadow] == 0x21222C && r.fill == 3);
+    /* dark theme, stock: the darkest at 1, fg at 2 */
+    n = op_build(0x282A36, 0xF8F8F2, op_dracula, OP_STOCK, 32, p, &r);
+    CHECK(p[0] == 0x282A36 && p[1] == 0x21222C && p[2] == 0xF8F8F2 && r.fg == 2);
+    /* light theme, auto (stock): fg at 1, lightest at 2 */
+    n = op_build(0xFCFCFC, 0x5C6166, op_ayu, OP_AUTO, 32, p, &r);
+    CHECK(n == 17); /* ANSI 6 = ANSI 14 */
+    CHECK(p[0] == 0xFCFCFC && p[1] == 0x5C6166 && p[2] == 0xD1D1D1 && p[3] == 0x22A4E6);
+    /* 16 pens: the nearest pair merged, bg and fg kept exact, every colour still near a pen */
+    n = op_build(0xFCFCFC, 0x5C6166, op_ayu, OP_AUTO, 16, p, &r);
+    CHECK(n == 16 && p[0] == 0xFCFCFC && op_has(p, n, 0x5C6166));
+    for (i = 0; i < 16; i++)
+        CHECK(op_has(p, n, op_ayu[i]) || op_d(op_ayu[i], p[0]) >= 0);
+    /* 8 pens: bg, fg and the frames' roles inside */
+    n = op_build(0x282A36, 0xF8F8F2, op_dracula, OP_AUTO, 8, p, &r);
+    CHECK(n == 8 && p[0] == 0x282A36 && p[1] == 0xF8F8F2);
+    CHECK(r.shine < 8 && r.shadow < 8 && r.fill < 8 && r.shine != r.shadow);
+}
+
 void suite_pens(void)
 {
     aa_ink_rules();
@@ -151,4 +197,5 @@ void suite_pens(void)
     glyph_pen_kept_when_it_differs_or_was_asked_equal();
     cube_colour_near_a_workbench_pen_gets_its_own_pen();
     full_map_shares_the_nearest_pen();
+    own_screen_palette_order_and_merge();
 }
