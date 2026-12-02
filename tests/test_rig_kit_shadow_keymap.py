@@ -111,14 +111,15 @@ class KitShadowKeymap(unittest.TestCase):
         (root / "build/amiga").mkdir(parents=True)
         (root / "build/amiga/vsh").write_bytes(b"vsh")   # rig install refuses a build without vsh
         (root / "build/jbmono").mkdir(parents=True)
-        (root / "dist/patina-themes").mkdir(parents=True)
+        (root / "src/dist/patina-themes").mkdir(parents=True)   # stage_patina_assets reads the Patina pin (S9)
         kit_media(root)
         (root / "build/amiga/vtcon-handler").write_bytes(b"handler-new")
-        (root / "dist/patina-themes/nord.theme").write_text("name=nord\n")
+        (root / "src/dist/patina-themes/nord.theme").write_text("name=nord\n")
         (root / "build/jbmono/JetBrainsMono-Regular.ttf").write_bytes(b"ttf")
         vtc.mkdir(parents=True)
         with mock.patch.object(rig, "ROOT", root), mock.patch.object(rig, "RIG", tmp / "rig9"), \
              mock.patch.object(rig.paths, "RIG_HOME", tmp), mock.patch.object(rig, "stage_upterm", lambda d, v: None), \
+             mock.patch.object(rig.paths, "PATINA_PIN", root), \
              mock.patch.object(rig, "KIT_SHADOWS", [x for x in rig.KIT_SHADOWS if x[0] == "vtcon-handler"]), \
              contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(rig.main(["rig.py", "install"]), 0)

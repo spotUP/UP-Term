@@ -1924,19 +1924,23 @@ def softreset():
 
 SOFTRESET_MARKER = b"fsuae-softreset-v1"
 
+def coreaudio_answers():
+    """True when CoreAudio answers system_profiler within 8 s. Its own function so host tests that stub
+    subprocess can stub this probe too (RIG-TEST-PROBE-NONE)."""
+    # -nospawn: else system_profiler forks a setsid child that run's timeout kill would orphan
+    try:
+        subprocess.run(["system_profiler", "-nospawn", "SPAudioDataType"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
 def fsuae_argv():
     """FS-UAE command line. A wedged coreaudiod (spinning, never answers) blocks SDL_InitAudio
     forever, so the emulator sits at 0% CPU before the kickstart runs ("go not started");
     then the rig boots with dummy audio instead of hanging (2026-12-02, rigs 7/8/9/46)."""
     argv = ["nice", "-n", "19", str(paths.FSUAE), str(CFG)]
-    # -nospawn: else system_profiler forks a setsid child that the timeout kill would orphan
-    probe = subprocess.Popen(["system_profiler", "-nospawn", "SPAudioDataType"], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    try:
-        probe.wait(timeout=8)
-    except subprocess.TimeoutExpired:
-        probe.kill()
-        probe.wait()
+    if not coreaudio_answers():
         print("[WARN] rig: CoreAudio does not answer (coreaudiod wedged; fix: sudo killall coreaudiod); booting with no sound")
         argv.append("--audio_driver=dummy")
     return argv

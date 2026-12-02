@@ -39,6 +39,7 @@ class RigReboot(unittest.TestCase):
         p("retry_wb_reset", lambda: None)
         for name in ("guard_upterm_assign", "require_upterm_current", "boot_device_check"):   # wasabi probes of a live Amiga
             p(name, lambda *a, **k: None)
+        p("coreaudio_answers", lambda: True)   # system_profiler on the real host
         st.enter_context(mock.patch.object(rig.rigwasabi, "warn_guru", lambda *a, **k: []))   # would start a wasabi client on a live rig
         st.enter_context(mock.patch.object(rig.paths, "cap_fsuae_log", lambda **k: None))
         st.enter_context(mock.patch.object(rig.subprocess, "Popen", lambda *a, **k: None))
@@ -94,6 +95,17 @@ class RigReboot(unittest.TestCase):
         (self.tmp / "sys.hdf").unlink()
         self.boot(True, ["rig.py", "start", "--keep-sys"])
         self.assertEqual(self.calls[0], "clone")
+
+
+class CoreAudioProbe(unittest.TestCase):
+    """A wedged coreaudiod boots FS-UAE with dummy audio; the probe is one stubbable function (RIG-TEST-PROBE-NONE)."""
+    def test_a_coreaudio_that_never_answers_boots_with_dummy_audio(self):
+        def hang(*a, **k):
+            raise subprocess.TimeoutExpired(a[0], k["timeout"])
+        with mock.patch.object(rig.subprocess, "run", hang), contextlib.redirect_stdout(io.StringIO()):
+            self.assertIn("--audio_driver=dummy", rig.fsuae_argv())
+        with mock.patch.object(rig.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0)):
+            self.assertNotIn("--audio_driver=dummy", rig.fsuae_argv())
 
 
 if __name__ == "__main__":
