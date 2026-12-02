@@ -1090,6 +1090,10 @@ def sys_hdf_kit_upterm(image):
     xdf_put(run, [(amiga(e.dest), e.src, None) for e in kit_entries(NOFPU, M060) if e.dest.startswith("UP-Term:")],
             "RIG-WARM-SRV-RACE")
 
+# RIG-START-BUILD-RACE: name -> bytes sys_hdf_upterm_bin put/found in the clone's UP-Term:bin. require_upterm_current
+# compares the booted drawer against these, not the live build/amiga: a build landing mid-boot tore the rig down.
+UPTERM_BIN_SNAPSHOT = {}
+
 def sys_hdf_upterm_bin(image):
     """RIG-BLACK-SCREEN / RIG-START-SYNC: upterm_sync for the clone, on the host, before it boots. The master image's
     UP-Term:bin holds an old patina-flat (242884 bytes, before PENS, 93ebc21a), and the PENS block (KIT_PENS_BLOCK_TEXT)
@@ -1116,7 +1120,9 @@ def sys_hdf_upterm_bin(image):
     if not held:
         return []
     ensure_built([built / n for n in held])   # before the compare: a rebuild after it would leave the drawer stale again
+    snap = {n: (built / n).read_bytes() for n in held}   # one read: a build landing now cannot split compare/write/check
     tmp = RIG / "upterm-bin.tmp"
+    put = RIG / "upterm-bin.put"
     def read_back(names):
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir(parents=True)
@@ -1126,21 +1132,26 @@ def sys_hdf_upterm_bin(image):
         run(*ops[1:], check=False)
         return lambda n: (tmp / n).read_bytes() if n in names and (tmp / n).is_file() else None
     try:
-        stale = stale_names(built, read_back(held))
+        stale = stale_names(built, read_back(held), snap)
+        UPTERM_BIN_SNAPSHOT.clear()
+        UPTERM_BIN_SNAPSHOT.update(snap)
         if not stale:
             return []
+        put.mkdir(parents=True, exist_ok=True)
         ops = []
         for n in stale:
-            ops += ["+", "delete", d + "/" + n, "+", "write", str(built / n), d + "/" + n]
+            (put / n).write_bytes(snap[n])
+            ops += ["+", "delete", d + "/" + n, "+", "write", str(put / n), d + "/" + n]
         run(*ops[1:])
         back = read_back(stale)
-        bad = [n for n in stale if back(n) != (built / n).read_bytes()]
+        bad = [n for n in stale if back(n) != snap[n]]
         if bad:
             sys.exit("rig: the clone's %s/%s differs from build/amiga after the write (RIG-BLACK-SCREEN)" % (d, ", ".join(bad)))
         print("[OK] put %d into the clone's %s: %s" % (len(stale), d, ", ".join(stale)))
         return stale
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(put, ignore_errors=True)
 
 def user_startup_with_block_before_kit(data, name, text):
     """data (S:User-Startup bytes) with the rig block <name> (text) before the first kit ';BEGIN UP-Term' block, or at
@@ -3092,14 +3103,16 @@ def upterm_assign_cmds(user_startup):
     a = upterm_assign(user_startup)
     return ['Assign >NIL: UP-Term: "%s:%s"' % a] if a else ["Assign >NIL: UP-Term: VTC:" + paths.UPTERM_DRAWER]
 
-def stale_names(built, remote_bytes):
+def stale_names(built, remote_bytes, expect=None):
     """Names of the files in `built` whose copy on the rig (remote_bytes(name): bytes, None when not installed there)
-    differs. A program the rig does not hold is not stale: nothing runs it."""
+    differs. A program the rig does not hold is not stale: nothing runs it. expect (name -> bytes) replaces the build
+    file's bytes for the names it holds (RIG-START-BUILD-RACE)."""
     out = []
+    expect = expect or {}
     for f in sorted(built.iterdir()):
         if f.is_file():
             r = remote_bytes(f.name)
-            if r is not None and r != f.read_bytes():
+            if r is not None and r != (expect[f.name] if f.name in expect else f.read_bytes()):
                 out.append(f.name)
     return out
 
@@ -3112,7 +3125,7 @@ def upterm_bin():
     out = ami.req(0x02, struct.pack(">H", 30) + b"Assign UP-Term: EXISTS", 60)[4:].decode("latin-1")
     return kit_upterm_dir(out).rstrip("/") + "/bin"
 
-def upterm_sync(check=False):
+def upterm_sync(check=False, expect=None):
     """rig.py upterm-sync [--check]: the build/amiga programs in the rig's UP-Term:bin against the build. --check prints
     [WARN] N stale in <path>: names, or [OK]. Without it the build copies are put there and read back (rc 1 if one differs).
     Rig 84 ran a fixed Patina beside pre-fix patina-gui and patina-menu out of this drawer, nothing warned."""
@@ -3123,7 +3136,7 @@ def upterm_sync(check=False):
     # only names the drawer holds: reading all of build/amiga back costs one round trip per file on every start
     held = set(ami.req(0x02, struct.pack(">H", 30) + ("List \"%s\" FILES QUICK NOHEAD" % d).encode("latin-1"), 60)[4:]
                .decode("latin-1").lower().split())
-    stale = stale_names(built, lambda n: ami.read_file(d + "/" + n) if n.lower() in held else None)
+    stale = stale_names(built, lambda n: ami.read_file(d + "/" + n) if n.lower() in held else None, expect)
     if check or not stale:
         print("[WARN] %d stale in %s: %s" % (len(stale), d, ", ".join(stale)) if stale else "[OK] %s matches build/amiga" % d)
         return stale
@@ -3141,7 +3154,7 @@ def require_upterm_current():
     the boot CLI at the PENS line, black screen). sys_hdf_upterm_bin makes a clone current before it boots; a drawer
     this still finds stale (an --os host tree, a copy the boot wrote) needs `rig.py upterm-sync` and a reboot."""
     try:
-        stale = upterm_sync(check=True)
+        stale = upterm_sync(check=True, expect=UPTERM_BIN_SNAPSHOT)   # what the clone booted, not a build since
     except BaseException as e:   # a failed look (no answer, no build/amiga) still never fails the start
         print("[WARN] rig: UP-Term:bin staleness check failed: %s" % e)
         return
