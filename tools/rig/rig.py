@@ -1918,13 +1918,13 @@ def fsuae_argv():
     forever, so the emulator sits at 0% CPU before the kickstart runs ("go not started");
     then the rig boots with dummy audio instead of hanging (2026-12-02, rigs 7/8/9/46)."""
     argv = ["nice", "-n", "19", str(paths.FSUAE), str(CFG)]
-    # own process group: system_profiler forks a -nospawn child that a plain timeout kill would orphan
-    probe = subprocess.Popen(["system_profiler", "SPAudioDataType"], stdin=subprocess.DEVNULL,
+    # -nospawn: else system_profiler forks a setsid child that the timeout kill would orphan
+    probe = subprocess.Popen(["system_profiler", "-nospawn", "SPAudioDataType"], stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         probe.wait(timeout=8)
     except subprocess.TimeoutExpired:
-        os.killpg(probe.pid, signal.SIGKILL)
+        probe.kill()
         probe.wait()
         print("[WARN] rig: CoreAudio does not answer (coreaudiod wedged; fix: sudo killall coreaudiod); booting with no sound")
         argv.append("--audio_driver=dummy")
