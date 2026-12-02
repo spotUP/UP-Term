@@ -543,7 +543,7 @@ class Fixture:
         self.proc = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools/claude_fixture.py'), '--port', str(PORT),
                                       '--delay', str(delay), '--dump', str(self.dump)],
                                      stdout=open(self.log, 'w'), stderr=subprocess.STDOUT)
-        time.sleep(1.5)
+        paths.wait_fixture(self.proc, self.log)
 
     def bodies(self):
         out = []

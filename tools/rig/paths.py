@@ -606,3 +606,17 @@ def build_lock(root):
     with open(d / "rig-build.lock", "a+") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
+
+
+def wait_fixture(proc, log, timeout=60):
+    """Block until tools/claude_fixture.py has printed its 'serving ... on port N' line (it prints after bind) into
+    `log`; a fixed sleep lost this race on a loaded machine. Exits with the log's first line if the child dies."""
+    end = time.time() + timeout
+    while time.time() < end:
+        text = pathlib.Path(log).read_text(errors='replace')
+        if 'serving the recorded streams on port' in text:
+            return
+        if proc.poll() is not None:
+            sys.exit('[ERROR] claude_fixture.py exited at start: ' + (text.splitlines() or ['(no output)'])[0])
+        time.sleep(0.05)
+    sys.exit('[ERROR] claude_fixture.py printed no serving line in %ds' % timeout)

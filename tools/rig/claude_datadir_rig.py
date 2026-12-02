@@ -117,7 +117,7 @@ def main():
     log = paths.reports_dir() / 'claude_datadir_fixture.log'
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(a.port),
                            '--delay', '0'], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     keep = ir.keep_upterm_assign(run)   # the steps drop and re-make UP-Term:; it ends as it was (RIG96-ASSIGN-LOST)
     keep.__enter__()
     try:

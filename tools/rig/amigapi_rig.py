@@ -207,7 +207,7 @@ def step1(port):
     log = paths.reports_dir() / 'amigapi_fixture.log'
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01'], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     out = VTC / 'pi1.out'
     try:
         if out.exists():
@@ -264,7 +264,7 @@ def step2(port):
     log = paths.reports_dir() / 'amigapi_fixture2.log'
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01'], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     try:
         for f in ('pi2.out', 'pi2.rc', 'cl2.out', 'cl2.rc'):
             if (VTC / f).exists():
@@ -312,7 +312,7 @@ def step3(port):
     log = paths.reports_dir() / 'amigapi_fixture3.log'
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01'], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     try:
         for f in ('pi3.out', 'pi3.rc', 'pi3.file'):
             if (VTC / f).exists():
@@ -477,7 +477,7 @@ def step4(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     made_assign = False
     try:
         # 4a: nothing of the kit
@@ -595,7 +595,7 @@ def step5(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     kit = VTC / 'pi-kit'
     sess = kit / 'var' / 'amiga-pi' / 'sessions'
     made_assign = False
@@ -714,7 +714,7 @@ def step6(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     kit = VTC / 'pi-kit'
     sess = kit / 'var' / 'amiga-pi' / 'sessions'
     agent = VTC / 'pi6agent'
@@ -821,7 +821,7 @@ def step10(port):
     log = paths.reports_dir() / 'amigapi_fixture10.log'
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01'], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     before = c.run('Status')[1].count('mcp-echo')     # servers left by something else are not this run's
     try:
         for f in ('pi10.out', 'pi10.rc', 'pi10.status'):
@@ -889,7 +889,7 @@ def step9(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     (VTC / 'j9-review.md').write_text('Please review $1 with ${2:-nothing else} for RIG-TEMPLATE-9.\n')
     # a trust.json that was there already would trust the project in the first run: put it aside, restore it after
     had_trust = there('ENVARC:amiga-pi/trust.json')
@@ -950,7 +950,7 @@ def step7(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     (VTC / 'g7-outer.md').write_text('RIG-OUTER-RULES-7\n')
     (VTC / 'g7-inner.md').write_text('RIG-INNER-RULES-7\n')
     (VTC / 'g7-sys.md').write_text('RIG-PROJECT-SYSTEM-7')
@@ -1031,7 +1031,7 @@ def step8(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     (VTC / 'g8-skill.md').write_text('---\nname: rig-skill-8\ndescription: Rig skill for step 8 & the XML escapes\n---\n'
                                      'RIG-SKILL-BODY-8: say the rig word.\n')
     (VTC / 'g8-hidden.md').write_text('---\nname: rig-hidden-8\ndescription: Hidden from the model\n'
@@ -1107,7 +1107,7 @@ def step11(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     (VTC / 'x11-block.lua').write_text(LUA_BLOCK_11)
     (VTC / 'x11-bad.lua').write_text(LUA_BAD_11)
     (VTC / 'pi11.sh').write_text('VTC:amiga-pi --model fixture/qwen2.5-coder:7b --base-url http://127.0.0.1:%d/v1 --no-session '
@@ -1187,7 +1187,7 @@ def step12(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     # models.json in the step's own agent dir (PI_CODING_AGENT_DIR): ENVARC:amiga-pi stays as it is
     agent = VTC / 'pi12agent'
     base = 'http://127.0.0.1:%d' % port
@@ -1259,7 +1259,7 @@ def step15(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     agent = VTC / 'pi15agent'
     base = 'http://127.0.0.1:%d' % port
     runs = (('a', ['SetEnv ANTHROPIC_CUSTOM_HEADERS "anthropic-workspace-id: wrkspc_rig"']),
@@ -1380,7 +1380,7 @@ def step14(port):
     dump.mkdir()
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--delay', '0.01', '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     agent = VTC / 'pi14agent'
     agent.mkdir(exist_ok=True)
     models = json.loads((gold / 'models.json').read_text())
@@ -1572,7 +1572,7 @@ def step13(port):
         fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                                '--delay', '0.4', '--dump', str(dump)], stdout=open(log, 'w'),
                               stderr=subprocess.STDOUT)
-        time.sleep(1)
+        paths.wait_fixture(fx, log)
 
     def requests():
         return len(list(dump.glob('*.json')))
@@ -1774,7 +1774,7 @@ def step16(port):
     dump.mkdir(parents=True)
     fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools' / 'claude_fixture.py'), '--port', str(port),
                            '--dump', str(dump)], stdout=open(log, 'w'), stderr=subprocess.STDOUT)
-    time.sleep(1)
+    paths.wait_fixture(fx, log)
     UP = 0x4C
 
     def wait_requests(n, secs=90):
