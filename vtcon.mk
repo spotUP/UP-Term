@@ -55,14 +55,14 @@ GITREV  := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git diff --qui
 UPTERM_VERSION_WRITE := $(shell mkdir -p $(dir $(UPTERM_VERSION_H)) && printf '\#define UPTERM_VERSION "%s"\n\#define UPTERM_DATE "%s"\n\#define UPCLAUDE_VERSION "%s"\n' "$$(python3 $(VTCON)/tools/pkgs.py get base version)" "$$(date +%d.%m.%y)" "$$(python3 $(VTCON)/tools/pkgs.py get claude version)" > $(UPTERM_VERSION_H).new && if cmp -s $(UPTERM_VERSION_H).new $(UPTERM_VERSION_H); then rm $(UPTERM_VERSION_H).new; else mv $(UPTERM_VERSION_H).new $(UPTERM_VERSION_H); fi)
 
 
-# shortcut: Flat page hidden for Patina v1.1 (owner 2026-12-01), unhide when the flat look is finished.
-# The dist goals build the release form (UP_FLAT_RELEASE, prefs/prefs_ui.h: flat look off, Flat page hidden); every other
-# goal builds the dev form (both on). UP_FLAT_H records the form, rewritten only when it changes (the version header
+# Owner 2026-12-02: flat theme on again, so release and dev builds are one form (flat look on, Flat page shown), as in
+# Patina a1d0814. UP_FLAT_RELEASE=1 on the make line still builds the old release form (prefs/prefs_ui.h: flat look off,
+# Flat page hidden). UP_FLAT_H records the form, rewritten only when it changes (the version header
 # pattern above), so the programs that compile prefs/settings_def.c rebuild when the form switches.
 # A dist make exports UP_FLAT_RELEASE=1, so its recursive $(MAKE) calls (dist-base, dist-dopus, dist-boot) keep the
 # release form instead of rewriting UP_FLAT_H to the dev form mid-cut. dist-full and dist-boot pack no prefs program:
 # dist-full repacks build/up-term.lha from `make dist` (dist-base depends on amiga), dist-boot builds only tcpprobe.
-UP_FLAT_RELEASE ?= $(if $(filter dist%,$(MAKECMDGOALS)),1,0)
+UP_FLAT_RELEASE ?= 0
 UP_FLAT_H := $(BUILD)/amiga/up_flat.h
 UP_FLAT_WRITE := $(shell mkdir -p $(dir $(UP_FLAT_H)) && printf '\#define UP_FLAT_FORM %s\n' $(UP_FLAT_RELEASE) > $(UP_FLAT_H).new && if cmp -s $(UP_FLAT_H).new $(UP_FLAT_H); then rm $(UP_FLAT_H).new; else mv $(UP_FLAT_H).new $(UP_FLAT_H); fi)
 ifeq ($(UP_FLAT_RELEASE),1)
