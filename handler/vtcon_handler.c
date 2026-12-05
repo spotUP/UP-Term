@@ -4342,6 +4342,7 @@ static void rip_write(con *c, struct DosPacket *p)
         if (r == RIPGLUE_START && rip_start(c, p, rest, restn))
             return;
     }
+    sync_size(c); /* the cursor moved: before the writer reads ConUnit */
     reply(p, p->dp_Arg3, 0);
     service_reads(c); /* the output may have queued a report */
 }
@@ -8701,6 +8702,15 @@ static void sync_size(con *c)
     cu = (struct ConUnit *)c->rom_io->io_Unit;
     cu->cu_XMax = (WORD)(vt_cols(c->w.t) - 1);
     cu->cu_YMax = (WORD)(vt_rows(c->w.t) - 1);
+    {
+        /* and its cursor, as upcon's fill_after_write does: the ROM unit is
+         * never written to, so cu_XCP/YCP stayed 0 and programs that read
+         * where their output ended (SuperType's dot matrix) were misled */
+        int x, y;
+        vt_cursor(c->w.t, &x, &y);
+        cu->cu_XCP = cu->cu_XCCP = (WORD)x;
+        cu->cu_YCP = cu->cu_YCCP = (WORD)y;
+    }
 }
 
 /* ixemul raises SIGWINCH from an input handler at priority 10 that
@@ -9597,6 +9607,7 @@ static LONG handler_main(void)
             wait |= 1UL << c->sn_port->mp_SigBit;
         own_screen_retry(c); /* an AUTO window's screen a visitor kept open */
         screen_pending(c);   /* a /screen from C:UPTerm (a packet, not a key) */
+        sync_size(c);        /* echo and keys move the cursor too */
         /* No trace lines in the loop itself: each log Write's reply re-arms
          * our DOS signal, so a trace here wakes the loop forever and filled
          * RAM: on the rig (2026-09-29). */
