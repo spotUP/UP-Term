@@ -1567,7 +1567,12 @@ def window_lines():
     w, h = SCREEN_SIZES[name]
     k = max(1, min(WINDOW_BUDGET[0] // w, WINDOW_BUDGET[1] // h))
     zoom = ["zoom = full"] if OVERSCAN else [] if name == "rtg" else ["zoom = 640x512"]   # --overscan: every mode, rtg included
-    return ["window_width = %d" % (w * k), "window_height = %d" % (h * k)] + zoom   # AGA: crop the overscan border, or x2 no longer fits
+    # each rig opens at its own spot: all rigs at one spot covered each other fully, and a covered window
+    # made `screencapture -l` return a stale frame (2026-12-05). x wraps in the ~232 pt a 1512 pt display
+    # leaves beside a 1280 window; y steps every 6 rigs, so 30 consecutive rigs never share a spot
+    n = paths.RIG_N
+    pos = ["window_x = %d" % (n % 6 * 40), "window_y = %d" % (30 + n // 6 % 5 * 40)]
+    return ["window_width = %d" % (w * k), "window_height = %d" % (h * k)] + pos + zoom   # AGA: crop the overscan border, or x2 no longer fits
 
 def amiberry_machine():
     """The machine setup() builds for FS-UAE, as the dict tools/rig/amiberry.py spells in Amiberry's keys."""
