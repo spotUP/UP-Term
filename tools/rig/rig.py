@@ -689,6 +689,8 @@ A1200 = any(f in sys.argv for f in ("--a1200", "--stock", "--exact", "--fast"))
 # (OCS, the model's 512 KB chip + 512 KB slow RAM) with 8 MB Zorro II fast RAM as an A590 or a sidecar gives it,
 # no FPU, no graphics card, on paths.ROM_A500 (the A500/A600/A2000 3.1, 40.63) unless --kick names another ROM.
 A500 = "--a500" in sys.argv
+# DOpus 5.104 (LoadDB, DirectoryOpus) needs a 68020: on the 68000 LoadDB raises alert #00068020 as C:LoadWB and no Workbench opens.
+NO_DOPUS = "--no-dopus" in sys.argv or A500
 if A500 and "--kick" not in sys.argv:
     KICK = paths.ROM_A500   # the A1200 ROM needs a 68020; FS-UAE stops at once on a 68000
 # --ks13: the --a500 machine (same cycle-exact calibration) on paths.ROM_KS13, booting a copy of paths.ADF_WB13 (start_ks13)
@@ -1719,7 +1721,7 @@ def setup():
     if OS or OS32:
         tree = RIG / ("os-%s" % OS if OS else "os32")
         # --no-dopus strips the blocks; otherwise the tree gets 5.104 as the clone does (`rig.py dopus` installed it)
-        os_tree_no_dopus(tree) if "--no-dopus" in sys.argv else os_tree_dopus(tree)
+        os_tree_no_dopus(tree) if NO_DOPUS else os_tree_dopus(tree)
         os_tree_no_wasabid(tree)
         os_tree_shadows_block(tree)
     (RIG / "boot/s").mkdir(exist_ok=True)
@@ -2935,7 +2937,7 @@ def _start(retries):
             sys_hdf_monitors(RIG / "sys.hdf")
         with phase("sys_hdf_no_wasabid"):
             sys_hdf_no_wasabid(RIG / "sys.hdf")
-        if "--no-dopus" in sys.argv:
+        if NO_DOPUS:
             with phase("sys_hdf_no_dopus"):
                 sys_hdf_no_dopus(RIG / "sys.hdf")
         else:
