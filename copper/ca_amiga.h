@@ -13,11 +13,12 @@
 typedef struct ca_win ca_win;
 
 /* ca_open's refusals (*why) */
-enum { CA_OK, CA_RTG, CA_DEPTH, CA_NOMOVES, CA_NOMEM, CA_NOWORKER };
+enum { CA_OK, CA_RTG, CA_DEPTH, CA_NOMOVES, CA_NOMEM, CA_NOWORKER, CA_NOPENS };
 
 /* the window's copper colours with k pens per row, or NULL and *why. Refused: RTG or a chunky screen, more than
    5 planes, super hires, a screen whose fetch leaves no slot for mid-line MOVEs (OCS/ECS hires 4 planes, finding 3;
-   no line-wide tier, owner V4) */
+   no line-wide tier, owner V4), or no free top pen to obtain. Fewer than k pens when another program holds some
+   (ca_k gives the count) */
 ca_win *ca_open(struct Window *w, WORD k, WORD *why);
 /* the text grid: first cell at (ox, oy) in the window, cells cw x ch, cols x rows. Rows past the old count start
    blank; a change re-places the fragment */

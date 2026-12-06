@@ -37,6 +37,7 @@ struct ca_win {
     WORD ox, oy, cw, ch, cols, rows;
     WORD lx, ly, lsy;            /* the last look's window and screen place */
     struct Screen *lfront;
+    struct ColorMap *cm;         /* the map pen0 .. pen0 + k - 1 were obtained from (ObtainPen, exclusive) */
     volatile UBYTE dirty, on, flip, dead, gone;
     struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k entries */
     LONG ecap;
@@ -130,6 +131,12 @@ static void __saveds worker_main(void)
     }
 }
 
+/* the copper pens back to the screen's map */
+static void pens_free(struct ColorMap *cm, WORD pen0, WORD k)
+{
+    while (k-- > 0) ReleasePen(cm, (ULONG)(pen0 + k));
+}
+
 ca_win *ca_open(struct Window *w, WORD k, WORD *why)
 {
     struct Screen *s = w->WScreen;
@@ -145,12 +152,18 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
     if (k > n - 2) k = n - 2;
     if (k > CA_MAXK) k = CA_MAXK;
     if (k < 1) { *why = CA_DEPTH; return NULL; }
+    /* the copper rewrites these pens per row, so they must be ours: exclusive from the top down, fewer pens per
+       row when another program holds one, refused when none is free */
+    for (i = 0; i < k; i++)
+        if (ObtainPen(vp->ColorMap, (ULONG)(n - 1 - i), 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR) < 0) break;
+    k = i;
+    if (k < 1) { *why = CA_NOPENS; return NULL; }
     c = (ca_win *)AllocMem(sizeof(*c), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!c) { *why = CA_NOMEM; return NULL; }
-    c->w = w; c->k = k; c->pen0 = (WORD)(n - k); c->slot = -1;
+    if (!c) { pens_free(vp->ColorMap, (WORD)(n - k), k); *why = CA_NOMEM; return NULL; }
+    c->w = w; c->k = k; c->pen0 = (WORD)(n - k); c->slot = -1; c->cm = vp->ColorMap;
     c->ecap = (LONG)CA_ROWS * 16 * 2 * k;   /* rows of up to 16 lines; taller fonts get stock pens (send) */
     c->e = (struct PcpEnt *)AllocMem(c->ecap * sizeof(struct PcpEnt), MEMF_PUBLIC);
-    if (!c->e) { FreeMem(c, sizeof(*c)); *why = CA_NOMEM; return NULL; }
+    if (!c->e) { pens_free(c->cm, c->pen0, k); FreeMem(c, sizeof(*c)); *why = CA_NOMEM; return NULL; }
     for (i = 0; i < n; i++) c->stock[i] = (UWORD)GetRGB4(vp->ColorMap, i);
     c->lsy = -1;   /* the first look counts as a move: CA_QUIET quiet looks before the first show */
 
@@ -163,7 +176,7 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
                                    NP_Priority, 1, TAG_DONE);
     if (worker) { c->next = wins; wins = c; }
     ReleaseSemaphore(&lock);
-    if (!worker) { FreeMem(c->e, c->ecap * sizeof(struct PcpEnt)); FreeMem(c, sizeof(*c)); *why = CA_NOWORKER; return NULL; }
+    if (!worker) { pens_free(c->cm, c->pen0, k); FreeMem(c->e, c->ecap * sizeof(struct PcpEnt)); FreeMem(c, sizeof(*c)); *why = CA_NOWORKER; return NULL; }
     return c;
 }
 
@@ -225,6 +238,7 @@ void ca_close(ca_win *c)
     if (!c) return;
     c->dead = 1;
     while (!c->gone) Delay(1);
+    pens_free(c->cm, c->pen0, c->k);
     FreeMem(c->e, c->ecap * sizeof(struct PcpEnt));
     FreeMem(c, sizeof(*c));
 }
