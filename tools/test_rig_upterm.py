@@ -227,6 +227,12 @@ fn('Assign UP-Term: VTC:Apps')
 ir.restore_upterm_assign(fn)
 check(not st["on"], "an assign that was absent is absent again after the restore")
 check(ir._UPTERM_WAS is None, "restore clears the record")
+# the checks removed the remembered drawer (rununinstall): restore leaves the assign absent, no AssertionError
+fn, sent, st = fake_amiga(["VTC:Gone"])
+ir.drop_upterm_assign(fn)
+_run = fn
+ir.restore_upterm_assign(lambda c: (20, "") if c.startswith("List >NIL:") else _run(c))
+check(not st["on"], "a removed target is not re-assigned and not an error")
 # rig.py's boot guard: the kit's target from the User-Startup block, the VTC drawer only without one
 check(rig.upterm_assign_cmds('Assign UP-Term: "Rushhours:Tools/UP-Term"\n') == ['Assign >NIL: UP-Term: "Rushhours:Tools/UP-Term"'],
       "guard re-assigns the kit's User-Startup target")

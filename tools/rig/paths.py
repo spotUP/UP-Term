@@ -35,6 +35,25 @@ def _main_checkout(checkout):
 
 MAIN_CHECKOUT = _main_checkout(VTCON)
 UPTERM_ROOT = pathlib.Path(os.environ.get("UPTERM_ROOT") or MAIN_CHECKOUT.parent)
+
+
+def _use_venv_for_pillow():
+    """A stock host python3 has no Pillow (the Makefile runs such tools in the repo .venv, VENV_PY): re-run this
+    script under the main checkout's .venv python when `import PIL` fails here and that python has it."""
+    venv = MAIN_CHECKOUT / ".venv/bin/python"
+    if os.environ.get("UPTERM_NO_VENV") or not venv.exists() or not sys.argv[0] or sys.argv[0] in ("-c", "-m"):
+        return
+    try:
+        import PIL  # noqa: F401
+        return
+    except ImportError:
+        pass
+    if subprocess.run([str(venv), "-c", "import PIL"], capture_output=True).returncode == 0:
+        os.execv(str(venv), [str(venv)] + (["-I"] if sys.flags.isolated else []) + sys.argv)
+
+
+_use_venv_for_pillow()
+
 # third-party SDKs and archives (gitignored, so a worktree has none): this checkout's vendor/ if it has one, else the
 # main checkout's. The Makefile asks (`paths.py vendor`).
 VENDOR = VTCON / "vendor" if (VTCON / "vendor").is_dir() else MAIN_CHECKOUT / "vendor"

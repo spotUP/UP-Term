@@ -202,12 +202,16 @@ def restore_upterm_assign(run_fn=None):
     global _UPTERM_WAS
     r = run_fn or run
     was, _UPTERM_WAS = _UPTERM_WAS, None
+    # a target the checks removed on purpose (rununinstall deletes the drawer) cannot be assigned again: it stays gone
+    # (the 2026-12-07 `--a500` run: 6/6 PASS, then 'the UP-Term: assign is gone' from re-assigning a deleted drawer)
+    if was:
+        was = [t for t in was if r('List >NIL: "%s" QUICK' % t)[0] == 0]
     if was:
         r('Assign UP-Term: "%s"' % was[0])
         for t in was[1:]:
             r('Assign UP-Term: "%s" ADD' % t)
         require_upterm_assign(r, 'after the checks that drop it')
-    elif was is not None:   # it was absent before the first drop: a check that re-assigned it leaves it absent again
+    elif was is not None:   # absent before the first drop, or its target was removed: a check that re-assigned it leaves it absent again
         r('Assign >NIL: UP-Term:')
 
 
