@@ -22,7 +22,6 @@
 #define PCP_REST 0x4000   /* PcpEnt.lo exactly this, h > 0: put back what the line has at h 0 (val ignored) */
 #define PCP_SPRES 0x8000  /* in PcpSlot.spres: the client owns BPLCON3 SPRES (bits 7-6 of spres) on its lines */
 #define PCP_PICTURE "SuperType picture"   /* the picture follower's process name (pcpPicture) */
-#define PCP_PICTURE_PORT "SuperType.picture"   /* the follower's public port: exists exactly while the follower lives */
 #define PCP_MOVE 4        /* colour clocks one copper MOVE takes (8 low resolution pixels, 16 hires): a strip's width */
 #define PCP_LINEMOVES (0xe2 / PCP_MOVE)   /* a line's MOVE budget: over it, the merge drops PCP_CLS_BAND entries there */
 /* priority classes (PcpFrag.cls, PcpSlot.cls, pcpClass), version 6 (owner 2026-12-06, agreed with vtcon): on a

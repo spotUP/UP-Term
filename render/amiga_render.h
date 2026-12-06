@@ -170,6 +170,7 @@ typedef struct vr_render {
      * blank: the text area is known to be all default background, so a
      * scroll moves nothing and is skipped. */
     UBYTE mask, mask_on, planar, blank;
+    UBYTE pic_all;        /* W180: a Super Type picture was seen here: scrolls move every plane until a clear */
     UBYTE full_pass;      /* inside a draw of the whole grid on a planar screen: `seen` becomes the mask */
     UBYTE in_pass, bs_valid, bs_ok; /* a render pass is on; the default blank's style is known for it, and plain */
     UBYTE seen;           /* the pens drawn since that pass began */

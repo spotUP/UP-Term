@@ -1260,7 +1260,15 @@ static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
         pass(buf); /* one line up */
         CHECK((gf_pixel(x, on ? y - rn.ch : y) & 0x80) != 0); /* moved up with the text, or left in place */
         CHECK((gf_pixel(x, on ? y : y - rn.ch) & 0x80) == 0);
+        /* the follower exits once text reaches the picture (port gone), its pixels stay: the window that saw it
+         * keeps moving them (owner option A) */
         stub_picture = 0;
+        pass("\x1b[1;1H"); /* a pass with no scroll: the next one is not a jump scroll */
+        pass(buf);
+        CHECK((gf_pixel(x, on ? y - 2 * rn.ch : y) & 0x80) != 0);
+        CHECK(rn.pic_all == on);
+        pass("\x1b[2J"); /* cleared: plain scrolls again */
+        CHECK(rn.pic_all == 0);
         close_term();
     }
     planar_depth = 0;
