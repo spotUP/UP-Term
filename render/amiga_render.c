@@ -883,19 +883,25 @@ void vr_set_dither(vr_render *r, int on)
 
 void vr_set_copper(vr_render *r, int mode, int k)
 {
+    /* the refusal last said in this window, in copper_k's high nibble (vr_render has no byte to spare):
+       each settings apply calls here, and the same reason is said once, not on every apply */
+    int told = r->copper_k >> 4;
+    WORD why = CA_OK;
+    k = k == 2 || k == 8 ? k : 4;
     r->copper_mode = (UBYTE)(mode < 0 || mode > 2 ? 0 : mode);
-    r->copper_k = (UBYTE)(k == 2 || k == 8 ? k : 4);
+    if (!r->copper_mode)
+        told = 0;
     /* shortcut: a pens-per-row change alone applies when the window opens again */
     if (!r->copper_mode && ca_slot_of(r)) {
         ca_drop(r);
         vr_redraw(r);
     }
     if (r->copper_mode && !ca_slot_of(r) && r->win) {
-        /* a refusal leaves the stock pens and says why in the window (ca_open's *why) */
+        /* a refusal leaves the stock pens and says why in the window (ca_open's *why, or no free slot) */
         static const char *const off[] = {"", "graphics card screen", "screen depth not supported",
                                           "no copper time in this screen mode", "out of memory",
-                                          "copper process did not start", "no free pens, other programs hold them"};
-        WORD why;
+                                          "copper process did not start", "no free pens, other programs hold them",
+                                          "other windows use all copper slots"};
         struct ca_slot *s;
         Forbid();
         s = ca_slot_of(0);
@@ -907,20 +913,27 @@ void vr_set_copper(vr_render *r, int mode, int k)
             /* copper before this window's own palette pens: those it already holds (copper switched on in an open
                window) go back first, so ca_open sees them free; they come back lazily under the reserve after it */
             vr_palette_changed(r);
-            s->ca = ca_open(r->win, r->copper_k, &why);
-            if (!s->ca) {
+            s->ca = ca_open(r->win, k, &why);
+            if (s->ca)
+                why = CA_OK;
+            else {
                 Forbid();
                 s->r = 0;
                 Permit();
-                if (r->t && why > CA_OK && why <= CA_NOPENS) {
-                    static const char head[] = "\r\n[INFO] Copper colours off: ";
-                    vt_write(r->t, (const vt_u8 *)head, (long)sizeof head - 1);
-                    vt_write(r->t, (const vt_u8 *)off[why], (long)strlen(off[why]));
-                    vt_write(r->t, (const vt_u8 *)"\r\n", 2);
-                }
             }
+        } else
+            why = CA_NOPENS + 1; /* off[]'s last entry: all CA_SLOTS taken */
+        if (why == CA_OK)
+            told = 0;
+        else if (r->t && why > CA_OK && why <= CA_NOPENS + 1 && why != told) {
+            static const char head[] = "\r\n[INFO] Copper colours off: ";
+            vt_write(r->t, (const vt_u8 *)head, (long)sizeof head - 1);
+            vt_write(r->t, (const vt_u8 *)off[why], (long)strlen(off[why]));
+            vt_write(r->t, (const vt_u8 *)"\r\n", 2);
+            told = why;
         }
     }
+    r->copper_k = (UBYTE)(k | told << 4);
 }
 
 int vr_copper_tick(vr_render *r)

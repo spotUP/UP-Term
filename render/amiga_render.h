@@ -206,7 +206,7 @@ typedef struct vr_render {
     /* scrollback view: screen row y shows grid row y - view (0 = live) */
     WORD view;
     UBYTE view_stale;      /* live output reached the grid while the view was back: the screen is not the scrollback's */
-    UBYTE copper_k;       /* copper pens per text row: 2, 4 or 8 */
+    UBYTE copper_k;       /* low nibble: copper pens per text row, 2, 4 or 8; high nibble: the copper refusal last said (vr_set_copper) */
     WORD jump;             /* jump scroll: screen row s shows grid row s + jump (vr_scroll) */
     WORD jump_step;        /* the spare rows the next jump leaves; doubles while scrolls keep coming */
     UBYTE whole_frame;     /* this pass draws a ?2026 frame the program ended: settled at vr_compose_end */
