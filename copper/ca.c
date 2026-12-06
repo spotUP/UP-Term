@@ -32,21 +32,27 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n)
 #define CENT(H, R, V, L) do { e[n].line = ln; e[n].h = (H); e[n].reg = (R); e[n].val = (V); e[n++].lo = (L); } while (0)
 
 LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
-             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, struct PcpEnt *e)
+             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, struct PcpEnt *e)
 {
     LONG n = 0;
     WORD r, y, p, ln;
     if (k > CA_MAXK) k = CA_MAXK;
+    if (he > 0xe2) held = (1u << k) - 1;   /* whole width: every pen is held (one set per line at h 0) */
     for (r = r0; r <= r1; r++) {
         const struct CaRow *w = rows + r;
-        for (y = 0; y < (he > 0xe2 ? 1 : rowh); y++) {
+        for (y = 0; y < rowh; y++) {
             ln = (WORD)(line0 + r * rowh + y);
-            if (he <= 0xe2 && lace && (ln & 1)) continue;
+            /* held pens: only this window draws with them, so one set at h 0 and no put-back. On every line: the
+               merge gives an entry's register back to stock at h 0 of the next line (piccopper.h pcpMerge) */
             for (p = 0; p < k; p++)
-                CENT(he > 0xe2 ? 0 : hb, (UWORD)(0x180 + 2 * pen[p]),
-                     (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
-            if (he <= 0xe2)
-                for (p = 0; p < k; p++) CENT(he, (UWORD)(0x180 + 2 * pen[p]), 0, PCP_REST);
+                if (held >> p & 1)
+                    CENT(0, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+            if (lace && (ln & 1)) continue;
+            for (p = 0; p < k; p++)
+                if (!(held >> p & 1))
+                    CENT(hb, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+            for (p = 0; p < k; p++)
+                if (!(held >> p & 1)) CENT(he, (UWORD)(0x180 + 2 * pen[p]), 0, PCP_REST);
         }
     }
     return n;

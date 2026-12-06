@@ -110,7 +110,7 @@ static void send(ca_win *c)
     if (he <= hb) he = hb + 2;
     if ((LONG)rows * c->ch * 2 * c->k > c->ecap) return;
     n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, (UWORD)hb, (UWORD)he, c->pen, c->k, c->rgb,
-                c->stock, (WORD)((vp->Modes & LACE) != 0), c->e);
+                c->stock, (WORD)((vp->Modes & LACE) != 0), c->held, c->e);
     if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c, 0);
 }
 

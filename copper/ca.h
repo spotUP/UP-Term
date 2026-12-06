@@ -21,12 +21,16 @@ WORD ca_assign(const UWORD *cnt, const unsigned char *exact, WORD ncol, WORD k, 
 void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
 
 /* the fragment for rows r0..r1 (row r starts on line line0 + r * rowh): every row loads all k pens pen[0..k-1], an
-   assigned pen rgb[col] (12 bits), the rest stock[pen]. he > 0xe2: one set at h 0 of the row's first line (whole width).
-   Else the pens load at hb and are put back (PCP_REST) at he on every line of the row. lace: h > 0 entries on even
-   lines only (piccopper.h: a second wait at a passed column runs late on the field's line pair).
+   assigned pen rgb[col] (12 bits), the rest stock[pen]. Held pens (bit i of held: pen[i] obtained exclusive, ca_pick)
+   and every pen when he > 0xe2: set at h 0 of every line of the row, no put-back (nothing else draws with them; the
+   merge gives a register back to stock at h 0 of the next line, so a set on the first line only left lines 1.. grey).
+   Borrowed pens load at hb and are put back (PCP_REST) at he on every line of the row: on AGA a put-back of a 24-bit
+   stock colour is 4 MOVEs, and on hires 8 planes a run per held pen spilled into the next line and the loads landed
+   20+ columns late (aga256 artefacts 2026-12-06). lace: h > 0 entries on even lines only (piccopper.h: a second wait
+   at a passed column runs late on the field's line pair).
    e holds (r1 - r0 + 1) * rowh * 2 * k entries at most; returns the count, sorted for pcpValid */
 LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
-             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, struct PcpEnt *e);
+             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, struct PcpEnt *e);
 /* the window's copper pens (owner 2026-12-06): any free pens, not only a top run. take(u, pen) obtains pen for this
    window alone and answers it, or -1 when another program holds it or the screen's reserve keeps it (pen_rule.h
    vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;
