@@ -1279,6 +1279,35 @@ static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
     planar_depth = 0;
 }
 
+/* W180 run 7: the picture is the only thing in the window (a script's shell: no text drawn yet, the window
+ * counted as blank and vr_scroll moved nothing). A picture is pixels: the scroll moves it. */
+static void a_picture_in_a_window_with_no_text_scrolls_too(void)
+{
+    int x, y;
+    char buf[32];
+    planar_depth = 8;
+    planar_left = 0;
+    open_term_in(0, VT_XTERM);
+    vr_redraw(&rn); /* a full pass over an empty grid: the window is blank */
+    x = rn.ox + 3;
+    y = rn.oy + 3 * rn.ch + 2;
+    SetWriteMask(rn.rp, 0x80);
+    SetAPen(rn.rp, 0x80);
+    RectFill(rn.rp, x, y, x, y);
+    SetWriteMask(rn.rp, 0xFF);
+    stub_picture = 1;
+    snprintf(buf, sizeof(buf), "\x1b[%d;1H\n", rn.rows);
+    pass(buf);
+    CHECK((gf_pixel(x, y - rn.ch) & 0x80) != 0);
+    CHECK((gf_pixel(x, y) & 0x80) == 0);
+    pass("\x1b[?5h\x1b[?5l"); /* the whole grid drawn again, still no text: the picture still moves */
+    pass(buf);
+    CHECK((gf_pixel(x, y - 2 * rn.ch) & 0x80) != 0);
+    stub_picture = 0;
+    close_term();
+    planar_depth = 0;
+}
+
 /* 256 pens (an 8-plane screen) and true colour are as before: no dither, each cell one pen -- the screen's own
  * nearest on the full map of 256. */
 static void screens_of_more_than_16_pens_are_not_dithered(void)
@@ -3773,6 +3802,7 @@ int main(void)
     a_dithered_frame_composed_and_drawn_in_place_has_the_same_pixels();
     screens_of_more_than_16_pens_are_not_dithered();
     a_picture_in_planes_the_text_never_opens_scrolls_with_the_text();
+    a_picture_in_a_window_with_no_text_scrolls_too();
     a_half_block_of_two_colours_sharing_a_pen_is_drawn_in_that_pen();
     drawing_never_touches_the_window_borders_at_an_odd_inner_width();
     the_strips_beside_the_grid_and_blank_cells_show_the_window_background();

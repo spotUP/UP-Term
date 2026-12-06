@@ -1387,6 +1387,7 @@ void vr_mask_begin(vr_render *r)
     if (!(r->planar & VR_PIC_ALL) && r->mask != 0xFF && picture_port()) {
         r->planar |= VR_PIC_ALL;
         vt_set_keep_pixels(r->t, 1); /* the engine moves the picture's pixels on every scroll (W180) */
+        r->blank = r->was_blank = 0; /* the picture is pixels: vr_scroll must move them */
     }
     r->mask_on = 1;
     SetWriteMask(r->rp, r->mask);
@@ -4110,7 +4111,7 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     if (r->front_rp)
         r->was_blank = 0; /* composing: the back bitmap is not the window, every cell is drawn */
     if (x0 <= 0 && y0 <= 0 && x1 >= vis_cols(r) && y1 >= vis_rows(r) && !r->view) {
-        r->blank = 1; /* the whole grid again: blank unless a row draws something */
+        r->blank = !(r->planar & VR_PIC_ALL); /* the whole grid again: blank unless a row draws something or a picture is there */
         if (r->planar && r->mask_on && !r->cursor_drawn && !(tail_bg & VR_INK_RGB)) {
             /* Every cell is drawn again: afterwards the planes in use are
              * those of the pens this pass draws (r->seen), and no more --
