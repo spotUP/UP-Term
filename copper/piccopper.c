@@ -1,4 +1,4 @@
-/* copied unchanged from spotUP/SuperType piccopper.c at commit 70b6d48: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType piccopper.c at commit ba67889: edit it there and copy it again (tools/check_copies.sh) */
 /* piccopper.c -- fragments to one user copper list, shared through the "UCopShare" registry (plan 11.3, 11.8).
  *  - a client takes one of 4 slots (pcpOpen) and states its colour as entries (line, h, register, value, AGA low
  *    nibbles) (pcpSet);
@@ -47,18 +47,26 @@ WORD pcpGrab(const struct PcpSlot *s)
 
 /* pointer walks here and below, not LONG indices: on the 68000 every e[i] of the 10-byte entry is a 32-bit multiply
    (three mulu.w); A500, 11600 entries: build 14.3 s with indices */
-WORD pcpValid(const struct PcpEnt *e, LONG n)
+/* d not NULL: also copy each entry to d (pcpSet's first fill of a fresh buffer: one pass, no CopyMem, A500 W192) */
+static WORD vcopy(const struct PcpEnt *e, LONG n, struct PcpEnt *d)
 {
     const struct PcpEnt *p, *pe;
+    WORD l, pl = 0;   /* the entry before in registers, not p[-1] reloads (A500 W189); 0, 0, 0 passes entry 0, not line < 0 */
+    UWORD h, r, lo, ph = 0, pr = 0;
     if (n < 0 || (n && !e)) return 0;
     for (p = e, pe = e + n; p < pe; p++) {
-        if (p->line < 0 || p->reg < 0x180 || p->reg > 0x1be || (p->reg & 1) || p->h > 0xe2) return 0;
-        if (p->lo == PCP_REST ? !p->h : p->lo && (p->lo & 0xf000) != PCP_LO) return 0;
-        if (p > e && (p->line < p[-1].line || (p->line == p[-1].line && (p->h < p[-1].h
-                  || (p->h == p[-1].h && p->reg <= p[-1].reg))))) return 0;
+        l = p->line; h = p->h; r = p->reg; lo = p->lo;
+        if (l < pl || (l == pl && (h < ph || (h == ph && r <= pr)))) return 0;
+        if (((UWORD)(r - 0x180) & 0xffc1) || h > 0xe2) return 0;   /* an even colour register 0x180..0x1be in one test */
+        if (lo == PCP_REST) { if (!h) return 0; }   /* branches, not a ?: value: vbcc kept pe on the stack for it */
+        else if (lo && (lo & 0xf000) != PCP_LO) return 0;
+        pl = l; ph = h; pr = r;
+        if (d) { d->line = l; d->h = h; d->reg = r; d->val = p->val; d->lo = lo; d++; }
     }
     return 1;
 }
+
+WORD pcpValid(const struct PcpEnt *e, LONG n) { return vcopy(e, n, 0); }
 
 static WORD lines(const struct PcpFrag *f)
 {
@@ -73,7 +81,7 @@ static WORD lines(const struct PcpFrag *f)
     q->val = (V); q->lo = (O); if (src) src[o] = (S); q++; o++; } while (0)
 
 /* the base at h 0 of line L for every register in mask m: the stock colour (an entry there would have won it) */
-#define BASE(L, m) do { WORD b_; for (b_ = 0; b_ < 32; b_++) if ((m) >> b_ & 1) \
+#define BASE(L, m) do { ULONG m_ = (m); WORD b_; for (b_ = 0; m_; b_++, m_ >>= 1) if (m_ & 1) \
     PUT(L, 0, 0x180 + 2 * b_, stock[b_], aga && slo ? slo[b_] : 0, 0); } while (0)
 
 /* where fragment w's put-back run at its (line, h) goes: past every other fragment's entry on that line that the
@@ -143,6 +151,28 @@ static void skipReg(const struct PcpEnt **i, const struct PcpEnt **ie, WORD nf, 
     for (k = 0; k < nf; k++) if (KEY(k) && AT(k)->reg == r) i[k]++;
 }
 
+/* one()'s common entries: from a, the run on a's line at h > 0 and not PCP_REST, one output entry each. A function
+   of its own so vbcc keeps the walk in registers (A500 W192, 10672 picture entries: one() 1.12 s with every entry
+   through one()'s general path). Returns the entries done, -1 when out is full */
+static LONG run(const struct PcpEnt *a, const struct PcpEnt *ae, struct PcpEnt *q, const struct PcpEnt *qe,
+                const struct PcpEnt **sp, UWORD lm, ULONG *pm)
+{
+    ULONG m = *pm;
+    LONG n = 0;
+    WORD cl = a->line;
+    UWORD r;
+    do {
+        if (q >= qe) return -1;
+        r = a->reg;
+        q->line = cl; q->h = a->h; q->reg = r; q->val = a->val; q->lo = a->lo & lm; q++; n++;
+        if (sp) *sp++ = a;
+        m |= 1UL << ((r - 0x180) >> 1);
+        a++;
+    } while (a < ae && a->line == cl && a->h && a->lo != PCP_REST);
+    *pm = m;
+    return n;
+}
+
 /* pcpMerge of one fragment: every key is its own, so no rank, budget, holder or after() to resolve; one pass over
    the entries (A500, 11600 picture entries: 19.4 s through the general loop's helpers). Same output (pcptest) */
 static LONG one(const struct PcpFrag *f, const UWORD *stock, const UWORD *slo, WORD aga, struct PcpEnt *out, LONG max,
@@ -152,27 +182,36 @@ static LONG one(const struct PcpFrag *f, const UWORD *stock, const UWORD *slo, W
     struct PcpEnt *q = out, *qe = out + max;
     LONG o = 0;
     WORD k, cl = -1;
-    ULONG m = 0, due = 0, z = 0;   /* m: what line cl set; due: what the line before set (base here); z: set at h 0 */
-    UWORD zv[32], zl[32];
-    for (a = f->e; a < ae; a++) {
+    ULONG m = 0, due = 0, z = 0, bit;   /* m: what line cl set; due: what the line before set (base here); z: set at h 0 */
+    UWORD zv[32], zl[32], lm = aga ? 0xffff : 0;
+    for (a = f->e; a < ae; ) {
         if (a->line != cl) {
             if (due) BASE(cl, due & ~z);   /* line cl had h 0 entries only */
             if (m && cl + 1 < a->line) { BASE(cl + 1, m); m = 0; }
             due = m; m = 0; z = 0; cl = a->line;
         }
         if (due && a->h) { BASE(cl, due & ~z); due = 0; }
-        k = (a->reg - 0x180) >> 1;
-        if (a->lo == PCP_REST && !(z >> k & 1)) {   /* back at the base: no base due on the next line */
-            PUT(cl, a->h, a->reg, stock[k], aga && slo ? slo[k] : 0, 0);
-            m &= ~(1UL << k);
+        if (a->h && a->lo != PCP_REST) {   /* the common entry: a strip colour inside the line */
+            LONG n = run(a, ae, q, qe, src ? src + o : 0, lm, &m);
+            if (n < 0) return -1;
+            a += n; q += n; o += n;
             continue;
         }
-        if (a->lo == PCP_REST) PUT(cl, a->h, a->reg, zv[k], zl[k], zs[k]);
-        else {
-            PUT(cl, a->h, a->reg, a->val, aga ? a->lo : 0, a);
-            if (!a->h) { z |= 1UL << k; zv[k] = a->val; zl[k] = aga ? a->lo : 0; zs[k] = a; }
+        k = (a->reg - 0x180) >> 1; bit = 1UL << k;
+        if (a->lo == PCP_REST) {
+            if (!(z & bit)) {   /* back at the base: no base due on the next line */
+                PUT(cl, a->h, a->reg, stock[k], aga && slo ? slo[k] : 0, 0);
+                m &= ~bit;
+                a++;
+                continue;
+            }
+            PUT(cl, a->h, a->reg, zv[k], zl[k], zs[k]);
+        } else {   /* h 0 */
+            PUT(cl, 0, a->reg, a->val, a->lo & lm, a);
+            z |= bit; zv[k] = a->val; zl[k] = a->lo & lm; zs[k] = a;
         }
-        m |= 1UL << k;
+        m |= bit;
+        a++;
     }
     if (due) BASE(cl, due & ~z);
     if (m) BASE(cl + 1, m);
@@ -274,9 +313,10 @@ WORD pcpDiff(const struct PcpEnt *a, LONG an, const struct PcpEnt *b, LONG bn)
 }
 
 /* pcpWait and pcpIns on entry p (first: the table's entry 0), for the walks in pcpCount and build */
+#define WAITS(p, at) ((p)->line != (p)[-1].line || ((p)->h != (p)[-1].h && (p)->h != (at)))   /* p is not entry 0 */
 static WORD wait1(const struct PcpEnt *p, WORD first, UWORD *at)
 {
-    WORD w = first || p->line != p[-1].line || (p->h != p[-1].h && p->h != *at);
+    WORD w = first || WAITS(p, *at);
     if (w) *at = p->h;
     *at += PCP_MOVE * (1 + first + (p->lo ? 3 : 0));   /* entry 0 has PCP_MARK before it */
     return w;
@@ -319,13 +359,22 @@ WORD pcpRange(const struct PcpSlot *s, UWORD b, UWORD *bm, WORD *m0, WORD *m1)
     return 0;
 }
 
+/* ins1's count without building the instructions (A500, 11600 entries: 3.1 s through ins1) */
 LONG pcpCount(const struct PcpEnt *t, LONG tn)
 {
-    struct PcpCop c[7];
     const struct PcpEnt *p, *pe = t + tn;
     LONG n = 1;   /* the end */
     UWORD at = 0;
-    for (p = t; p < pe; p++) n += ins1(p, p == t, 0, 0, 1, 0, &at, c);
+    if (!tn) return n;
+    wait1(t, 1, &at);
+    n += t->lo ? 6 : 3;   /* WAIT, PCP_MARK, MOVE, the LOCT three */
+    WORD l, pl = t->line;   /* WAITS with the entry before in registers */
+    UWORD h, ph = t->h;
+    for (p = t + 1; p < pe; p++, pl = l, ph = h) {
+        l = p->line; h = p->h;
+        if (l != pl || (h != ph && h != at)) { at = h; n++; }
+        if (p->lo) { at += 4 * PCP_MOVE; n += 4; } else { at += PCP_MOVE; n++; }
+    }
     return n;
 }
 
@@ -342,18 +391,33 @@ WORD pcpJoin(UWORD version, const void *svp, const void *vp, const struct PcpSlo
    library's own on 1.3 through 3.x and AGA), then passes them with the inputs it gave: every later instruction is
    a copy of its template with each field moved by the same amount its input moved (the library stores the beam
    position and the register linearly, whatever base it adds). c[k].op 0 is a WAIT (a = line, v = h), 1 a MOVE
-   (a = register offset, v = value), as PcpCop. Returns n; the caller advances CopPtr and Count by it and must have
-   sized the list (UCopperListInit) for it. Replaces two library calls per instruction (CMove/CWait plus CBump). */
+   (a = register offset, v = value), as PcpCop. Entries p up to pe (never the table's entry 0; at as ins1 left it after
+   the entry before p) become ins1's instructions, written in place: one pass, no PcpCop buffer and no call per entry
+   (A500, 11600 entries: 5.1 s through ins1 and a copFill per entry). Returns n; the caller advances CopPtr and Count
+   by it and must have sized the list (UCopperListInit, pcpCount) for it. Replaces two library calls per instruction
+   (CMove/CWait plus CBump). Every field of a CopIns is written (OpCode and both words of the union), as *d = *mt. */
+#define MV(A, V) do { d->OpCode = mo; d->DESTADDR = (A); d->DESTDATA = (V); d++; n++; } while (0)
 static LONG copFill(struct CopIns *d, const struct CopIns *wt, WORD wv, WORD wh, const struct CopIns *mt, UWORD ma,
-                    const struct PcpCop *c, LONG n)
+                    const struct PcpEnt *p, const struct PcpEnt *pe, UWORD b, UWORD bm, WORD m0, WORD m1, UWORD at)
 {
-    WORD bv = wt->VWAITPOS - wv, bh = wt->HWAITPOS - wh, ba = mt->DESTADDR - (WORD)ma;
-    LONG k;
-    for (k = 0; k < n; k++, c++, d++)
-        if (c->op) { *d = *mt; d->DESTADDR = (WORD)c->a + ba; d->DESTDATA = (WORD)c->v; }
-        else { *d = *wt; d->VWAITPOS = (WORD)c->a + bv; d->HWAITPOS = (WORD)c->v + bh; }
+    WORD bv = wt->VWAITPOS - wv, bh = wt->HWAITPOS - wh, ba = mt->DESTADDR - (WORD)ma, wo = wt->OpCode, mo = mt->OpCode;
+    WORD r106 = 0x106 + ba, x, l, pl = p[-1].line, sp = m0 <= m1;   /* sp: a SPRES range (else its test never holds) */
+    UWORD h, ph = p[-1].h;   /* WAITS with the entry before in registers */
+    LONG n = 0;   /* a count, not d - start: that is a divide by 6 */
+    for (; p < pe; p++, pl = l, ph = h) {
+        l = p->line; h = p->h;
+        if (l != pl || (h != ph && h != at)) { at = h; d->OpCode = wo; d->VWAITPOS = l + bv; d->HWAITPOS = h + bh; d++; n++; }
+        at += p->lo ? 4 * PCP_MOVE : PCP_MOVE;
+        if (sp && l > m1 && pl >= m0 && pl <= m1) { MV(r106, b); at += PCP_MOVE; }
+        MV(p->reg + ba, p->val);
+        if (p->lo) {
+            x = p->line >= m0 && p->line <= m1 ? bm : b;
+            MV(r106, x | 0x200); MV(p->reg + ba, p->lo & 0xfff); MV(r106, x);
+        }
+    }
     return n;
 }
+#undef MV
 #endif
 
 #ifndef PCP_HOST
@@ -416,13 +480,12 @@ static struct UCopList *build(struct UCopShare *s, const struct PcpEnt *t, LONG 
         struct CopList *cl = u->CopList;
         struct CopIns *w0 = cl->CopPtr;
         WORD wv, wh;
+        LONG n2;
         for (n = ins1(t, 1, b, bm, m0, m1, &at, c), k = 0; k < n; k++)
             if (c[k].op) CMOVE(u, *(UWORD *)(0xdff000 + c[k].a), c[k].v); else CWAIT(u, c[k].a, c[k].v);
         wv = c[0].a; wh = c[0].v;   /* c[1] is the PCP_MARK move at 0x1fe */
-        for (p = t + 1; p < pe; p++) {
-            n = ins1(p, 0, b, bm, m0, m1, &at, c);
-            cl->CopPtr += copFill(cl->CopPtr, w0, wv, wh, w0 + 1, 0x1fe, c, n); cl->Count += n;
-        }
+        n2 = copFill(cl->CopPtr, w0, wv, wh, w0 + 1, 0x1fe, t + 1, pe, b, bm, m0, m1, at);
+        cl->CopPtr += n2; cl->Count += n2;
     }
     CEND(u);
     return u;
@@ -606,16 +669,19 @@ WORD pcpSet(WORD k, const struct PcpEnt *e, LONG n)
     struct PcpSlot *sl;
     struct PcpEnt *ne;
     WORD d, fast;
-    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner || !pcpValid(e, n)) return PCP_FAIL;
+    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner || n < 0) return PCP_FAIL;
     ObtainSemaphore(&s->sem);
     sl = &s->slot[k];
-    fast = s->src && n == sl->n && pcpSame(sl->e, e, n);   /* only colours change: the merge would keep every place */
-    if (n > sl->cap) {
+    if (n > sl->cap) {   /* a fresh buffer: check and copy in one pass; a bad list frees it and leaves the slot as it was */
         if (!(ne = AllocMem(n * sizeof(*ne), MEMF_PUBLIC))) { ReleaseSemaphore(&s->sem); return PCP_NOMEM; }
+        if (!vcopy(e, n, ne)) { FreeMem(ne, n * sizeof(*ne)); ReleaseSemaphore(&s->sem); return PCP_FAIL; }
         if (sl->e) FreeMem(sl->e, sl->cap * sizeof(*ne));
-        sl->e = ne; sl->cap = n;
+        sl->e = ne; sl->cap = n; fast = 0;   /* n > cap >= old n: never the same places */
+    } else {
+        if (!pcpValid(e, n)) { ReleaseSemaphore(&s->sem); return PCP_FAIL; }
+        fast = s->src && n == sl->n && pcpSame(sl->e, e, n);   /* only colours change: the merge would keep every place */
+        if (n) CopyMem((APTR)e, sl->e, n * sizeof(*e));
     }
-    if (n) CopyMem((APTR)e, sl->e, n * sizeof(*e));
     sl->n = n;
     d = commit(s, fast);
     ReleaseSemaphore(&s->sem);
