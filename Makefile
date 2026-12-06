@@ -1334,19 +1334,20 @@ $(BUILD)/updemo: demo/updemo.c demo/updemo_posix.c demo/updemo.h demo/tour_theme
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -O2 -Wall -Wextra -o $@ demo/updemo.c demo/updemo_posix.c
 
-# The kit's wasabid key maker (Install, wasabi ticked)
-$(BUILD)/amiga/wasabikey: install/wasabikey.c
+# The kit's wasabid key maker (Install, wasabi ticked); built for the 68000: install.dos runs it on any CPU, no cpuchk
+$(BUILD)/amiga/wasabikey: install/wasabikey.c Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/wasabikey.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/wasabikey.c
 
-# The Install's TCP/IP stack probe (OpenLibrary of bsdsocket.library; the AmiNetXDuo part)
-$(BUILD)/amiga/tcpprobe: install/tcpprobe.c
+# The Install's TCP/IP stack probe (OpenLibrary of bsdsocket.library; the AmiNetXDuo part); built for the 68000:
+# the Installer runs it on any CPU, no cpuchk
+$(BUILD)/amiga/tcpprobe: install/tcpprobe.c Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/tcpprobe.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/tcpprobe.c
 
 # C:Reboot: flushes every volume, then ColdReboot (the Install's last page); built for the 68000
 # because ami.reboot runs it on the A500 rig too (a 68020 build traps there: tst.l a2, 0x4a8a)
-$(BUILD)/amiga/Reboot: install/reboot.c
+$(BUILD)/amiga/Reboot: install/reboot.c Makefile
 	@mkdir -p $(BUILD)/amiga
 	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/reboot.c
 
@@ -1360,10 +1361,11 @@ $(BUILD)/amiga/Agent: install/agent.c tty/qmark.h handler/upcmd.h handler/vtcon_
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -I$(BUILD)/amiga -Dmain=up_main -o $@ install/agent.c $(BUILD)/amiga/obj/cpuchk-Agent.o
 
-# UPBigVol: the Install's helper that picks the drawer's default disk (the local one with the most room; ENV:UPTBIGVOL)
-$(BUILD)/amiga/UPBigVol: install/bigvol.c install/hardvol.c install/bigvol.h install/hardvol.h install/fssm.h tty/qmark.h
+# UPBigVol: the Install's helper that picks the drawer's default disk (the local one with the most room; ENV:UPTBIGVOL);
+# built for the 68000: the Installer runs it first on any CPU (a 68020 build died #80000004 on the A500)
+$(BUILD)/amiga/UPBigVol: install/bigvol.c install/hardvol.c install/bigvol.h install/hardvol.h install/fssm.h tty/qmark.h Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/bigvol.c install/hardvol.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/bigvol.c install/hardvol.c
 
 # The engine alone on the 68k: bytes a second per workload (S1)
 $(BUILD)/amiga/engbench: tests/amiga/engbench.c $(ENGINE) $(ENGINE_68K) render/amiga_render_68k.s render/painter.c render/painter_68k.s render/painter.h engine/vtengine.h
@@ -1639,7 +1641,7 @@ $(BUILD)/amiga/cudump: tests/amiga/cudump.c
 	$(VC) -o $@ tests/amiga/cudump.c
 
 # D2.3's probe (tools/rig/rkc_rig.py); also ami.py's keymap probe on every rig, A500 68000 too
-$(BUILD)/amiga/rkcprobe: tests/amiga/rkcprobe.c
+$(BUILD)/amiga/rkcprobe: tests/amiga/rkcprobe.c Makefile
 	@mkdir -p $(BUILD)/amiga
 	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ tests/amiga/rkcprobe.c
 
