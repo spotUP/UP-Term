@@ -143,6 +143,7 @@ static void pens_free(struct ColorMap *cm, const UBYTE *pen, WORD k)
 /* vr_reserve_rule's best step for one pen number (rgb carries it): that pen for this window alone, or -1 */
 static long own_pen(void *u, unsigned long pen, int exact)
 {
+    (void)exact; /* vr_reserve_rule's signature: a pen number is always taken as is */
     ULONG p = ObtainPen((struct ColorMap *)u, (ULONG)pen, 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR);
     return p == (ULONG)-1 ? -1 : (long)p;
 }

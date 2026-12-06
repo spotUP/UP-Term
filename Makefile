@@ -1526,7 +1526,7 @@ $(BUILD)/amiga/up-console.device: device/upcon_rom.s $(DEVICE_SRC) $(DEVICE_HDR)
 	$(VC) -c -o $(BUILD)/amiga/devobj/sbar.o render/sbar.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/amiga_render.o render/amiga_render.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/ca.o copper/ca.c
-	$(VC) -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
+	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/piccopper.o copper/piccopper.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/painter.o render/painter.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/pens_amiga.o render/pens_amiga.c
@@ -1704,7 +1704,7 @@ $(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTER
 	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/vtengine_68k.o $(ENGINE_68K)
 	$(VC) $(if $(DIRECT),-DVTCON_DIRECT) $(if $(PROF),-DVTCON_PROF) -DVR_ASM -c -o $(BUILD)/amiga/obj/amiga_render.o render/amiga_render.c
 	$(VC) -c -o $(BUILD)/amiga/obj/ca.o copper/ca.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ca_amiga.o copper/ca_amiga.c
+	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/ca_amiga.o copper/ca_amiga.c
 	$(VC) -c -o $(BUILD)/amiga/obj/piccopper.o copper/piccopper.c
 	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/amiga_render_68k.o render/amiga_render_68k.s
 	$(VC) -DVP_ASM -c -o $(BUILD)/amiga/obj/painter.o render/painter.c
