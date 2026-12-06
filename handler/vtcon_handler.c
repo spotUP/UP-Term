@@ -5507,23 +5507,21 @@ static int slash_colour(const char *arg, ULONG *rgb)
 /* /setup: this window's settings the profile can hold, with where each value
  * came from (W46): the profile's, this window's (a /command since), or the
  * built-in default. */
-/* a new copper refusal in the window (vr_set_copper only records it): said here, and with a reader waiting the
-   prompt and the line come back under it (le_show_list's path, as Tab's list) */
+/* a new copper refusal in the window (vr_set_copper only records it): said when the shell's line editor waits, so it
+   stands under the banner, directly above the prompt (le_show_above); a later one moves the prompt down under it.
+   shortcut: a window no cooked reader waits in keeps it unsaid (/setup shows the reason); say it there if asked */
 static void copper_news(con *c)
 {
     static char msg[80];
-    int why = vr_copper_news(&c->w.r);
+    int why;
+    if (c->nreads <= 0 || h_raw(c))
+        return;
+    why = vr_copper_news(&c->w.r);
     if (!why)
         return;
     copy_str(msg, "[INFO] Copper colours off: ", sizeof(msg));
     strncat(msg, ca_why_text(why), sizeof(msg) - strlen(msg) - 1);
-    if (c->nreads > 0)
-        le_show_list(&c->le, msg, (int)strlen(msg) + 1);
-    else if (c->w.r.t) {
-        vt_write(c->w.r.t, (const vt_u8 *)"\r\n", 2);
-        vt_write(c->w.r.t, (const vt_u8 *)msg, (long)strlen(msg));
-        vt_write(c->w.r.t, (const vt_u8 *)"\r\n", 2);
-    }
+    le_show_above(&c->le, msg);
 }
 
 static void setup_text(con *c, char *ans, int cap)

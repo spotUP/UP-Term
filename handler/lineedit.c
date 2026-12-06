@@ -1564,6 +1564,27 @@ void le_show_list(le_line *le, const char *names, int len)
     show_columns(le, names, len, widest, vt_cols(le->t) / widest, 0);
 }
 
+/* A notice on the prompt's row, the prompt and the line drawn again under it: the notice stands directly above the
+ * prompt (a copper refusal said when the shell first waits, after its banner). */
+void le_show_above(le_line *le, const char *msg)
+{
+    unsigned char prompt[256];
+    int pl;
+    start(le); /* no key yet: the prompt ends at the cursor */
+    pl = prompt_from_screen(le, prompt, sizeof(prompt));
+    le->pos = le->len;
+    go(le, 0);
+    out(le, "\r\033[J", 4);
+    out(le, msg, (long)strlen(msg));
+    out(le, "\r\n", 2);
+    out(le, prompt, pl);
+    le->started = 0;
+    start(le);
+    le->shown = 0;
+    le->cmd_drawn = 0;
+    redraw_from(le, 0);
+}
+
 void le_kc_show_list(le_line *le, const char *names, int len)
 {
     /* KingCON: 19 a column, (XMax + 1) / 19 of them, 15 + "..." past 18 */

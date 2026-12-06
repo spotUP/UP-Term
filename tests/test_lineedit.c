@@ -619,6 +619,27 @@ static void a_programs_line_gets_no_command_colour(void)
     vt_free(t);
 }
 
+static void notice_above_first_prompt_after_banner(void)
+{
+    vt_term *t = h_new(40, 8, VT_XTERM);
+    vt_set_onlcr(t, 1);
+    h_put(t, "vsh banner\n1.SYS:> ");
+    le_free(&le);
+    le_init(&le, t, to_term, t);
+    le_show_above(&le, "[INFO] Copper colours off");
+    CHECK_STR(h_row(t, 0), "vsh banner");
+    CHECK_STR(h_row(t, 1), "[INFO] Copper colours off");
+    CHECK_STR(h_row(t, 2), "1.SYS:>");
+    type("li");
+    CHECK_STR(h_row(t, 2), "1.SYS:> li");
+    le_show_above(&le, "[INFO] again"); /* a later one, with a line typed */
+    CHECK_STR(h_row(t, 2), "[INFO] again");
+    CHECK_STR(h_row(t, 3), "1.SYS:> li");
+    type("st");
+    CHECK_STR(h_row(t, 3), "1.SYS:> list");
+    vt_free(t);
+}
+
 static void menu_lists_names_and_redraws_prompt_and_line(void)
 {
     vt_term *t = start(30, 8, "1.SYS:> ");
@@ -1499,6 +1520,7 @@ void suite_lineedit(void)
     a_known_word_does_not_flip_while_typing_goes_on();
     a_programs_line_gets_no_command_colour();
     menu_lists_names_and_redraws_prompt_and_line();
+    notice_above_first_prompt_after_banner();
     kingcon_list_has_19_char_columns_and_cuts_long_names();
     replace_word_for_menu_cycling();
     suggestion_shows_grey_and_right_takes_it();
