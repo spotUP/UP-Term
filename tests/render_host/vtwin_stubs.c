@@ -54,18 +54,6 @@ long vo_read(void) { return 0; }
 long vo_set_aspect(void) { return 0; }
 long WaitIO(void) { return 0; }
 long WaitPort(void) { return 0; }
-/* copper/ca_amiga.c and ca.c (copper ANSI colours): never opened here, so ca_of finds no copper window */
-long ca_active(void) { return 0; }
-long ca_assign(void) { return 0; }
-long ca_close(void) { return 0; }
-long ca_flipped(void) { return 0; }
-long ca_geometry(void) { return 0; }
-long ca_k(void) { return 0; }
-long ca_open(void) { return 0; }
-long ca_pen(void) { return 0; }
-long ca_pen0(void) { return 0; }
-long ca_row(void) { return 0; }
-long ca_scroll(void) { return 0; }
-/* copper/piccopper.c: 1 while a test says a Super Type picture shows on the screen (W180) */
+/* exec FindPort: the Super Type picture follower's port (PCP_PICTURE_PORT) exists while a test says a picture shows (W180) */
 int stub_picture;
-long pcpPicture(void) { return stub_picture; }
+long FindPort(void) { return stub_picture; }

@@ -1237,7 +1237,7 @@ static void a_dithered_frame_composed_and_drawn_in_place_has_the_same_pixels(voi
 
 /* W180: a Super Type picture drawn into the window uses planes the text never opens (an 8-plane picture under
  * text in pens 0-7). While one shows, a scroll moves every plane, so the picture goes up with the text; with
- * none, the scroll writes only the text's planes, as before. */
+ * none, the scroll writes only the text's planes, as before. The signal: the follower's port SuperType.picture (stub_picture). */
 extern int stub_picture;
 static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
 {

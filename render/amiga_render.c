@@ -4737,8 +4737,17 @@ static void raw_scroll_blit(vr_render *r, int top, int bottom, int n)
          * (W180, rig 33: planes 3-7 left behind). No picture: the text's
          * planes only, as fast as before. */
         UBYTE m = r->rp->Mask;
-        if (m != 0xFF && pcpPicture(&r->win->WScreen->ViewPort))
-            SetWriteMask(r->rp, 0xFF);
+        if (m != 0xFF) {
+            /* the follower's port lives exactly as long as the picture job, in every state; pcpPicture()
+             * is no test: a CMAP-only (method S) picture opens no copper slot (W180 root cause). The
+             * port does not say which planes, so all of them while it exists. */
+            struct MsgPort *pic;
+            Forbid();
+            pic = FindPort((STRPTR)PCP_PICTURE_PORT);
+            Permit();
+            if (pic)
+                SetWriteMask(r->rp, 0xFF);
+        }
         SetBPen(r->rp, ink_pen(r, r->bg_ink, 1));
         ScrollRaster(r->rp, 0, dy, r->ox, r->oy + top * r->ch, r->ox + vis_cols(r) * r->cw - 1,
                      r->oy + bottom * r->ch - 1);
