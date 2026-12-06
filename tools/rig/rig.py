@@ -2449,7 +2449,8 @@ def merge_build():
 
 def built_handler():
     """The handler every rig run needs, from build_amiga() (this tree's, else the main checkout's)."""
-    f = build_amiga() / "vtcon-handler"
+    # --a500 (a 68000): the 68000 build; the 68020 one fails its startup there (XCON-68000-HANDLER)
+    f = build_amiga() / ("vtcon-handler.000" if A500 else "vtcon-handler")
     if not f.is_file():
         sys.exit("[ERROR] no %s: run make amiga (make worktree-ready seeds build/ from the main checkout)" % f)
     return f
