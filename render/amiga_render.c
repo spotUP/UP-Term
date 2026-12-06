@@ -119,6 +119,14 @@ ULONG vr_cp_pass;
 #include "pens_amiga.h"
 #include "ttf.h"
 
+/* a stock pen the copper reloads on some row is never drawn as a stock colour (ca_spare): borrowed pens can be any
+   other program's, and vr_pen_best shares them */
+static ULONG copper_spare(vr_render *r, ULONG pen)
+{
+    struct ca_slot *s = r->copper_mode ? ca_slot_of(r) : 0;
+    return s && s->ca ? (ULONG)ca_spare((ca_win *)s->ca, (WORD)pen) : pen;
+}
+
 #define RUN_MAX 256
 
 /* ---- palette ------------------------------------------------------------ */
@@ -425,7 +433,7 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
     if (c == VT_COLOR_DEFAULT_BG)
         return r->pen_default_bg;
     if (vt_personality(r->t) == VT_AMIGA && !(c & VT_COLOR_RGB))
-        return vr_screen_pen(c & 0xFF, r->depth); /* amiga colours are screen pens; a direct colour (SGR 38;2 / 48;2) is a colour */
+        return copper_spare(r, vr_screen_pen(c & 0xFF, r->depth)); /* amiga colours are screen pens; a direct colour (SGR 38;2 / 48;2) is a colour */
     if (c & VT_COLOR_RGB) {
         if (r->truecolor)
             return truecolor_ink(r, VT_RGB_OF(c));
@@ -500,7 +508,7 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
         }
     }
     if (r->have[c] == 1)
-        return r->pens[c];
+        return copper_spare(r, r->pens[c]);
     return is_bg ? r->pen_default_bg : r->pen_default_fg;
 }
 
@@ -516,7 +524,7 @@ static ULONG area_ink(vr_render *r, vt_color c, ULONG ink)
     i = cube_index(c);
     if (r->have[i] != 1 || !r->dith->lev[i] || r->pens[i] != ink)
         return ink;
-    return VR_INK_DITH | ((ULONG)r->dith->lev[i] << 16) | ((ULONG)r->dith->b[i] << 8) | r->dith->a[i];
+    return VR_INK_DITH | ((ULONG)r->dith->lev[i] << 16) | (copper_spare(r, r->dith->b[i]) << 8) | copper_spare(r, r->dith->a[i]);
 }
 
 static void extract_glyphs(vr_render *r);
@@ -883,9 +891,9 @@ void vr_set_dither(vr_render *r, int on)
 
 void vr_set_copper(vr_render *r, int mode, int k)
 {
-    /* the refusal last said in this window, in copper_k's high nibble (vr_render has no byte to spare):
-       each settings apply calls here, and the same reason is said once, not on every apply */
-    int told = r->copper_k >> 4;
+    /* the refusal in force, in copper_k bits 4-6 (vr_render has no byte to spare), and bit 7 while it is not yet
+       said: each settings apply calls here, and the same reason is said once (vr_copper_news), not on every apply */
+    int told = (r->copper_k >> 4) & 7, unsaid = r->copper_k & 0x80;
     WORD why = CA_OK;
     k = k == 2 || k == 8 ? k : 4;
     r->copper_mode = (UBYTE)(mode < 0 || mode > 2 ? 0 : mode);
@@ -897,11 +905,7 @@ void vr_set_copper(vr_render *r, int mode, int k)
         vr_redraw(r);
     }
     if (r->copper_mode && !ca_slot_of(r) && r->win) {
-        /* a refusal leaves the stock pens and says why in the window (ca_open's *why, or no free slot) */
-        static const char *const off[] = {"", "graphics card screen", "screen depth not supported",
-                                          "no copper time in this screen mode", "out of memory",
-                                          "copper process did not start", "no free pens, other programs hold them",
-                                          "other windows use all copper slots"};
+        /* a refusal leaves the stock pens; the handler says why (vr_copper_news, ca_why_text) */
         struct ca_slot *s;
         Forbid();
         s = ca_slot_of(0);
@@ -922,18 +926,27 @@ void vr_set_copper(vr_render *r, int mode, int k)
                 Permit();
             }
         } else
-            why = CA_NOPENS + 1; /* off[]'s last entry: all CA_SLOTS taken */
+            why = CA_NOSLOT; /* all CA_SLOTS taken */
         if (why == CA_OK)
-            told = 0;
-        else if (r->t && why > CA_OK && why <= CA_NOPENS + 1 && why != told) {
-            static const char head[] = "\r\n[INFO] Copper colours off: ";
-            vt_write(r->t, (const vt_u8 *)head, (long)sizeof head - 1);
-            vt_write(r->t, (const vt_u8 *)off[why], (long)strlen(off[why]));
-            vt_write(r->t, (const vt_u8 *)"\r\n", 2);
+            told = unsaid = 0;
+        else if (why > CA_OK && why <= CA_NOSLOT && why != told) {
             told = why;
+            unsaid = 0x80;
         }
     }
-    r->copper_k = (UBYTE)(k | told << 4);
+    if (!told)
+        unsaid = 0;
+    r->copper_k = (UBYTE)(k | told << 4 | unsaid);
+}
+
+int vr_copper_why(const vr_render *r) { return r->copper_mode ? (r->copper_k >> 4) & 7 : 0; }
+
+int vr_copper_news(vr_render *r)
+{
+    if (!(r->copper_k & 0x80))
+        return 0;
+    r->copper_k &= 0x7F;
+    return (r->copper_k >> 4) & 7;
 }
 
 int vr_copper_tick(vr_render *r)

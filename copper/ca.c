@@ -53,13 +53,46 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
 }
 #undef CENT
 
-WORD ca_pick(ca_take_fn take, void *u, WORD n, WORD k, unsigned char *out)
+WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held)
 {
-    WORD got = 0, p;
-    unsigned char t;
+    WORD got = 0, p, i, j;
+    unsigned char t, h[CA_MAXK], used[256] = {0};
     if (k > CA_MAXK) k = CA_MAXK;
+    if (n > 256) n = 256;
     for (p = (WORD)(n - 1); p > 0 && got < k; p--)
-        if (take(u, p) >= 0) out[got++] = (unsigned char)p;
-    for (p = 0; p < got / 2; p++) { t = out[p]; out[p] = out[got - 1 - p]; out[got - 1 - p] = t; }   /* ascending: ca_frag's registers per line */
+        if (take(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 1; used[p] = 1; }
+    for (p = (WORD)(n - 1); lend && p > 0 && got < k; p--)
+        if (!used[p] && lend(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 0; }
+    for (i = 1; i < got; i++)   /* ascending: ca_frag's registers per line */
+        for (j = i; j > 0 && out[j - 1] > out[j]; j--) {
+            t = out[j]; out[j] = out[j - 1]; out[j - 1] = t;
+            t = h[j]; h[j] = h[j - 1]; h[j - 1] = t;
+        }
+    *held = 0;
+    for (i = 0; i < got; i++) if (h[i]) *held |= 1u << i;
     return got;
+}
+
+WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12)
+{
+    WORD p, i, best = -1;
+    long d, bd = 0x7fffffffL, dr, dg, db;
+    for (p = 0; p < n; p++) {
+        for (i = 0; i < k && cop[i] != p; i++) ;
+        if (i < k) continue;
+        dr = (long)((stock[p] >> 8) & 15) - ((rgb12 >> 8) & 15);
+        dg = (long)((stock[p] >> 4) & 15) - ((rgb12 >> 4) & 15);
+        db = (long)(stock[p] & 15) - (rgb12 & 15);
+        d = dr * dr + dg * dg + db * db;
+        if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+}
+
+const char *ca_why_text(int why)
+{
+    static const char *const t[] = {"", "graphics card screen", "screen depth not supported",
+                                    "no copper time in this screen mode", "out of memory", "copper process did not start",
+                                    "no pens left outside the screen's own", "other windows use all copper slots"};
+    return why > CA_OK && why <= CA_NOSLOT ? t[why] : "";
 }

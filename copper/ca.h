@@ -32,6 +32,16 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
    vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;
    out gets up to k of them in ascending order. 0: none free, copper off (CA_NOPENS) */
 typedef long (*ca_take_fn)(void *u, WORD pen);
-WORD ca_pick(ca_take_fn take, void *u, WORD n, WORD k, unsigned char *out);
+/* up to k copper pens of n, never pen 0, ascending in out. Free pens first (take obtains them, top first); the rest
+   are borrowed from pens other programs hold, where lend allows (lend may be 0). *held gets bit i for each out[i]
+   take obtained: only those go back with ReleasePen */
+WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held);
+/* the stock pen (of n, colours stock[] in 12 bits) nearest to rgb12 that is none of the k copper pens cop[], or -1 */
+WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12);
+
+/* why copper colours are off: ca_open's refusals (*why), and CA_NOSLOT when other windows use all copper slots */
+enum { CA_OK, CA_RTG, CA_DEPTH, CA_NOMOVES, CA_NOMEM, CA_NOWORKER, CA_NOPENS, CA_NOSLOT };
+/* the words for a refusal ("" for CA_OK or an unknown value): the [INFO] line, /setup and the Colors page */
+const char *ca_why_text(int why);
 
 #endif

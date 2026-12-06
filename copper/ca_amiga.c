@@ -37,6 +37,7 @@ struct ca_win {
     struct Window *w;
     WORD k, slot, quiet;
     UBYTE pen[CA_MAXK];          /* the copper pens, ascending, not contiguous (ca_pick) */
+    UBYTE held;                  /* bit i: pen[i] is ours (ObtainPen); the others are borrowed */
     WORD ox, oy, cw, ch, cols, rows;
     WORD lx, ly, lsy;            /* the last look's window and screen place */
     struct Screen *lfront;
@@ -135,9 +136,9 @@ static void __saveds worker_main(void)
 }
 
 /* the copper pens back to the screen's map */
-static void pens_free(struct ColorMap *cm, const UBYTE *pen, WORD k)
+static void pens_free(struct ColorMap *cm, const UBYTE *pen, WORD k, UBYTE held)
 {
-    while (k-- > 0) ReleasePen(cm, (ULONG)pen[k]);
+    while (k-- > 0) if (held & (1 << k)) ReleasePen(cm, (ULONG)pen[k]);
 }
 
 /* vr_reserve_rule's best step for one pen number (rgb carries it): that pen for this window alone, or -1 */
@@ -151,9 +152,22 @@ static long own_pen(void *u, unsigned long pen, int exact)
 static void drop_pen(void *u, long pen) { ReleasePen((struct ColorMap *)u, (ULONG)pen); }
 
 /* ca_pick's take: the pen unless a 16-colour-or-fewer screen is down to SuperType's VR_PEN_RESERVE free entries */
+struct pick { struct ColorMap *cm; struct DrawInfo *dri; };
 static long take_pen(void *u, WORD pen)
 {
-    return vr_reserve_rule(own_pen, vr_pen_free, drop_pen, u, (unsigned long)pen, 1);
+    return vr_reserve_rule(own_pen, vr_pen_free, drop_pen, ((struct pick *)u)->cm, (unsigned long)pen, 1);
+}
+
+/* ca_pick's lend: a pen another program holds, unless it is a DrawInfo pen. The copper span starts at hb clamped to
+   the window's left edge, so on its rows it covers our left border and any frame drawn there; the title bar, menus
+   and default text use those pens too. Pen 0 is never asked (ca_pick) */
+static long lend_pen(void *u, WORD pen)
+{
+    struct DrawInfo *d = ((struct pick *)u)->dri;
+    WORD i;
+    for (i = 0; d && i < (WORD)d->dri_NumPens; i++)
+        if (d->dri_Pens[i] == (UWORD)pen) return -1;
+    return pen;
 }
 
 ca_win *ca_open(struct Window *w, WORD k, WORD *why)
@@ -175,12 +189,20 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
     if (!c) { *why = CA_NOMEM; return NULL; }
     /* the copper rewrites these pens per row, so they must be ours: any free pens (exclusive), fewer pens per row
        when others hold them, refused when none is free */
-    k = ca_pick(take_pen, vp->ColorMap, n, k, c->pen);
+    {
+        struct pick pk;
+        unsigned held;
+        pk.cm = vp->ColorMap;
+        pk.dri = GetScreenDrawInfo(s);
+        k = ca_pick(take_pen, lend_pen, &pk, n, k, c->pen, &held);
+        if (pk.dri) FreeScreenDrawInfo(s, pk.dri);
+        c->held = (UBYTE)held;
+    }
     if (k < 1) { FreeMem(c, sizeof(*c)); *why = CA_NOPENS; return NULL; }
     c->w = w; c->k = k; c->slot = -1; c->cm = vp->ColorMap;
     c->ecap = (LONG)CA_ROWS * 16 * 2 * k;   /* rows of up to 16 lines; taller fonts get stock pens (send) */
     c->e = (struct PcpEnt *)AllocMem(c->ecap * sizeof(struct PcpEnt), MEMF_PUBLIC);
-    if (!c->e) { pens_free(c->cm, c->pen, k); FreeMem(c, sizeof(*c)); *why = CA_NOMEM; return NULL; }
+    if (!c->e) { pens_free(c->cm, c->pen, k, c->held); FreeMem(c, sizeof(*c)); *why = CA_NOMEM; return NULL; }
     for (i = 0; i < n; i++) c->stock[i] = (UWORD)GetRGB4(vp->ColorMap, i);
     c->lsy = -1;   /* the first look counts as a move: CA_QUIET quiet looks before the first show */
 
@@ -193,7 +215,7 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
                                    NP_Priority, 1, TAG_DONE);
     if (worker) { c->next = wins; wins = c; }
     ReleaseSemaphore(&lock);
-    if (!worker) { pens_free(c->cm, c->pen, k); FreeMem(c->e, c->ecap * sizeof(struct PcpEnt)); FreeMem(c, sizeof(*c)); *why = CA_NOWORKER; return NULL; }
+    if (!worker) { pens_free(c->cm, c->pen, k, c->held); FreeMem(c->e, c->ecap * sizeof(struct PcpEnt)); FreeMem(c, sizeof(*c)); *why = CA_NOWORKER; return NULL; }
     return c;
 }
 
@@ -208,6 +230,15 @@ void ca_geometry(ca_win *c, WORD ox, WORD oy, WORD cw, WORD ch, WORD cols, WORD 
 
 const UBYTE *ca_pens(const ca_win *c) { return c->pen; }
 WORD ca_k(const ca_win *c) { return c->k; }
+
+WORD ca_spare(const ca_win *c, WORD pen)
+{
+    WORD i, n = (WORD)(1 << c->w->WScreen->RastPort.BitMap->Depth);
+    for (i = 0; i < c->k && c->pen[i] != pen; i++) ;
+    if (i == c->k || pen < 0 || pen >= n) return pen;
+    i = ca_nearest(c->stock, n, c->pen, c->k, c->stock[pen]);
+    return i < 0 ? pen : i;
+}
 
 WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12)
 {
@@ -255,7 +286,7 @@ void ca_close(ca_win *c)
     if (!c) return;
     c->dead = 1;
     while (!c->gone) Delay(1);
-    pens_free(c->cm, c->pen, c->k);
+    pens_free(c->cm, c->pen, c->k, c->held);
     FreeMem(c->e, c->ecap * sizeof(struct PcpEnt));
     FreeMem(c, sizeof(*c));
 }

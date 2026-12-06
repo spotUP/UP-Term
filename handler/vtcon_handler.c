@@ -53,6 +53,7 @@
 #include <string.h>
 #include "../engine/vtengine.h"
 #include "../render/amiga_render.h"
+#include "../copper/ca.h"
 #include "../render/vtwin.h"
 #include "../render/painter.h"
 #include "../render/vtinput.h"
@@ -5506,13 +5507,32 @@ static int slash_colour(const char *arg, ULONG *rgb)
 /* /setup: this window's settings the profile can hold, with where each value
  * came from (W46): the profile's, this window's (a /command since), or the
  * built-in default. */
+/* a new copper refusal in the window (vr_set_copper only records it): said here, and with a reader waiting the
+   prompt and the line come back under it (le_show_list's path, as Tab's list) */
+static void copper_news(con *c)
+{
+    static char msg[80];
+    int why = vr_copper_news(&c->w.r);
+    if (!why)
+        return;
+    copy_str(msg, "[INFO] Copper colours off: ", sizeof(msg));
+    strncat(msg, ca_why_text(why), sizeof(msg) - strlen(msg) - 1);
+    if (c->nreads > 0)
+        le_show_list(&c->le, msg, (int)strlen(msg) + 1);
+    else if (c->w.r.t) {
+        vt_write(c->w.r.t, (const vt_u8 *)"\r\n", 2);
+        vt_write(c->w.r.t, (const vt_u8 *)msg, (long)strlen(msg));
+        vt_write(c->w.r.t, (const vt_u8 *)"\r\n", 2);
+    }
+}
+
 static void setup_text(con *c, char *ans, int cap)
 {
     const char *p = c->conf && profile_exists(c->conf, c->profile) ? c->profile : 0;
     const char *base = upconf_window_profile(c->conf, c->profile);
-    slash_row rows[9];
+    slash_row rows[10];
     const char *pv;
-    char font[UC_MAX_VALUE];
+    char font[UC_MAX_VALUE], cop[64];
     int n = 0;
     rows[n].name = "profile";
     rows[n].value = base ? base : "(none)";
@@ -5527,6 +5547,17 @@ static void setup_text(con *c, char *ans, int cap)
     rows[n].value = c->colors;
     pv = base ? upconf_str(c->conf, base, "colors", 0) : 0;
     rows[n].source = slash_source(c->colors, pv, "");
+    n++;
+    rows[n].name = "copper";
+    if (!c->w.copper)
+        rows[n].value = "off";
+    else if (vr_copper_why(&c->w.r)) {
+        copy_str(cop, "off: ", sizeof(cop));
+        strncat(cop, ca_why_text(vr_copper_why(&c->w.r)), sizeof(cop) - strlen(cop) - 1);
+        rows[n].value = cop;
+    } else
+        rows[n].value = "on";
+    rows[n].source = "this window";
     n++;
     copy_str(font, c->w.fontname, sizeof(font));
     rows[n].name = "font";
@@ -9656,6 +9687,7 @@ static LONG handler_main(void)
                 continue;
         } else {
         waited = vtwin_tick(&c->w); /* the frame clock: draw what is due, blink */
+        copper_news(c); /* a copper refusal from a settings apply or the window's open */
         if (waited && c->tm)
             theme_menu_wait(c, waited); /* /theme's list: has the bar rested? */
         if (waited && c->le.cmd_rest_us > 0)

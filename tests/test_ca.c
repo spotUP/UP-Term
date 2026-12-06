@@ -84,36 +84,62 @@ static int m_free(void *u)
     return f;
 }
 static void m_drop(void *u, long pen) { ((struct map *)u)->held[pen] = 0; }
+static long m_lend(void *u, WORD pen) { (void)u; return pen > 3 ? pen : -1; }   /* DrawInfo pens 1..3 */
 static long m_take(void *u, WORD pen) { return vr_reserve_rule(m_own, m_free, m_drop, u, (unsigned long)pen, 1); }
 
 static void t_pick(void)
 {
-    struct map m; unsigned char out[CA_MAXK]; WORD k, p;
+    struct map m; unsigned char out[CA_MAXK]; WORD k, p; unsigned held;
     (void)vr_obtain_rule;   /* pen_rule.h's other rule: not used here */
     /* 16 colours, top pens 15, 14, 12 and 0..8 held: free 13, 11, 10, 9 -> 4 free, 3 stay for SuperType, 1 for copper */
     memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
     for (p = 0; p <= 8; p++) m.held[p] = 1;
     m.held[15] = m.held[14] = m.held[12] = 1;
-    k = ca_pick(m_take, &m, 16, 4, out);
+    k = ca_pick(m_take, 0, &m, 16, 4, out, &held);
     check(k == 1 && out[0] == 13, "ca_pick: top pens held, takes the free pen 13 below them");
     check(m_free(&m) == VR_PEN_RESERVE, "ca_pick: 16 colours keep VR_PEN_RESERVE entries free");
     /* 32 colours (no reserve), held 31, 29, 28, 26: non-contiguous 30, 27, 25, 24 ascending */
     memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
     m.held[31] = m.held[29] = m.held[28] = m.held[26] = 1;
-    k = ca_pick(m_take, &m, 32, 4, out);
+    k = ca_pick(m_take, 0, &m, 32, 4, out, &held);
     check(k == 4 && out[0] == 24 && out[1] == 25 && out[2] == 27 && out[3] == 30, "ca_pick: any free pens, not contiguous, ascending");
     /* 8 colours, only 3 free: all reserved for SuperType -> 0, copper off (CA_NOPENS) */
     memset(&m, 0, sizeof m); m.n = 8; m.depth = 3;
     for (p = 0; p < 5; p++) m.held[p] = 1;
-    k = ca_pick(m_take, &m, 8, 4, out);
+    k = ca_pick(m_take, 0, &m, 8, 4, out, &held);
     check(k == 0 && m_free(&m) == 3, "ca_pick: no pen past the reserve gives 0, nothing kept");
     /* every pen held: 0 */
     memset(m.held, 1, sizeof m.held);
-    check(ca_pick(m_take, &m, 8, 4, out) == 0, "ca_pick: all pens held gives 0");
+    check(ca_pick(m_take, 0, &m, 8, 4, out, &held) == 0, "ca_pick: all pens held gives 0");
     /* pen 0 is never taken */
     memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
     for (p = 1; p < 32; p++) m.held[p] = 1;
-    check(ca_pick(m_take, &m, 32, 4, out) == 0, "ca_pick: pen 0 (background) is never a copper pen");
+    check(ca_pick(m_take, 0, &m, 32, 4, out, &held) == 0, "ca_pick: pen 0 (background) is never a copper pen");
+    /* 16-colour Workbench, every pen held (Workbench, DOpus, IPrefs): borrows 15..12, none obtained */
+    memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
+    memset(m.held, 1, sizeof m.held);
+    k = ca_pick(m_take, m_lend, &m, 16, 4, out, &held);
+    check(k == 4 && out[0] == 12 && out[3] == 15 && held == 0, "ca_pick: all pens held, borrows 4 top pens");
+    /* 32 colours (no reserve), only pen 30 free: 30 obtained, 31, 29, 28 borrowed */
+    memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
+    memset(m.held, 1, sizeof m.held); m.held[30] = 0;
+    k = ca_pick(m_take, m_lend, &m, 32, 4, out, &held);
+    check(k == 4 && out[0] == 28 && out[1] == 29 && out[2] == 30 && out[3] == 31 && held == 4,
+          "ca_pick: free pen first and marked held, borrowed fill-up, ascending");
+    /* lend refuses DrawInfo pens 1..3 and pen 0 is never asked: 4 colours, 2 asked -> none */
+    memset(&m, 0, sizeof m); m.n = 4; m.depth = 2;
+    memset(m.held, 1, sizeof m.held);
+    check(ca_pick(m_take, m_lend, &m, 4, 2, out, &held) == 0, "ca_pick: never borrows pen 0 or a DrawInfo pen");
+}
+
+static void t_nearest(void)
+{
+    UWORD st[4] = {0x000, 0xF00, 0xE00, 0x00F};
+    unsigned char cop[1] = {1};
+    check(ca_nearest(st, 4, cop, 1, 0xF00) == 2, "ca_nearest: skips the copper pen, takes the next nearest");
+    check(ca_nearest(st, 4, cop, 0, 0xF00) == 1, "ca_nearest: no copper pens, exact pen");
+    check(!strcmp(ca_why_text(CA_NOSLOT), "other windows use all copper slots") && !strcmp(ca_why_text(CA_OK), "")
+          && !strcmp(ca_why_text(99), ""), "ca_why_text: shared refusal words, empty for on or unknown");
 }
 
 /* the renderer's ANSI pen grab (pens_amiga.c vr_pen_best): any free entry, under the same reserve */
@@ -136,21 +162,21 @@ static int m_ansi(struct map *m, long *got)
    ("no free pens"). amiga_render.c vr_set_copper gives the renderer's pens back before ca_open */
 static void t_order(void)
 {
-    struct map m; unsigned char out[CA_MAXK]; long got[16]; WORD p; int i, n;
+    struct map m; unsigned char out[CA_MAXK]; long got[16]; WORD p; int i, n; unsigned held;
     memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
     for (p = 0; p < 8; p++) m.held[p] = 1;                       /* 8 free, as penprobe counted */
     n = m_ansi(&m, got);
     check(n == 5 && m_free(&m) == VR_PEN_RESERVE, "order: the renderer alone stops at VR_PEN_RESERVE free");
-    check(ca_pick(m_take, &m, 16, 4, out) == 0, "order: copper after the renderer's pens gets none");
+    check(ca_pick(m_take, 0, &m, 16, 4, out, &held) == 0, "order: copper after the renderer's pens gets none");
     for (i = 0; i < n; i++) m_drop(&m, got[i]);                    /* vr_palette_changed */
-    check(ca_pick(m_take, &m, 16, 4, out) == 4, "order: renderer's pens given back first, copper gets 4 of 8 free");
+    check(ca_pick(m_take, 0, &m, 16, 4, out, &held) == 4, "order: renderer's pens given back first, copper gets 4 of 8 free");
     m_ansi(&m, got);
     check(m_free(&m) == VR_PEN_RESERVE, "order: renderer and copper both active, VR_PEN_RESERVE stay free");
 }
 
 int main(void)
 {
-    t_assign(); t_shift(); t_frag(); t_pick(); t_order();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_nearest(); t_order();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }
