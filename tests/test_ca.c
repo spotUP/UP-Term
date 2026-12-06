@@ -53,17 +53,26 @@ static void t_frag(void)
     for (i = 0; i < 4; i++) ca_assign(cnt, 0, 16, 4, rows + i);
     rows[2].n = 0;
     for (k = 2; k <= 8; k *= 2) {
-        n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, pen, k, rgb, stock, 0, e);
+        n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, pen, k, rgb, stock, 0, 0, e);
         check(n == 4 * k && pcpValid(e, n), "ca_frag: whole width, one set per row, valid");
         check(e[0].h == 0 && e[0].line == 44 && e[0].reg == 0x190 && e[0].val == rgb[11], "ca_frag: first pen, heaviest colour");
         check(e[2 * k + 0].val == 0x0f0, "ca_frag: an unassigned row puts the stock colour back");
-        n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, e);
+        n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, 0, e);
         check(n == 4 * 8 * 2 * k && pcpValid(e, n), "ca_frag: window, load at hb and PCP_REST at he on every line, valid");
-        n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, e);
+        n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, 0, e);
         check(n > 0 && pcpValid(e, n), "ca_frag: lace, valid");
         for (i = 0; i < n; i++) check(!(e[i].line & 1), "ca_frag: lace keeps h > 0 entries on even lines");
     }
-    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, e);
+    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 0, e);
+    check(n > 0 && pcpValid(e, n) && e[0].reg == 0x186 && e[1].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
+    /* aga256 artefacts: held pens loaded at hb with a put-back on every line overran the line's copper time on hires
+       8 planes and the loads landed 20+ columns late (first cells and a stripe in stock colours) */
+    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, e);
+    check(n == 4 * 2 && pcpValid(e, n), "ca_frag: held pens, one set per row and no per-line put-back");
+    for (i = 0; i < n; i++) check(e[i].h == 0 && !e[i].lo && (e[i].line - 44) % 8 == 0, "ca_frag: held pens load at h 0 of the row's first line");
+    n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, gap, 2, rgb, stock, 1, 1, e);
+    check(n == 4 * 1 + 14 * 2 && pcpValid(e, n), "ca_frag: one held, one borrowed pen, lace, valid");
+    for (i = 0; i < n; i++) check(e[i].reg == 0x186 ? e[i].h == 0 : (e[i].h > 0 && !(e[i].line & 1)), "ca_frag: the borrowed pen keeps its span, even lines");
     check(n > 0 && pcpValid(e, n) && e[0].reg == 0x186 && e[1].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
 }
 
