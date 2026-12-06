@@ -1,4 +1,4 @@
-/* copied unchanged from spotUP/SuperType ovgeo.h at commit 4335208: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType ovgeo.h at commit 324f164: edit it there and copy it again (tools/check_copies.sh) */
 /* ovgeo.h -- overlay geometry, shared by overlay.c and copied unchanged into UP-Term vtcon/copper/ (copper colours):
  * which screens have a fetch slot for one more plane (ovFits), the screen's register values from its display lists
  * (ovgSysreg, ovgHwreg, ovgHwbplcon0, ovgHwfmode, from probe P1 common_fn.h) and the band plane's byte offset from a
@@ -21,14 +21,20 @@ static WORD ovFits(WORD d, UWORD modes, UWORD fmode)
     return (WORD)(d >= 1 && d <= 4 && d + 1 <= slots && d + 1 <= 8);
 }
 
+/* interlace: a field's plane pointer may start on bitmap row 1 (the intermediate list's first one does, V39 AGA
+   rig 33), so the offset from Planes[0] is a row too much; the fetch's byte column is what is left without that row.
+   Without this ovgOffx refused every interlace screen and SCANNER fell back to the 4-pixel copper band (W195) */
+static LONG ovgFold(LONG offx, LONG bpr, WORD lace) { return lace && offx >= (bpr >> 1) ? offx - bpr : offx; }
+
 #ifdef OVGEO_HW
-/* the screen's own value of a custom register (offset), from its intermediate display list (P1 sysreg) */
+/* the screen's own value of a custom register (offset), from its intermediate display list (P1 sysreg).
+   OpCode carries field flags in its high bits on interlace (CPR_NT_LOF, CPR_NT_SHF): masked off, or no move matched there */
 static LONG ovgSysreg(struct ViewPort *vp, UWORD reg)
 {
     struct CopList *cl; WORD i;
     for (cl = vp->DspIns; cl; cl = cl->Next)
         for (i = 0; i < cl->Count; i++)
-            if (cl->CopIns[i].OpCode == COPPER_MOVE && (cl->CopIns[i].DESTADDR & 0x1fe) == reg)
+            if ((cl->CopIns[i].OpCode & 3) == COPPER_MOVE && (cl->CopIns[i].DESTADDR & 0x1fe) == reg)
                 return cl->CopIns[i].DESTDATA;
     return -1;
 }
@@ -62,7 +68,8 @@ static WORD ovgOffx(struct ViewPort *vp, struct BitMap *bm, LONG *offx)
 {
     LONG hi, lo;
     if ((hi = ovgSysreg(vp, 0xe0)) < 0 || (lo = ovgSysreg(vp, 0xe2)) < 0) return 0;
-    *offx = ((hi << 16) | (lo & 0xffff)) - (LONG)bm->Planes[0] - (LONG)vp->RasInfo->RyOffset * bm->BytesPerRow;
+    *offx = ovgFold(((hi << 16) | (lo & 0xffff)) - (LONG)bm->Planes[0] - (LONG)vp->RasInfo->RyOffset * bm->BytesPerRow,
+                    bm->BytesPerRow, (WORD)((vp->Modes & LACE) != 0));
     /* V39+ hires fetches one word early: the plane pointer sits before Planes[0], so pad the buffer by that much */
     return (WORD)(*offx > -bm->BytesPerRow && *offx < bm->BytesPerRow);
 }
