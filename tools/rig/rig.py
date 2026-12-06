@@ -690,7 +690,19 @@ A1200 = any(f in sys.argv for f in ("--a1200", "--stock", "--exact", "--fast"))
 # --a500: a 68000 at 7 MHz, cycle-exact, for the 68000 speed (vtcon plan W7, T1 pre-check 2): amiga_model A500
 # (OCS, the model's 512 KB chip + 512 KB slow RAM) with 8 MB Zorro II fast RAM as an A590 or a sidecar gives it,
 # no FPU, no graphics card, on paths.ROM_A500 (the A500/A600/A2000 3.1, 40.63) unless --kick names another ROM.
-A500 = "--a500" in sys.argv
+# A later command (`rig.py install`, `wasabi` ...) has no --a500 of its own: the rig's start.args record decides, so it
+# does not refresh the 68020 handler into a running A500 rig (XCON-68000-HANDLER gap, 2026-12-06). A start uses its argv.
+def recorded_a500(argv=None, start_file=None):
+    argv = sys.argv if argv is None else argv
+    if "--a500" in argv:
+        return True
+    if argv[1:2] == ["start"]:
+        return False
+    try:
+        return "--a500" in json.loads(pathlib.Path(start_file or START_ARGS).read_text())
+    except (OSError, ValueError):
+        return False
+A500 = recorded_a500()
 # DOpus 5.104 (LoadDB, DirectoryOpus) needs a 68020: on the 68000 LoadDB raises alert #00068020 as C:LoadWB and no Workbench opens.
 NO_DOPUS = "--no-dopus" in sys.argv or A500
 if A500 and "--kick" not in sys.argv:
