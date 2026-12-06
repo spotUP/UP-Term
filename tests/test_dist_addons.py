@@ -761,12 +761,12 @@ class DopusAddOn(unittest.TestCase):
         guard = '(if (and (= "NO" "NO") (or (= (database "cpu") "68000")'
         self.assertIn(abort, scripts('dopus')['installer'])
         self.assertNotIn(guard, scripts('dopus')['installer'])
-        for pkg_id in [r['id'] for r in DRAWERS if r['id'] not in ('dopus', 'base')]:
+        for pkg_id in [r['id'] for r in DRAWERS if r['id'] != 'dopus']:
             self.assertIn(guard, scripts(pkg_id)['installer'], pkg_id)
-        # the base picks vtcon-handler.000 itself (XCON-68000-HANDLER, install.dos), so it passes a 68000 too
+        # the base refuses a 68000 too (owner 2026-12-06): the check is the first thing it runs, before any write
         base = mi.build(ROOT / 'dist/Install.installer', 'base')
-        self.assertNotIn(guard, base)
-        self.assertIn(abort, base)
+        self.assertIn(guard, base)
+        self.assertLess(base.index(guard), base.index('ENV:UPTOPTCPU68000'))
 
 
 

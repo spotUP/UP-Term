@@ -185,5 +185,27 @@ class RebootKeepsTheWindowTitle(unittest.TestCase):
                 irg.reboot_patina_check(mock.Mock(), mock.Mock())
 
 
+class RigToolBugs(unittest.TestCase):
+    def test_stop_carries_the_run_purpose(self):
+        # a bare `stop --keep` had no purpose and rig.py refused it as another owner's rig (2026-12-06)
+        self.addCleanup(irg.PURPOSE.clear)
+        irg.parse_args(["--purpose", "up-term-15: check"])
+        with mock.patch.object(irg, "rig") as rig, mock.patch.object(irg.paths, "rig_flags", return_value=["x"]):
+            irg.rig_stop()
+        rig.assert_called_once_with("stop", "--keep", "--purpose", "up-term-15: check")
+
+    def test_missing_helper_refuses_before_the_rig_starts(self):
+        # prepare() refused only after the boot, and the rig stayed up (2026-12-06)
+        fx = mock.Mock()
+        with mock.patch.object(irg, "rig") as rig, \
+                mock.patch.object(irg.ir, "missing_helpers", return_value="helper gone"), \
+                mock.patch.object(irg.ir, "kit_dir", return_value=ROOT), \
+                mock.patch("pathlib.Path.exists", return_value=True):
+            with self.assertRaises(SystemExit):
+                irg._main(fx, ["default"], set())
+        rig.assert_not_called()
+        fx.take.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
