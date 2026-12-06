@@ -3,7 +3,7 @@
  * (copper/ca.c) links for real and has its own test (ONLY=ca). */
 long ca_open(void) { return 0; }
 long ca_geometry(void) { return 0; }
-long ca_pen0(void) { return 0; }
+long ca_pens(void) { return 0; }
 long ca_k(void) { return 0; }
 long ca_row(void) { return 0; }
 long ca_pen(void) { return -1; }
