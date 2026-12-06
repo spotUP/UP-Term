@@ -145,6 +145,7 @@ typedef struct vr_render {
     /* true-colour screen: direct colours through two exclusive scratch
      * pens, A and B, and the ink each holds now (0: none yet) */
     BYTE truecolor;
+    UBYTE copper_mode;    /* in truecolor's pad byte (con sits at its 26000-byte bound); copper ANSI colours (vr_set_copper): 0 off (default), 1 rows, 2 rows+plane; phase 1 stores it only */
     LONG scratch[2];
     ULONG scratch_ink[2];
     /* true-colour screen: pens obtained for exact direct colours, a hash
@@ -175,8 +176,6 @@ typedef struct vr_render {
     ULONG bg_ink;         /* the ink of a default blank cell: what `blank` and the skipped fills mean */
     ULONG pad_ink;        /* what the strips of the text area beside the grid hold */
     UBYTE dither_on;      /* W-T9: a screen of few pens dithers colours no pen shows closely (1, default); 0 the nearest pen only */
-    UBYTE copper_mode;    /* copper ANSI colours (vr_set_copper): 0 off (default), 1 rows, 2 rows+plane; phase 1 stores it only */
-    UBYTE copper_k;       /* copper pens per text row: 2, 4 or 8 */
     UBYTE pad_extend;     /* W-T14: the strips beside the grid take their nearest edge cell's colour (0: the window background) */
     UBYTE pad_dirty;      /* cells were drawn since the strips were extended */
     UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
@@ -207,6 +206,7 @@ typedef struct vr_render {
     /* scrollback view: screen row y shows grid row y - view (0 = live) */
     WORD view;
     UBYTE view_stale;      /* live output reached the grid while the view was back: the screen is not the scrollback's */
+    UBYTE copper_k;       /* copper pens per text row: 2, 4 or 8 */
     WORD jump;             /* jump scroll: screen row s shows grid row s + jump (vr_scroll) */
     WORD jump_step;        /* the spare rows the next jump leaves; doubles while scrolls keep coming */
     UBYTE whole_frame;     /* this pass draws a ?2026 frame the program ended: settled at vr_compose_end */
