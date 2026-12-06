@@ -5,9 +5,6 @@
  */
 #ifndef CA_H
 #define CA_H
-#ifndef PCP_HOST
-#include <exec/exec.h>   /* the copied piccopper.h takes its Exec types from its includer */
-#endif
 #include "piccopper.h"
 
 #define CA_MAXK 8   /* the setting "Copper pens per row": 2, 4 or 8 */
