@@ -130,6 +130,7 @@ struct vr_dither {
 
 typedef struct vr_render {
     struct Window *win;
+    void *ca;              /* copper colours (ca_win, copper/ca_amiga.c), 0 off */
     struct RastPort *rp;
     struct TextFont *font;
     struct ColorMap *cm;
@@ -338,6 +339,8 @@ void vr_set_dither(vr_render *r, int on);
  * copper recolours k pens per text row on native screens of few colours. Phase 1 stores the setting only: off or
  * on, the drawing is unchanged until copper/ca_amiga.c lands. */
 void vr_set_copper(vr_render *r, int mode, int k);
+/* 1 once after the copper colours went off or came back (quiet rule): the caller redraws the window (owner V6) */
+int vr_copper_tick(vr_render *r);
 
 /* R4, the profile's `outline-antialias`: an outline glyph from UP-Term's
  * own TrueType engine drawn with its coverage (on, the default): blended

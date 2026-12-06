@@ -1,5 +1,10 @@
 /* The Amiga renderer; see amiga_render.h. */
 #include "amiga_render.h"
+#include "../copper/ca_amiga.h"
+
+/* the screen row draw_rows_now draws (copper pens are per row), -1 outside it.
+   shortcut: one per handler, so two tasks drawing at once could mix rows; a field in ca_win if that is ever seen */
+static int ca_cur_y = -1;
 #include "painter.h"
 #include "vtinput.h"
 #ifdef VTCON_PROF
@@ -400,6 +405,11 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
         c = (vt_color)cube_index(c);
     }
     c &= 0xFF;
+    if (r->ca && ca_cur_y >= 0) { /* a copper pen for this row's colour (copper ANSI colours) */
+        WORD p = ca_pen((ca_win *)r->ca, (WORD)ca_cur_y, (WORD)c);
+        if (p >= 0)
+            return (ULONG)p;
+    }
     /* the 240 extended colours on a true-colour screen: exact, as a direct
      * colour -- a pen each from the screen's colour map ran out after
      * about 150, and "best pen" then gave Workbench colours (a 256-colour
@@ -521,6 +531,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
     struct DrawInfo *di;
     int i;
     r->win = win;
+    r->ca = 0;
     r->rp = win->RPort;
     r->font = font;
     r->t = t;
@@ -841,6 +852,21 @@ void vr_set_copper(vr_render *r, int mode, int k)
 {
     r->copper_mode = (UBYTE)(mode < 0 || mode > 2 ? 0 : mode);
     r->copper_k = (UBYTE)(k == 2 || k == 8 ? k : 4);
+    /* shortcut: a pens-per-row change alone applies when the window opens again */
+    if (r->ca && !r->copper_mode) {
+        ca_close((ca_win *)r->ca);
+        r->ca = 0;
+        vr_redraw(r);
+    }
+    if (r->copper_mode && !r->ca && r->win) {
+        WORD why; /* refusals (RTG, depth, no mid-line moves) leave the stock pens; P2 shows no message */
+        r->ca = ca_open(r->win, r->copper_k, &why);
+    }
+}
+
+int vr_copper_tick(vr_render *r)
+{
+    return r->ca && ca_flipped((ca_win *)r->ca);
 }
 
 void vr_set_blend_dest(vr_render *r, int on)
@@ -862,6 +888,10 @@ void vr_set_pad_extend(vr_render *r, int on)
 void vr_free(vr_render *r)
 {
     int i;
+    if (r->ca) {
+        ca_close((ca_win *)r->ca);
+        r->ca = 0;
+    }
     if (r->cm)
         for (i = 0; i < 256; i++)
             if (r->obtained[i] >= 0)
@@ -3917,6 +3947,49 @@ static int placeholder_cell(vr_render *r, const vt_cell *c, int gy, int x, int y
     return 1;
 }
 
+/* copper colours (method (a), design section 4): each drawn row's k heaviest palette colours (bg cells weigh 2, fg
+ * cells 1, default colours and colours a stock pen below the copper pens shows skipped) get the row's copper pens; a
+ * row whose assignment changed is drawn whole.
+ * shortcut: a colour left without a copper pen may still draw with a stock pen in pen0..pen0+k-1 and take that
+ * row's copper colour; cap a row's n by the stock pens it uses if the rig shows it */
+static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
+{
+    ca_win *ca = (ca_win *)r->ca;
+    UWORD cnt[256], rgb[256];
+    unsigned char exact[256];
+    WORD pen0 = ca_pen0(ca), wide = 0;
+    int y, x, i;
+
+    ca_geometry(ca, (WORD)r->ox, (WORD)r->oy, (WORD)r->cw, (WORD)r->ch, vis_cols(r), vis_rows(r));
+    for (i = 0; i < 256; i++)
+        exact[i] = (unsigned char)(r->have[i] == 1 && (WORD)r->pens[i] < pen0);
+    for (y = y0; y < y1; y++) {
+        struct CaRow a;
+        int ncells;
+        const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
+        memset(cnt, 0, sizeof cnt);
+        for (x = 0; x < ncells; x++) {
+            vt_color f, b;
+            vt_resolve_colors(r->t, &c[x], &f, &b);
+            if (f != VT_COLOR_DEFAULT && f != VT_COLOR_DEFAULT_BG)
+                cnt[cube_index(f)] += 1;
+            if (b != VT_COLOR_DEFAULT && b != VT_COLOR_DEFAULT_BG)
+                cnt[cube_index(b)] += 2;
+        }
+        ca_assign(cnt, exact, 256, ca_k(ca), &a);
+        for (i = 0; i < a.n; i++) {
+            vt_u32 v = vt_palette_rgb(r->t, a.col[i]);
+            rgb[a.col[i]] = (UWORD)(((v >> 12) & 0xf00) | ((v >> 8) & 0xf0) | ((v >> 4) & 0xf));
+        }
+        if (ca_row(ca, (WORD)y, &a, rgb))
+            wide = 1;
+    }
+    if (wide && ca_active(ca)) {
+        *x0 = 0;
+        *x1 = vis_cols(r);
+    }
+}
+
 static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
 {
     UBYTE run[RUN_MAX];
@@ -3965,7 +4038,9 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         pad_fill(r);
         r->blank = blank;
     }
-    for (y = y0; y < y1; y++) {
+    if (r->ca)
+        ca_prepass(r, y0, y1, &x0, &x1);
+    for (y = y0; (ca_cur_y = y) < y1; y++) {
         int ncells;
         const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
         int gy = y - r->view + r->jump;
@@ -4214,6 +4289,7 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         }
     }
     SetSoftStyle(r->rp, 0, FSF_BOLD | FSF_UNDERLINED | FSF_ITALIC);
+    ca_cur_y = -1;
 }
 
 /* A blinking cursor: ?12, or a blinking DECSCUSR shape (1, 3, 5). */
@@ -4521,7 +4597,15 @@ static void raw_scroll(vr_render *r, int top, int bottom, int n)
     to_back(r, f);
 }
 
+static void raw_scroll_blit(vr_render *r, int top, int bottom, int n);
 static void raw_scroll_now(vr_render *r, int top, int bottom, int n)
+{
+    if (r->ca) /* the copper rows follow the text (owner V5) */
+        ca_scroll((ca_win *)r->ca, (WORD)top, (WORD)bottom, (WORD)n);
+    raw_scroll_blit(r, top, bottom, n);
+}
+
+static void raw_scroll_blit(vr_render *r, int top, int bottom, int n)
 {
     WORD dy = (WORD)(n * r->ch);
     /* The vacated rows must come out in the window's background (the
