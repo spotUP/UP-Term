@@ -1059,7 +1059,7 @@ def run_kingcon():
     ck(ir.run('Type S:User-Startup')[1] == startup_before, 'after Uninstall: S:User-Startup as it was, byte for byte')
     # CON: is the foreign handler's until the next boot: every write is done (Uninstall returned), 5 s of quiet, then reboot
     time.sleep(5)
-    rig("stop", "--keep")
+    rig_stop()
     rig_start()
     ir._shown = None
     ck(ir.run('VTC:UPConsole STATUS')[0] in (0, 5), 'the rig was rebooted: CON: is the ROM\'s again')
@@ -1685,6 +1685,14 @@ def rig_start():
     rig("start", *restart_args())
 
 
+def rig_stop():
+    """`rig.py stop --keep` with the run's purpose (restart_args: the command line's, else the rig's own). A bare stop
+    has none, and rig.py refused it as another owner's rig (RIG-TOOL-BUGS, 2026-12-06)."""
+    a = restart_args()
+    i = a.index("--purpose") if "--purpose" in a else len(a)
+    rig("stop", "--keep", *a[i:i + 2])
+
+
 def rig_reboot():
     """`rig.py reboot` (DH0: kept) with the same options as rig_start. A bare `reboot` takes start.args as they are, so a
     purpose given on this run's command line never reached the window, and a rig started without one stayed untitled."""
@@ -1749,13 +1757,16 @@ def _main(fx, only, flags):
         for pkg in case_packages(case)[0]:
             if not (ir.kit_dir(pkg) / "Install").exists():
                 raise SystemExit('no kit %s: make dist first' % ir.kit_dir(pkg))
+    refusal = ir.missing_helpers() or ir.stale_kit()
+    if refusal:   # before the boot: prepare() refused it after the rig was started, and left the rig running (RIG-TOOL-BUGS)
+        raise SystemExit(refusal)
     todo, skip = verdicts.select(STORE, names, fingerprint, only, "FAILED" in flags, "FORCE" in flags)
     for c, why in skip:
         print("[SKIP] %s: %s" % (c, why))
     booted = False
     for case, _ in todo:
         if not booted:
-            rig("stop", "--keep")
+            rig_stop()
             rig_start()
             ir._shown = None   # a fresh boot: the watched window (UPTERM_RIG_SHOW) opens again
             fx.take()   # the user's files and assigns, before any case plants its own
