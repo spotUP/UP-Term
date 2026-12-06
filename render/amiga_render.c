@@ -955,6 +955,12 @@ int vr_copper_tick(vr_render *r)
     return ca && ca_flipped(ca);
 }
 
+int vr_copper_waiting(const vr_render *r)
+{
+    ca_win *ca = ca_of(r);
+    return ca && !ca_active(ca);
+}
+
 void vr_set_blend_dest(vr_render *r, int on)
 {
     r->blend_dest = (UBYTE)(on != 0);
