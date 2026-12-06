@@ -179,8 +179,9 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
 
     *why = CA_OK;
     if (!(GetBitMapAttr(s->RastPort.BitMap, BMA_FLAGS) & BMF_STANDARD) || depth > 8) { *why = CA_RTG; return NULL; }
-    if (depth > 5 || (vp->Modes & SUPERHIRES)) { *why = CA_DEPTH; return NULL; }
-    if ((vp->Modes & HIRES) && depth >= 4 && !(isAGA() && (ovgHwfmode() & 3))) { *why = CA_NOMOVES; return NULL; }
+    *why = ca_mode_why(depth, (vp->Modes & HIRES) != 0, (vp->Modes & SUPERHIRES) != 0,
+                       (vp->Modes & (HAM | EXTRA_HALFBRITE)) != 0, isAGA() && (ovgHwfmode() & 3));
+    if (*why) return NULL;
     n = 1 << depth;
     if (k > n - 2) k = n - 2;
     if (k > CA_MAXK) k = CA_MAXK;

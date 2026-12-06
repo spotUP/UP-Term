@@ -132,6 +132,27 @@ static void t_pick(void)
     check(ca_pick(m_take, m_lend, &m, 4, 2, out, &held) == 0, "ca_pick: never borrows pen 0 or a DrawInfo pen");
 }
 
+/* 8 planes: copper pens stay in colour bank 0 (pens 1..31) whatever the screen's pen count */
+static int asked_high;
+static long spy_take(void *u, WORD pen) { if (pen >= 32) asked_high = 1; return ((struct map *)u)->held[pen & 31] ? -1 : pen; }
+static void t_deep(void)
+{
+    struct map m; unsigned char out[CA_MAXK]; WORD k, p; unsigned held;
+    memset(&m, 0, sizeof m); m.n = 32; m.depth = 8;
+    for (p = 0; p < 28; p++) m.held[p] = 1;   /* 28..31 free */
+    k = ca_pick(spy_take, 0, &m, 256, 8, out, &held);
+    check(!asked_high, "ca_pick: 256 colours never asks a pen past 31 (bank 0)");
+    check(k == 4 && out[0] == 28 && out[3] == 31 && held == 15, "ca_pick: 256 colours takes the free bank 0 pens");
+    check(ca_mode_why(8, 1, 0, 0, 1) == CA_OK, "ca_mode_why: AGA hires 8 planes, 4x fetch runs");
+    check(ca_mode_why(8, 0, 0, 0, 1) == CA_OK, "ca_mode_why: AGA low resolution 8 planes, 4x fetch runs");
+    check(ca_mode_why(8, 0, 0, 0, 0) == CA_NOMOVES, "ca_mode_why: low resolution 8 planes, 1x fetch, no copper cycles");
+    check(ca_mode_why(6, 0, 0, 0, 0) == CA_OK, "ca_mode_why: low resolution 6 planes, 1x fetch keeps cycles");
+    check(ca_mode_why(4, 1, 0, 0, 0) == CA_NOMOVES, "ca_mode_why: hires 4 planes, 1x fetch, as before");
+    check(ca_mode_why(5, 0, 0, 0, 0) == CA_OK, "ca_mode_why: low resolution 5 planes, as before");
+    check(ca_mode_why(6, 0, 0, 1, 1) == CA_DEPTH, "ca_mode_why: HAM or EHB refused");
+    check(ca_mode_why(2, 0, 1, 0, 1) == CA_DEPTH, "ca_mode_why: super hires refused, as before");
+}
+
 static void t_nearest(void)
 {
     UWORD st[4] = {0x000, 0xF00, 0xE00, 0x00F};
@@ -176,7 +197,7 @@ static void t_order(void)
 
 int main(void)
 {
-    t_assign(); t_shift(); t_frag(); t_pick(); t_nearest(); t_order();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_order();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

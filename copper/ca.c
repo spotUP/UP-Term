@@ -56,9 +56,9 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
 WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held)
 {
     WORD got = 0, p, i, j;
-    unsigned char t, h[CA_MAXK], used[256] = {0};
+    unsigned char t, h[CA_MAXK], used[32] = {0};
     if (k > CA_MAXK) k = CA_MAXK;
-    if (n > 256) n = 256;
+    if (n > 32) n = 32;   /* bank 0 only: ca_frag's registers 0x180..0x1be, piccopper's BPLCON3 keeps bank 0 */
     for (p = (WORD)(n - 1); p > 0 && got < k; p--)
         if (take(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 1; used[p] = 1; }
     for (p = (WORD)(n - 1); lend && p > 0 && got < k; p--)
@@ -87,6 +87,14 @@ WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UW
         if (d < bd) { bd = d; best = p; }
     }
     return best;
+}
+
+WORD ca_mode_why(WORD depth, int hires, int shres, int hamehb, int fetch4)
+{
+    if (depth > 8 || shres || hamehb) return CA_DEPTH;   /* HAM/EHB: a bank 0 pen also drives other colours */
+    /* bitplane DMA takes every even cycle mid-line: hires 4+ planes, low resolution 7+, unless AGA fetches 4x */
+    if (!fetch4 && depth >= (hires ? 4 : 7)) return CA_NOMOVES;
+    return CA_OK;
 }
 
 const char *ca_why_text(int why)

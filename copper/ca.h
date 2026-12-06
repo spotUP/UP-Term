@@ -33,7 +33,8 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
    out gets up to k of them in ascending order. 0: none free, copper off (CA_NOPENS) */
 typedef long (*ca_take_fn)(void *u, WORD pen);
 /* up to k copper pens of n, never pen 0, ascending in out. Free pens first (take obtains them, top first); the rest
-   are borrowed from pens other programs hold, where lend allows (lend may be 0). *held gets bit i for each out[i]
+   are borrowed from pens other programs hold, where lend allows (lend may be 0). Pens 1..31 only on any depth
+   (colour bank 0, the registers ca_frag writes). *held gets bit i for each out[i]
    take obtained: only those go back with ReleasePen */
 WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held);
 /* the stock pen (of n, colours stock[] in 12 bits) nearest to rgb12 that is none of the k copper pens cop[], or -1 */
@@ -41,6 +42,10 @@ WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UW
 
 /* why copper colours are off: ca_open's refusals (*why), and CA_NOSLOT when other windows use all copper slots */
 enum { CA_OK, CA_RTG, CA_DEPTH, CA_NOMOVES, CA_NOMEM, CA_NOWORKER, CA_NOPENS, CA_NOSLOT };
+/* a planar screen's refusal, else CA_OK: CA_DEPTH over 8 planes, superhires (shres), HAM or EHB (hamehb);
+   CA_NOMOVES where bitplane DMA leaves the copper no cycle mid-line (hires 4+ planes, low resolution 7+) unless
+   AGA fetches 4x (fetch4: FMODE bits 1-0 set). 6-8 planes run with copper pens from bank 0 only (ca_pick) */
+WORD ca_mode_why(WORD depth, int hires, int shres, int hamehb, int fetch4);
 /* the words for a refusal ("" for CA_OK or an unknown value): the [INFO] line, /setup and the Colors page */
 const char *ca_why_text(int why);
 

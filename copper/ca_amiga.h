@@ -14,9 +14,9 @@ typedef struct ca_win ca_win;
 
 /* ca_open's refusals (*why): the CA_* enum in ca.h, words from ca_why_text */
 
-/* the window's copper colours with k pens per row, or NULL and *why. Refused: RTG or a chunky screen, more than
-   5 planes, super hires, a screen whose fetch leaves no slot for mid-line MOVEs (OCS/ECS hires 4 planes, finding 3;
-   no line-wide tier, owner V4), or no pen at all: free pens first (obtained, exclusive), then pens other programs hold are borrowed, never pen 0
+/* the window's copper colours with k pens per row, or NULL and *why. Refused: RTG or a chunky screen, HAM, EHB,
+   super hires, a screen whose fetch leaves no slot for mid-line MOVEs (ca_mode_why: hires 4+ or low resolution 7+
+   planes without AGA 4x fetch, finding 3; no line-wide tier, owner V4), or no pen at all: free pens first (obtained, exclusive), then pens other programs hold are borrowed, never pen 0
    and never one of the screen's DrawInfo pens (ca_k gives the count) */
 ca_win *ca_open(struct Window *w, WORD k, WORD *why);
 /* the text grid: first cell at (ox, oy) in the window, cells cw x ch, cols x rows. Rows past the old count start
