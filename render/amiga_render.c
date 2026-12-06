@@ -1384,8 +1384,10 @@ void vr_mask_begin(vr_render *r)
         return;
     /* W180 option A (owner): the follower exits soon after text reaches the picture, its pixels stay; so a
      * window that saw it once scrolls every plane until it is cleared (VR_PIC_ALL) */
-    if (!(r->planar & VR_PIC_ALL) && r->mask != 0xFF && picture_port())
+    if (!(r->planar & VR_PIC_ALL) && r->mask != 0xFF && picture_port()) {
         r->planar |= VR_PIC_ALL;
+        vt_set_keep_pixels(r->t, 1); /* the engine moves the picture's pixels on every scroll (W180) */
+    }
     r->mask_on = 1;
     SetWriteMask(r->rp, r->mask);
 }
@@ -4382,8 +4384,10 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
          * the rows that changed, so the grid itself says it, looked at only while a picture was seen */
         for (y = 0; y < r->rows && !vt_row_used(r->t, y); y++)
             ;
-        if (y >= r->rows)
+        if (y >= r->rows) {
             r->planar &= (UBYTE)~VR_PIC_ALL;
+            vt_set_keep_pixels(r->t, 0);
+        }
     }
     if (r->full_pass) {
         r->full_pass = 0;
@@ -4619,6 +4623,7 @@ void vr_redraw(vr_render *r)
         fill(r, left, top, ax1, ay1, r->bg_ink);
         r->mask = (UBYTE)(r->bg_ink & VR_INK_RGB ? 0xFF : r->bg_ink);
         r->planar &= (UBYTE)~VR_PIC_ALL; /* every plane filled: the picture is gone */
+        vt_set_keep_pixels(r->t, 0);
         r->pad_ink = r->bg_ink;
         r->blank = (UBYTE)!r->view; /* blank until the rows below draw something */
     }
@@ -4670,7 +4675,9 @@ void vr_scroll(vr_render *r, int top, int bottom, int n)
         r->jump = 0; /* nothing on screen to keep in place */
         return; /* blank rows over blank rows: no pixel changes (CCON 1.2.4, the ROM console) */
     }
-    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass) {
+    /* a picture in the window (VR_PIC_ALL) moves exactly with the text: a jump scroll's spare rows would carry it
+     * that much too far (W180) */
+    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass && !(r->planar & VR_PIC_ALL)) {
         int h = bottom, B;
         r->scrolled_pass = 1;
         if (r->jump >= n) {

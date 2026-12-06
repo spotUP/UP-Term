@@ -1267,6 +1267,11 @@ static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
         pass(buf);
         CHECK((gf_pixel(x, on ? y - 2 * rn.ch : y) & 0x80) != 0);
         CHECK(!!(rn.planar & VR_PIC_ALL) == on);
+        /* a write the engine used to redraw from the cells (up, down at the top, up again): the picture still
+         * goes up one row (vt_set_keep_pixels, W180 rig 42: no blit at all, the picture stayed put) */
+        snprintf(buf, sizeof(buf), "\x1b[%d;1H\n\x1b[1;1H\x1bM\x1b[%d;1H\n", rn.rows, rn.rows);
+        pass(buf);
+        CHECK((gf_pixel(x, on ? y - 3 * rn.ch : y) & 0x80) != 0);
         pass("\x1b[2J"); /* cleared: plain scrolls again */
         CHECK(!(rn.planar & VR_PIC_ALL));
         close_term();

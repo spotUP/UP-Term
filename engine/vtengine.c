@@ -291,6 +291,10 @@ struct vt_term {
      * All scrolls of one write become one blit; the dirty spans move with
      * the rows, so after flush() the pixels equal the grid. */
     int pend_n, pend_top, pend_bot;
+    /* W180 vt_set_keep_pixels: the screen holds pixels no cell draws (a
+     * picture another program put in the window): every scroll moves the
+     * pixels (cb.scroll), never redrawn from the cells instead */
+    int keep_pixels;
 
     char title[VT_STR_MAX];
     char title_dflt[VT_STR_MAX]; /* the host's open title (vt_set_title): RIS's */
@@ -1058,7 +1062,12 @@ static void damage_rows(vt_term *t, int y0, int y1);
  * time (conbench insdel-line, 9.5 ms a pair on the stock rig; S1). */
 static void pend_drop(vt_term *t)
 {
+    int n = t->pend_n;
     t->pend_n = 0;
+    if (t->keep_pixels) {
+        t->cb.scroll(t->user, t->pend_top, t->pend_bot, n); /* the picture moves with its rows now (W180) */
+        return;
+    }
     damage_rows(t, t->pend_top, t->pend_bot);
 }
 /* the test in place, the call only when the pending scroll goes (a pending
@@ -1079,7 +1088,7 @@ static void pend_scroll(vt_term *t, int top, int bot, int n)
         damage_rows(t, top, bot); /* no blitting renderer: redraw the region */
         return;
     }
-    if (!t->pend_n && top >= t->full_y0 && bot <= t->full_y1) {
+    if (!t->pend_n && !t->keep_pixels && top >= t->full_y0 && bot <= t->full_y1) {
         /* the region is drawn whole at the flush: nothing moves on screen.
          * The lines that came in are clean (scroll_up / scroll_down), and
          * their rows are drawn whole like the others. */
@@ -1102,6 +1111,11 @@ static void pend_scroll(vt_term *t, int top, int bot, int n)
     t->pend_bot = bot;
     t->pend_n += n;
     if (t->pend_n >= h || -t->pend_n >= h) {
+        if (t->keep_pixels) {
+            t->pend_n = t->pend_n > 0 ? h : -h; /* the picture moves out too: one blit of the whole region */
+            damage_rows(t, top, bot);
+            return;
+        }
         t->pend_n = 0; /* everything moved out: redraw instead of blitting */
         damage_rows(t, top, bot);
     }
@@ -8834,4 +8848,10 @@ int vt_encode_paste(const vt_term *t, int end, vt_u8 *out)
     for (i = 0; s[i]; i++)
         out[i] = (vt_u8)s[i];
     return i;
+}
+
+void vt_set_keep_pixels(vt_term *t, int on)
+{
+    if (t)
+        t->keep_pixels = on ? 1 : 0;
 }

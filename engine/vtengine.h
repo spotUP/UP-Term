@@ -656,6 +656,10 @@ unsigned long vt_kitty_frame_switches(const vt_term *t);
 /* K36: the host's switch for terminal-driven playback (profile key image-animation, default on). Off: vt_anim_tick
  * switches nothing and returns -1; a client's a=a c= still switches. */
 void vt_set_animation(vt_term *t, int on);
+/* W180: the window holds pixels no cell draws (a picture another program put there, render's VR_PIC_ALL).
+ * On: every scroll reaches cb.scroll so those pixels move with the text, never a redraw of the cells
+ * instead (the full-region and dropped-scroll shortcuts are off). Off (default): the shortcuts stand. */
+void vt_set_keep_pixels(vt_term *t, int on);
 /* K35: advance every running kitty animation by `us` microseconds, switching
  * frames whose gap ran out (gapless ones skipped) and marking the rows of the
  * changed pictures. Returns the microseconds to the next due frame, -1 when
