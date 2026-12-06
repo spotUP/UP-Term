@@ -1235,6 +1235,37 @@ static void a_dithered_frame_composed_and_drawn_in_place_has_the_same_pixels(voi
     test_npal = 0;
 }
 
+/* W180: a Super Type picture drawn into the window uses planes the text never opens (an 8-plane picture under
+ * text in pens 0-7). While one shows, a scroll moves every plane, so the picture goes up with the text; with
+ * none, the scroll writes only the text's planes, as before. */
+extern int stub_picture;
+static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
+{
+    int on, x, y;
+    char buf[32];
+    for (on = 0; on < 2; on++) {
+        planar_depth = 8;
+        planar_left = 0;
+        open_term_in(0, VT_XTERM);
+        pass("\x1b[37mtext\r\n");
+        vr_redraw(&rn); /* the full pass narrows the mask to the pens seen */
+        x = rn.ox + 3;
+        y = rn.oy + 3 * rn.ch + 2;
+        SetWriteMask(rn.rp, 0x80); /* the picture: plane 7 only, as Super Type draws it */
+        SetAPen(rn.rp, 0x80);
+        RectFill(rn.rp, x, y, x, y);
+        SetWriteMask(rn.rp, 0xFF);
+        stub_picture = on;
+        snprintf(buf, sizeof(buf), "\x1b[%d;1H\n", rn.rows);
+        pass(buf); /* one line up */
+        CHECK((gf_pixel(x, on ? y - rn.ch : y) & 0x80) != 0); /* moved up with the text, or left in place */
+        CHECK((gf_pixel(x, on ? y : y - rn.ch) & 0x80) == 0);
+        stub_picture = 0;
+        close_term();
+    }
+    planar_depth = 0;
+}
+
 /* 256 pens (an 8-plane screen) and true colour are as before: no dither, each cell one pen -- the screen's own
  * nearest on the full map of 256. */
 static void screens_of_more_than_16_pens_are_not_dithered(void)
@@ -3728,6 +3759,7 @@ int main(void)
     a_dithered_cell_shows_its_colour_closer_than_the_old_single_pen();
     a_dithered_frame_composed_and_drawn_in_place_has_the_same_pixels();
     screens_of_more_than_16_pens_are_not_dithered();
+    a_picture_in_planes_the_text_never_opens_scrolls_with_the_text();
     a_half_block_of_two_colours_sharing_a_pen_is_drawn_in_that_pen();
     drawing_never_touches_the_window_borders_at_an_odd_inner_width();
     the_strips_beside_the_grid_and_blank_cells_show_the_window_background();
