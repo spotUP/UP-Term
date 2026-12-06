@@ -52,6 +52,8 @@ static const sd_value v_icons[] = { { "generic", "Generic" }, { "amiga", "Amiga"
 static const sd_value v_flatsize[] = { { "stock", "Stock" }, { "thin", "Thin" } };
 static const sd_value v_iconstyle[] = { { "filled", "Filled" }, { "outline", "Outline" } };
 static const sd_value v_icontext[] = { { "plain", "Plain" }, { "outline", "Outline" }, { "shadow", "Shadow" } };
+static const sd_value v_amcopper[] = { { "off", "Off" }, { "bar", "Bar" }, { "bar-title", "Bar and title" },
+                                     { "bar-title-backdrop", "Bar, title and backdrop" } };
 static const sd_value v_termmenu[] = { { "text", "Text" }, { "graphical", "Graphical" } };
 static const sd_value v_mode[] = { { "graphical", "Drawn" }, { "text", "Text" }, { "minimal", "Minimal" } };
 
@@ -265,6 +267,10 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_AM_FLATPRIV, "flat-private-screens", 0, PG_PAGE_FLAT, SD_CHECK, "Flat _private screens",
       "Flat frames on every screen. Screen theme exclude rules keep a screen stock.",
       VALS(v_off_on), "on", SD_PATINA, SDF_AMSTR, AO(AM_FLATPRIV), UC_MAX_VALUE, NORANGE, PG_AM_FLATPRIV, 0, 0, 1, 0 },
+    { SDI_AM_COPPER, "copper-colours", 0, PG_PAGE_FLAT, SD_CYCLE, "C_opper colours",
+      "Native screens: exact theme colours by copper. A hack; turn off if wrong.",
+      VALS(v_amcopper), "off", SD_PATINA, SDF_AMSTR, AO(AM_COPPER), UC_MAX_VALUE, NORANGE,
+      PG_AM_COPPER, 0, 0, 1, 0 },
     { SDI_AM_FLATSTATUS, 0, 0, PG_PAGE_FLAT, SD_INFO, "Flat st_atus",
       "What patina-flat reports: on, off, held, absent. Read only.",
       NOVALS, "", SD_UPTERM, SDF_NONE, 0, 0, NORANGE, PG_AM_FLATSTATUS, 0, 0, 1, 0 },

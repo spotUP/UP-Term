@@ -70,6 +70,7 @@ void amconf_to_fields(const am_prefs *p, prefs_fields *f)
     f->am_borderblank = amconf_flat_index(p, AM_BORDERBLANK);
     f->am_uiaa = amconf_flat_index(p, AM_UIAA);
     f->am_flatpriv = amconf_flat_index(p, AM_FLATPRIV);
+    f->am_copper = amconf_copper(p);
 }
 
 void amconf_from_fields(am_prefs *p, const prefs_fields *f)
@@ -90,6 +91,7 @@ void amconf_from_fields(am_prefs *p, const prefs_fields *f)
     strcpy(p->val[AM_BORDERBLANK], f->am_borderblank ? "on" : "off");
     strcpy(p->val[AM_UIAA], f->am_uiaa ? "on" : "off");
     strcpy(p->val[AM_FLATPRIV], f->am_flatpriv ? "on" : "off");
+    strcpy(p->val[AM_COPPER], f->am_copper == 1 ? "bar" : f->am_copper == 2 ? "bar-title" : f->am_copper == 3 ? "bar-title-backdrop" : "off");
 }
 
 int amconf_icons(const am_prefs *p)
@@ -116,6 +118,12 @@ int amconf_icon_outline(const am_prefs *p)
 int amconf_icon_text(const am_prefs *p)
 {
     return !strcmp(p->val[AM_ICONTEXT], "outline") ? 1 : !strcmp(p->val[AM_ICONTEXT], "shadow") ? 2 : 0;
+}
+
+int amconf_copper(const am_prefs *p)
+{
+    const char *v = p->val[AM_COPPER];
+    return !strcmp(v, "bar") ? 1 : !strcmp(v, "bar-title") ? 2 : !strcmp(v, "bar-title-backdrop") ? 3 : 0;
 }
 
 int amconf_term_menu(const am_prefs *p)

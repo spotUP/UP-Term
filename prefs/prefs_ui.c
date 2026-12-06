@@ -276,6 +276,9 @@ const pg_item pg_items[] = {
     { PG_AM_FLATPRIV, PG_PAGE_FLAT, PGK_CHECK, NULL, /* beside Flat look: a ninth row overflows NTSC even in topaz 8 */
       NULL,
       0, 1, 0, PGD_NONE },
+    { PG_AM_COPPER, PG_PAGE_FLAT, PGK_CYCLE, NULL, /* column 1 under Flat private screens: column 0 is full */
+      NULL,
+      1, 1, 7, PGD_NONE },
     { PG_AM_FLATSTATUS, PG_PAGE_FLAT, PGK_TEXT, NULL,
       NULL,
       7, 0, 14, PGD_NONE },

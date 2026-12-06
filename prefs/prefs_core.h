@@ -65,6 +65,7 @@ typedef struct prefs_fields {
     int am_icontext;                /* icon-text: index of plain, outline, shadow */
     int am_uiaa;                    /* ui-antialias: index of off, on */
     int am_flatpriv;                /* flat-private-screens: index of off, on */
+    int am_copper;                  /* copper-colours: index of off, bar, bar-title, bar-title-backdrop */
     int am_borderblank;             /* border-blank: index of off, on */
     int am_mode;                    /* menu-style: UC_MENU_* (graphical = drawn, text, minimal) */
     char kcmode[UC_MAX_VALUE]; /* KingCON's FNCMODE letters (W L B C S); blank: W */
