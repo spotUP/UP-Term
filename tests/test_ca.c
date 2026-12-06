@@ -116,9 +116,41 @@ static void t_pick(void)
     check(ca_pick(m_take, &m, 32, 4, out) == 0, "ca_pick: pen 0 (background) is never a copper pen");
 }
 
+/* the renderer's ANSI pen grab (pens_amiga.c vr_pen_best): any free entry, under the same reserve */
+static long m_any(void *u, unsigned long rgb, int exact)
+{
+    struct map *m = u; long p;
+    (void)rgb; (void)exact;
+    for (p = 1; p < m->n; p++)
+        if (!m->held[p]) { m->held[p] = 1; return p; }
+    return -1;
+}
+static int m_ansi(struct map *m, long *got)
+{
+    int n = 0; long p;
+    while (n < 16 && (p = vr_reserve_rule(m_any, m_free, m_drop, m, 0, 1)) >= 0) got[n++] = p;
+    return n;
+}
+
+/* rig 42: copper switched on in a window whose renderer already took its ANSI pens down to the reserve was refused
+   ("no free pens"). amiga_render.c vr_set_copper gives the renderer's pens back before ca_open */
+static void t_order(void)
+{
+    struct map m; unsigned char out[CA_MAXK]; long got[16]; WORD p; int i, n;
+    memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
+    for (p = 0; p < 8; p++) m.held[p] = 1;                       /* 8 free, as penprobe counted */
+    n = m_ansi(&m, got);
+    check(n == 5 && m_free(&m) == VR_PEN_RESERVE, "order: the renderer alone stops at VR_PEN_RESERVE free");
+    check(ca_pick(m_take, &m, 16, 4, out) == 0, "order: copper after the renderer's pens gets none");
+    for (i = 0; i < n; i++) m_drop(&m, got[i]);                    /* vr_palette_changed */
+    check(ca_pick(m_take, &m, 16, 4, out) == 4, "order: renderer's pens given back first, copper gets 4 of 8 free");
+    m_ansi(&m, got);
+    check(m_free(&m) == VR_PEN_RESERVE, "order: renderer and copper both active, VR_PEN_RESERVE stay free");
+}
+
 int main(void)
 {
-    t_assign(); t_shift(); t_frag(); t_pick();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_order();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

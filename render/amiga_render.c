@@ -904,6 +904,9 @@ void vr_set_copper(vr_render *r, int mode, int k)
         Permit();
         if (s) {
             s->y = -1;
+            /* copper before this window's own palette pens: those it already holds (copper switched on in an open
+               window) go back first, so ca_open sees them free; they come back lazily under the reserve after it */
+            vr_palette_changed(r);
             s->ca = ca_open(r->win, r->copper_k, &why);
             if (!s->ca) {
                 Forbid();
