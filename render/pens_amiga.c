@@ -25,7 +25,7 @@ static long obp(void *u, unsigned long rgb, int exact)
 
 /* free entries below 1 << depth on a screen of depth <= 4 (taken and given back, as tests/amiga/penprobe.c counts
  * them); -1 for deeper screens or a map without pen sharing: no reserve there */
-static int free_pens(void *u)
+int vr_pen_free(void *u)
 {
     struct ColorMap *cm = (struct ColorMap *)u;
     const struct ViewPort *vp = cm ? cm->cm_vp : 0;
@@ -51,7 +51,7 @@ static void drop_pen(void *u, long pen)
 
 long vr_pen_best(void *u, unsigned long rgb, int exact)
 {
-    return vr_reserve_rule(obp, free_pens, drop_pen, u, rgb, exact);
+    return vr_reserve_rule(obp, vr_pen_free, drop_pen, u, rgb, exact);
 }
 
 long vr_pen_find(void *u, unsigned long rgb, int exact)

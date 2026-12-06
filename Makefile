@@ -432,7 +432,7 @@ $(BUILD)/render_host: $(HOST_HDR) render/aa_ink.h render/pic_pens.h render/pen_m
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-pointer-to-int-cast -Wno-int-to-void-pointer-cast -O1 -g -fsanitize=address,undefined -Itests -Itests/render_host -I$(VTCON_NDK) -DAMIGA_STDC_C99 -DVR_HOST_TEST -o $@ $(RENDER_HOST_SRC)
 
 # copper/ca.c with the copied piccopper.c (pcpValid) for ONLY=ca
-$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h
+$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h render/pen_rule.h
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_ca.c
 
@@ -1526,7 +1526,7 @@ $(BUILD)/amiga/up-console.device: device/upcon_rom.s $(DEVICE_SRC) $(DEVICE_HDR)
 	$(VC) -c -o $(BUILD)/amiga/devobj/sbar.o render/sbar.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/amiga_render.o render/amiga_render.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/ca.o copper/ca.c
-	$(VC) -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
+	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/piccopper.o copper/piccopper.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/painter.o render/painter.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/pens_amiga.o render/pens_amiga.c
@@ -1711,7 +1711,7 @@ $(HOUT): $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA
 	vasmm68k_mot -quiet -Fhunk -o $(HOBJ)/vtengine_68k.o $(ENGINE_68K)
 	$(VC) $(if $(DIRECT),-DVTCON_DIRECT) $(if $(PROF),-DVTCON_PROF) -DVR_ASM -c -o $(HOBJ)/amiga_render.o render/amiga_render.c
 	$(VC) -c -o $(HOBJ)/ca.o copper/ca.c
-	$(VC) -c -o $(HOBJ)/ca_amiga.o copper/ca_amiga.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ca_amiga.o copper/ca_amiga.c
 	$(VC) -c -o $(HOBJ)/piccopper.o copper/piccopper.c
 	vasmm68k_mot -quiet -Fhunk -o $(HOBJ)/amiga_render_68k.o render/amiga_render_68k.s
 	$(VC) $(if $(H000),,-DVP_ASM) -c -o $(HOBJ)/painter.o render/painter.c
