@@ -20,7 +20,7 @@ class StartRace(unittest.TestCase):
     def test_two_concurrent_starts_launch_one_emulator(self):
         names = ("RIG", "OS", "M060", "mine", "START_ARGS", "setup_config_only", "status", "time", "subprocess",
                  "boot_assigns_missing", "guard_shell_startup", "start_watchdog", "guard_stale_base", "gc", "port_listeners",
-                 "session_pid", "OWNER_FILE")
+                 "session_pid", "OWNER_FILE", "coreaudio_answers")
         saved = {n: getattr(rig, n) for n in names}
         saved_paths = (rig.paths.cap_fsuae_log, rig.paths.FSUAE)
         launched = []
@@ -66,6 +66,7 @@ class StartRace(unittest.TestCase):
                 rig.status = lambda quiet=False: bool(launched)
                 rig.time = Clock
                 rig.subprocess = Proc
+                rig.coreaudio_answers = lambda: True   # system_profiler on the real host
                 rig.boot_assigns_missing = lambda: []
                 rig.guard_shell_startup = lambda: None
                 rig.start_watchdog = lambda: None
