@@ -7,7 +7,7 @@
 #define CA_H
 #include "piccopper.h"
 
-#define CA_MAXK 8   /* the setting "Copper pens per row": 2, 4 or 8 */
+#define CA_MAXK 8   /* the setting "Copper pens" (copper-pens): 2, 4 or 8 */
 
 /* one text row: pen pen0 + i shows ANSI colour col[i] for i < n; the rest of the k pens show their stock colour */
 struct CaRow { unsigned char n; unsigned char col[CA_MAXK]; };
