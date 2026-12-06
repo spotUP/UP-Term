@@ -799,6 +799,24 @@ static void a_picture_in_the_window_makes_every_scroll_a_blit(void)
     }
 }
 
+/* W180: the window draws a frame behind the writes (vt_feed now, vt_flush at the frame) and sees the picture only
+ * at the frame. The scrolls fed before that still reach it as one blit: a burst that redraws every row (more
+ * lines than the window has) moved the text and left the picture where it was. */
+static void a_picture_seen_at_the_flush_gets_the_scrolls_fed_before_it(void)
+{
+    int on;
+    for (on = 0; on < 2; on++) {
+        vt_term *t = h_new(5, 4, VT_XTERM);
+        h_put(t, "\033[4;1H");
+        h_scroll_calls = 0;
+        vt_feed(t, (const vt_u8 *)"\n\n\n\n\n\n", 6); /* six scrolls of four rows: all rows drawn again */
+        vt_set_keep_pixels(t, on);
+        vt_flush(t);
+        CHECK_INT(h_scroll_calls, on);
+        vt_free(t);
+    }
+}
+
 static void resize_keeps_cursor_row_visible(void)
 {
     vt_term *t = h_new(10, 5, VT_XTERM);
@@ -1548,6 +1566,7 @@ void suite_xterm(void)
     linefeed_off_the_bottom_fills_scrollback();
     scroll_calls_the_renderer_once_per_write();
     a_picture_in_the_window_makes_every_scroll_a_blit();
+    a_picture_seen_at_the_flush_gets_the_scrolls_fed_before_it();
     resize_keeps_cursor_row_visible();
     resize_with_a_blank_bottom_drops_it();
     reflow_keeps_the_deferred_wrap();
