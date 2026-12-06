@@ -155,7 +155,7 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
     /* the copper rewrites these pens per row, so they must be ours: exclusive from the top down, fewer pens per
        row when another program holds one, refused when none is free */
     for (i = 0; i < k; i++)
-        if (ObtainPen(vp->ColorMap, (ULONG)(n - 1 - i), 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR) < 0) break;
+        if (ObtainPen(vp->ColorMap, (ULONG)(n - 1 - i), 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR) == (ULONG)-1) break;
     k = i;
     if (k < 1) { *why = CA_NOPENS; return NULL; }
     c = (ca_win *)AllocMem(sizeof(*c), MEMF_PUBLIC | MEMF_CLEAR);
