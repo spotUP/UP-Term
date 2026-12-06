@@ -63,7 +63,7 @@ void prefs_defaults(prefs_fields *f)
     f->amiga_keys = 1;
     f->meta_alt = 1;
     f->dither = 1;
-    f->copper = 0;
+    f->copper = 1;
     f->copper_pens = 1;
     f->outline_aa = 1;
     f->blend_dest = 1;

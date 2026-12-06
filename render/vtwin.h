@@ -142,7 +142,7 @@ typedef struct vtwin {
     int anim_busy;
     ULONG anim_wait;             /* the interval of the animation request in flight (us) */
     unsigned char image_animation;       /* profile image-animation (default on): the frame clock plays kitty animations */
-    unsigned char copper;        /* profile copper-colours: 0 off (default), 1 rows, 2 rows+plane */
+    unsigned char copper;        /* profile copper-colours: 0 off, 1 rows (default), 2 rows+plane */
     ULONG prof_anim;              /* K36 PROF: EClock ticks drawing frames that switched an animation */
     ULONG prof_render, prof_frames; /* EClock ticks drawing, and render passes (the handler's PROF=1) */
     ULONG prof_part[8]; /* 0 rows, 1 scroll, 2 cursor pass whole, 3 vt_feed, 4 mask, 5 cursor off, 6 cursor on */

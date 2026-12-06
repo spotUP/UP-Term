@@ -5548,7 +5548,7 @@ static void setup_text(con *c, char *ans, int cap)
     n++;
     rows[n].name = "copper";
     if (!c->w.copper)
-        rows[n].value = "off";
+        rows[n].value = "off: copper-colours is off in the profile or Settings";
     else if (vr_copper_why(&c->w.r)) {
         copy_str(cop, "off: ", sizeof(cop));
         strncat(cop, ca_why_text(vr_copper_why(&c->w.r)), sizeof(cop) - strlen(cop) - 1);

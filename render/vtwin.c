@@ -312,7 +312,8 @@ void vtwin_profile_defaults(vtwin *w)
     w->blend_dest = 1;   /* edges blend with the dither under them */
     w->outline_aa = 1;   /* outline glyphs antialiased */
     w->dither = 1;       /* few-pen screens dither (W-T9) */
-    w->copper_pens = 1;  /* copper colours off, 4 pens per row when on */
+    w->copper = 1;       /* copper colours rows: on by default (owner 2026-12-06) */
+    w->copper_pens = 1;  /* 4 pens per row */
     w->pad_extend = 0;   /* padding-color = background */
     w->backspace_bs = 0; /* DEL, ^?: a profile without the key must not keep the last one's bs */
     w->clip_access = VT_CLIP_WRITE; /* OSC 52 sets the clipboard, never reads it */

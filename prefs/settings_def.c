@@ -119,7 +119,7 @@ const sd_setting sd_settings[SDI_COUNT] = {
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(dither), 0, NORANGE, PG_DITHER, 0, 0, 1, 0 },
     { SDI_COPPER, "copper-colours", 0, PG_PAGE_COLORS, SD_CYCLE, "Co_pper colours",
       "Few-colour native screens: the copper recolours pens per text row (a hack).",
-      VALS(v_copper), "off", SD_UPTERM, SDF_INT, FO(copper), 0, NORANGE, PG_COPPER, 0, 0, 1, 0 },
+      VALS(v_copper), "rows", SD_UPTERM, SDF_INT, FO(copper), 0, NORANGE, PG_COPPER, 0, 0, 1, 0 },
     { SDI_COPPER_PENS, "copper-pens", 0, PG_PAGE_COLORS, SD_CYCLE, "Copper pe_ns",
       "Pens the copper recolours on each text row when Copper colours is on.",
       VALS(v_copper_pens), "4", SD_UPTERM, SDF_INT, FO(copper_pens), 0, NORANGE, PG_COPPER_PENS, 0, 0, 1, 0 },
