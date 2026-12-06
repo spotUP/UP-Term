@@ -175,6 +175,8 @@ typedef struct vr_render {
     ULONG bg_ink;         /* the ink of a default blank cell: what `blank` and the skipped fills mean */
     ULONG pad_ink;        /* what the strips of the text area beside the grid hold */
     UBYTE dither_on;      /* W-T9: a screen of few pens dithers colours no pen shows closely (1, default); 0 the nearest pen only */
+    UBYTE copper_mode;    /* copper ANSI colours (vr_set_copper): 0 off (default), 1 rows, 2 rows+plane; phase 1 stores it only */
+    UBYTE copper_k;       /* copper pens per text row: 2, 4 or 8 */
     UBYTE pad_extend;     /* W-T14: the strips beside the grid take their nearest edge cell's colour (0: the window background) */
     UBYTE pad_dirty;      /* cells were drawn since the strips were extended */
     UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
@@ -331,6 +333,11 @@ void vr_palette_changed(vr_render *r);
  * way). A change gives the pens back to be chosen again; the caller then
  * redraws (vr_redraw). */
 void vr_set_dither(vr_render *r, int on);
+
+/* the profile's `copper-colours` (0 off, the default; 1 rows; 2 rows+plane) and `copper-pens` (k = 2, 4 or 8): the
+ * copper recolours k pens per text row on native screens of few colours. Phase 1 stores the setting only: off or
+ * on, the drawing is unchanged until copper/ca_amiga.c lands. */
+void vr_set_copper(vr_render *r, int mode, int k);
 
 /* R4, the profile's `outline-antialias`: an outline glyph from UP-Term's
  * own TrueType engine drawn with its coverage (on, the default): blended

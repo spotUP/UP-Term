@@ -16,6 +16,8 @@
 
 /* a check's file texts: off first, on second */
 static const sd_value v_off_on[] = { { "off", "Off" }, { "on", "On" } };
+static const sd_value v_copper[] = { { "off", "Off" }, { "rows", "Rows" }, { "rows+plane", "Rows and plane" } };
+static const sd_value v_copper_pens[] = { { "2", "2" }, { "4", "4" }, { "8", "8" } };
 static const sd_value v_ignore_scroll[] = { { "ignore", "Off" }, { "scroll", "On" } };
 static const sd_value v_hide_show[] = { { "hide", "Off" }, { "show", "On" } };
 static const sd_value v_background_extend[] = { { "background", "Off" }, { "extend", "On" } };
@@ -115,6 +117,12 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_DITHER, "dither", 0, PG_PAGE_COLORS, SD_CHECK, "_Dither on few colours",
       "On a screen of few colours, mix two colours for one that is missing.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(dither), 0, NORANGE, PG_DITHER, 0, 0, 1, 0 },
+    { SDI_COPPER, "copper-colours", 0, PG_PAGE_COLORS, SD_CYCLE, "Copper colours",
+      "Native Amiga screens with few colours: the copper recolours pens per text row so more ANSI colours show. Off on graphics cards and on screens without mid-line MOVEs. A hack: turn it off if colours or the pointer look wrong.",
+      VALS(v_copper), "off", SD_UPTERM, SDF_INT, FO(copper), 0, NORANGE, 0, 0, 0, 1, 0 },
+    { SDI_COPPER_PENS, "copper-pens", 0, PG_PAGE_COLORS, SD_CYCLE, "Copper pens per row",
+      "How many pens the copper recolours on each text row when Copper colours is on.",
+      VALS(v_copper_pens), "4", SD_UPTERM, SDF_INT, FO(copper_pens), 0, NORANGE, 0, 0, 0, 1, 0 },
     { SDI_OUTLINE_AA, "outline-antialias", 0, PG_PAGE_COLORS, SD_CHECK, "_Antialias outline glyphs",
       "Fallback font glyphs get soft edges in shades between text and background.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(outline_aa), 0, NORANGE, PG_OUTLINE_AA, 0, 0, 1, 0 },
@@ -390,7 +398,7 @@ int sd_conf_key_index(const char *key, const upconf *c, const char *p)
 
 const int sd_write_order[] = {
     SDI_FALLBACK, SDI_SCREEN, SDI_SCREEN_MODE, SDI_SCROLLBACK, SDI_ASPECT, SDI_BACKSPACE, SDI_AMIGAKEYS,
-    SDI_DITHER, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
+    SDI_DITHER, SDI_COPPER, SDI_COPPER_PENS, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
     SDI_CURSOR, SDI_BLINK, SDI_BELL, SDI_BOLD, SDI_META, SDI_COPY, SDI_WHEEL, SDI_REFLOW, SDI_MUSIC, SDI_SCROLLBAR, SDI_WINBORDER, SDI_WINTITLE,
     SDI_COMPLETE, SDI_KC_MATCH, SDI_KC_INFO, SDI_KC_CACHE,
     /* the look */

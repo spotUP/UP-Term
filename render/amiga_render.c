@@ -837,6 +837,12 @@ void vr_set_dither(vr_render *r, int on)
     vr_palette_changed(r);
 }
 
+void vr_set_copper(vr_render *r, int mode, int k)
+{
+    r->copper_mode = (UBYTE)(mode < 0 || mode > 2 ? 0 : mode);
+    r->copper_k = (UBYTE)(k == 2 || k == 8 ? k : 4);
+}
+
 void vr_set_blend_dest(vr_render *r, int on)
 {
     r->blend_dest = (UBYTE)(on != 0);

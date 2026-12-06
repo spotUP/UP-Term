@@ -1827,6 +1827,10 @@ static void apply_profile(con *c)
         c->w.amiga_keys = sd_conf_key_index("amiga-keys", c->conf, p); /* Shift+Left / Right as Home / End */
     if (upconf_get(c->conf, p, "dither"))
         c->w.dither = sd_conf_key_index("dither", c->conf, p); /* few-pen screens dither */
+    if (upconf_get(c->conf, p, "copper-colours"))
+        c->w.copper = sd_conf_key_index("copper-colours", c->conf, p);
+    if (upconf_get(c->conf, p, "copper-pens"))
+        c->w.copper_pens = sd_conf_key_index("copper-pens", c->conf, p);
     if (upconf_get(c->conf, p, "outline-antialias"))
         c->w.outline_aa = sd_conf_key_index("outline-antialias", c->conf, p); /* outline glyphs drawn smoothed */
     if (upconf_get(c->conf, p, "outline-blend-dest")) /* R6.A: Prefs > Advanced row (D6) and the profile key */
@@ -2467,6 +2471,8 @@ static void window_fields(con *c, prefs_fields *f)
     f->backspace_bs = c->w.backspace_bs != 0;
     f->amiga_keys = c->w.amiga_keys != 0;
     f->dither = c->w.dither != 0;
+    f->copper = c->w.copper;
+    f->copper_pens = c->w.copper_pens;
     f->outline_aa = c->w.outline_aa != 0;
     f->blend_dest = c->w.blend_dest != 0;
     f->pad_extend = c->w.pad_extend != 0;
