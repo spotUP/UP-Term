@@ -891,7 +891,11 @@ void vr_set_copper(vr_render *r, int mode, int k)
         vr_redraw(r);
     }
     if (r->copper_mode && !ca_slot_of(r) && r->win) {
-        WORD why; /* refusals (RTG, depth, no mid-line moves) leave the stock pens; P2 shows no message */
+        /* a refusal leaves the stock pens and says why in the window (ca_open's *why) */
+        static const char *const off[] = {"", "graphics card screen", "screen depth not supported",
+                                          "no copper time in this screen mode", "out of memory",
+                                          "copper process did not start", "no free pens, other programs hold them"};
+        WORD why;
         struct ca_slot *s;
         Forbid();
         s = ca_slot_of(0);
@@ -905,6 +909,12 @@ void vr_set_copper(vr_render *r, int mode, int k)
                 Forbid();
                 s->r = 0;
                 Permit();
+                if (r->t && why > CA_OK && why <= CA_NOPENS) {
+                    static const char head[] = "\r\n[INFO] Copper colours off: ";
+                    vt_write(r->t, (const vt_u8 *)head, (long)sizeof head - 1);
+                    vt_write(r->t, (const vt_u8 *)off[why], (long)strlen(off[why]));
+                    vt_write(r->t, (const vt_u8 *)"\r\n", 2);
+                }
             }
         }
     }
@@ -3994,19 +4004,24 @@ static int placeholder_cell(vr_render *r, const vt_cell *c, int gy, int x, int y
 /* copper colours (method (a), design section 4): each drawn row's k heaviest palette colours (bg cells weigh 2, fg
  * cells 1, default colours and colours a stock pen below the copper pens shows skipped) get the row's copper pens; a
  * row whose assignment changed is drawn whole.
- * shortcut: a colour left without a copper pen may still draw with a stock pen in pen0..pen0+k-1 and take that
+ * shortcut: a colour left without a copper pen may still draw with a stock pen that is a copper pen and take that
  * row's copper colour; cap a row's n by the stock pens it uses if the rig shows it */
 static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
 {
     ca_win *ca = ca_of(r);
     UWORD cnt[256], rgb[256];
     unsigned char exact[256];
-    WORD pen0 = ca_pen0(ca), wide = 0;
+    const UBYTE *pens = ca_pens(ca);
+    unsigned char mine[256];
+    WORD wide = 0;
     int y, x, i;
 
     ca_geometry(ca, (WORD)r->ox, (WORD)r->oy, (WORD)r->cw, (WORD)r->ch, vis_cols(r), vis_rows(r));
+    memset(mine, 0, sizeof mine);
+    for (i = 0; i < ca_k(ca); i++)
+        mine[pens[i]] = 1;
     for (i = 0; i < 256; i++)
-        exact[i] = (unsigned char)(r->have[i] == 1 && (WORD)r->pens[i] < pen0);
+        exact[i] = (unsigned char)(r->have[i] == 1 && !mine[r->pens[i]]);
     for (y = y0; y < y1; y++) {
         struct CaRow a;
         int ncells;

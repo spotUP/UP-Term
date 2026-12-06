@@ -432,7 +432,7 @@ $(BUILD)/render_host: $(HOST_HDR) render/aa_ink.h render/pic_pens.h render/pen_m
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-pointer-to-int-cast -Wno-int-to-void-pointer-cast -O1 -g -fsanitize=address,undefined -Itests -Itests/render_host -I$(VTCON_NDK) -DAMIGA_STDC_C99 -DVR_HOST_TEST -o $@ $(RENDER_HOST_SRC)
 
 # copper/ca.c with the copied piccopper.c (pcpValid) for ONLY=ca
-$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h
+$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h render/pen_rule.h
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_ca.c
 
