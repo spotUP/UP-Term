@@ -1148,14 +1148,16 @@ def run_base_68000(case):
         return False, 'no Installer on the rig (Which Installer, SYS:System, SYS:Utilities, C:)'
     ir.run('Run >NIL: "%s" VTC:distkit/Install APPNAME UP-Term MINUSER AVERAGE DEFUSER AVERAGE NOLOG' % inst, 30)
     time.sleep(5)
-    text, t0 = '', time.time()
+    text, t0, last, n = '', time.time(), None, 0
     while installer_running(inst) and time.time() - t0 < 120:
         tree = ami.req(0x0D).decode('latin-1')
         title, gads = installer_page(tree)
-        if title and not text:
+        if title and tree != last:   # every page: the Welcome page comes first, the abort page after its Proceed
+            last, n = tree, n + 1
             time.sleep(1)
-            text = ' '.join(window_ocr(tree, case + '-refuse').split())
-            print('refusal page [%s]: %s' % (title, text))
+            page = ' '.join(window_ocr(tree, '%s-refuse%d' % (case, n)).split())
+            print('installer page %d [%s]: %s' % (n, title, page))
+            text += ' ' + page
         if 90 in gads:
             click(gads[90][0])
         time.sleep(3)
