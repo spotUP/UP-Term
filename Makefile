@@ -425,7 +425,7 @@ $(BUILD)/vttest_host: $(VTTEST_HOST_OBJ)
 # NDK headers and the engine's strict host build cannot share a translation unit (struct timeval).
 # Needs the NDK of `make amiga` (VTCON_NDK); the sanitizers stay on.
 # render/vtwin.c is the Amiga 32-bit code: its ULONG <-> pointer casts get the two -Wno flags below
-RENDER_HOST_SRC := tests/test_render.c tests/render_host/gfx_fake.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c tests/harness.c $(ENGINE) render/glyphmap.c render/unifont.c render/emoji.c render/painter.c render/vtinput.c render/ttf.c render/vtwin.c render/fontpair.c render/sbar.c handler/clipfmt.c handler/be32.c tests/render_host/vtwin_stubs.c
+RENDER_HOST_SRC := tests/test_render.c tests/render_host/gfx_fake.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c tests/harness.c $(ENGINE) render/glyphmap.c render/unifont.c render/emoji.c render/painter.c render/vtinput.c render/ttf.c render/vtwin.c render/fontpair.c render/sbar.c handler/clipfmt.c handler/be32.c tests/render_host/vtwin_stubs.c copper/ca.c tests/render_host/ca_stubs.c
 $(BUILD)/render_host: $(HOST_HDR) render/aa_ink.h render/pic_pens.h render/pen_match.h render/aa_ink_rule.h tests/render_host/gfx_fake.h tests/render_host/proto/*.h $(RENDER_HOST_SRC)
 	@mkdir -p $(BUILD)
 	@test -d $(VTCON_NDK) || { echo "[ERROR] the NDK headers are missing: unpack NDK3.2R4 to $(VTCON_NDK) (see make amiga)"; exit 1; }
