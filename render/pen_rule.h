@@ -19,4 +19,23 @@ static long vr_obtain_rule(vr_best_fn best, void *u, unsigned long rgb)
     return p >= 0 ? p : best(u, rgb, 0);
 }
 
+/* VTCON-16COL-PEN-GRAB: on a screen of 16 colours or fewer the last VR_PEN_RESERVE free entries stay free for
+ * SuperType's per-line copper picture pens. free(u): the free entries the screen's planes reach, -1 when no reserve
+ * applies (deeper screens: exactly as before). A step that took a free entry past the reserve gives it back
+ * (drop) and answers -1, so the caller goes on to its nearest / few_obtain dither path with pens already held. */
+#define VR_PEN_RESERVE 3
+typedef int (*vr_free_fn)(void *u);
+typedef void (*vr_drop_fn)(void *u, long pen);
+
+static long vr_reserve_rule(vr_best_fn best, vr_free_fn nfree, vr_drop_fn drop, void *u, unsigned long rgb, int exact)
+{
+    int before = nfree(u);
+    long p = best(u, rgb, exact);
+    if (p >= 0 && before >= 0 && before <= VR_PEN_RESERVE && nfree(u) < before) {
+        drop(u, p);
+        return -1;
+    }
+    return p;
+}
+
 #endif
