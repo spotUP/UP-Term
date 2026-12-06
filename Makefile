@@ -196,6 +196,7 @@ TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.
 # ONLY=pi_recordings amiga-pi's OpenAI recordings against OpenAI's schema (tools/test_pi_recordings.py)
 # ONLY=layers amiga-pi's layering rule over llm/, claude/http.c and UPTERM_ROOT/amiga-pi (tools/check_layers.py)
 # ONLY=render render/amiga_render.c on the host against a fake RastPort (tests/test_render.c, tests/render_host/)
+# ONLY=cband copper colour bands, the pure part: Patina bar/title bands, backdrop ramp, join, pen pick (tests/test_cband.c, copper/cband.c)
 # ONLY=ca copper ANSI colours, the pure part: ranking, scroll, piccopper-valid fragments (tests/test_ca.c, copper/ca.c)
 # ONLY=uptelnetd runs the Mac end's tests alone (tools/test_uptelnetd.py); ONLY=ixemul the patched
 # ixemul's host tests (IXEMUL_SRC/tests/host: its argument line parser)
@@ -212,7 +213,7 @@ TEST_PY ?= python3.14
 # ONLY= rows that run python3 on files alone: no C binary below is built or run for them (a worktree without the vendor NDK
 # cannot build render_host, and pkg_rows needs none). Add a name only after checking its script starts no $(BUILD) binary.
 TEST_PY_ONLY := patina_upcore lha_prestart dist_name_len icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr rig_warn_stale_build rig_softreset
-TEST_BINS := $(BUILD)/vttest_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host $(BUILD)/ca_host
+TEST_BINS := $(BUILD)/vttest_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host $(BUILD)/ca_host $(BUILD)/cband_host
 # the icon rows import fontTools: they run in the repo .venv like the icon generators (VENV_PY, below)
 test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -n "$(ONLY)" ] && [ -z "$(filter $(ONLY),$(TEST_ONLY_NAMES))" ] && ! ./$(BUILD)/vttest_host --has $(ONLY); then echo "[ERROR] make test: no suite named $(ONLY)"; exit 2; fi
@@ -276,6 +277,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = updiff ]; then ./$(BUILD)/updiff_stack_drv; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = render ]; then ./$(BUILD)/render_host; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ca ]; then ./$(BUILD)/ca_host; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = cband ]; then ./$(BUILD)/cband_host; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = upgetty ]; then ./$(BUILD)/upgetty_host; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = fonts ]; then $(MAKE) --no-print-directory jbmono && $(TEST_PY) tests/test_dist_fonts.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = dopus_filetype ]; then $(TEST_PY) tests/test_dopus_filetype.py; fi
@@ -435,6 +437,11 @@ $(BUILD)/render_host: $(HOST_HDR) render/aa_ink.h render/pic_pens.h render/pen_m
 $(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h render/pen_rule.h
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_ca.c
+
+# copper/cband.c with the copied piccopper.c (pcpValid) for ONLY=cband
+$(BUILD)/cband_host: tests/test_cband.c copper/cband.c copper/cband.h copper/piccopper.c copper/piccopper.h
+	@mkdir -p $(BUILD)
+	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_cband.c
 
 # the copies in copper/ match their sources at the recorded commits (tools/check_copies.sh)
 .PHONY: check-copies
