@@ -109,8 +109,8 @@ static void send(ca_win *c)
     if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c, 0);
 }
 
-/* shortcut: the worker reads a row while its task may be writing it; a torn row shows one look and the task's
-   ca_commit sends it again. A per-row copy under the lock if that is ever seen */
+/* shortcut: the worker reads a row while its task may be writing it; a torn row shows one look and the
+   row's next dirty mark sends it again. A per-row copy under the lock if that is ever seen */
 static void __saveds worker_main(void)
 {
     UWORD pass = 0;
@@ -210,8 +210,6 @@ void ca_scroll(ca_win *c, WORD top, WORD bottom, WORD n)
     ca_shift(c->row + top, (WORD)(bottom - top), n);
     c->dirty = 1;
 }
-
-void ca_commit(ca_win *c) { (void)c; }   /* dirty is set by ca_row/ca_scroll/ca_geometry; the worker looks every pass */
 
 WORD ca_active(const ca_win *c) { return c->on; }
 

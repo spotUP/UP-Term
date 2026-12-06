@@ -408,7 +408,8 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 VTTEST_HOST_SRC := handler/brk.c $(ENGINE) $(RENDER) $(SHELL_CORE) $(TTY) $(DEVICE_CORE) $(PROC_CORE) $(CONF) $(SPLITS) config/keymap.c $(PATINA_MOVED)/config/cxdesc.c config/amconf_core.c config/amconf_keys.c config/win_core.c handler/keymap_act.c handler/upmru.c $(TERMURL) $(PREFS_CORE) $(ICONSPEC) $(ZMODEM) $(TELNET) demo/updemo.c $(VIEW_CORE) $(CLAUDE_CORE) $(TESTS) $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/desk_core.c $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c
 VTTEST_HOST_OBJ := $(patsubst %.c,$(BUILD)/host-obj/%.o,$(VTTEST_HOST_SRC))
 
-$(VTTEST_HOST_OBJ): $(BUILD)/host-obj/%.o: %.c
+# order-only on the patina stamp: in-tree sources include moved headers, and a fresh tree has no .d files yet to say so
+$(VTTEST_HOST_OBJ): $(BUILD)/host-obj/%.o: %.c | $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(dir $@)
 	$(HOSTCC) $(HOSTCFLAGS) -DVT_COUNT_ALLOC -I$(PATINA_MOVED) -I$(CURDIR) -Itests/exec_host -I$(BUILD)/amiga -MMD -MP -c -o $@ $<
 

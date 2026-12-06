@@ -130,7 +130,6 @@ struct vr_dither {
 
 typedef struct vr_render {
     struct Window *win;
-    void *ca;              /* copper colours (ca_win, copper/ca_amiga.c), 0 off */
     struct RastPort *rp;
     struct TextFont *font;
     struct ColorMap *cm;

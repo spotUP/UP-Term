@@ -1,10 +1,42 @@
 /* The Amiga renderer; see amiga_render.h. */
 #include "amiga_render.h"
 #include "../copper/ca_amiga.h"
+#include <proto/exec.h>
 
-/* the screen row draw_rows_now draws (copper pens are per row), -1 outside it.
-   shortcut: one per handler, so two tasks drawing at once could mix rows; a field in ca_win if that is ever seen */
-static int ca_cur_y = -1;
+/* Copper colours per renderer, kept out of vr_render (con sits at its 26000-byte bound). The handler runs one
+ * process per window and they share these statics, so each slot is claimed, used and freed only by its own
+ * renderer's process: a claim or free under Forbid, a lookup needs no lock. y is the screen row draw_rows_now
+ * draws (copper pens are per row), -1 outside it.
+ * shortcut: CA_SLOTS windows with copper colours at once, the next keeps stock pens; raise it if that is seen */
+#define CA_SLOTS 8
+static struct ca_slot { const void *r; void *ca; WORD y; } ca_slots[CA_SLOTS];
+
+static struct ca_slot *ca_slot_of(const void *r)
+{
+    int i;
+    for (i = 0; i < CA_SLOTS; i++)
+        if (ca_slots[i].r == r)
+            return &ca_slots[i];
+    return 0;
+}
+static ca_win *ca_of(const void *r)
+{
+    struct ca_slot *s = ca_slot_of(r);
+    return s ? (ca_win *)s->ca : 0;
+}
+
+/* the renderer's copper colours closed and its slot freed (none: nothing) */
+static void ca_drop(const void *r)
+{
+    struct ca_slot *s = ca_slot_of(r);
+    if (!s)
+        return;
+    ca_close((ca_win *)s->ca);
+    Forbid();
+    s->r = 0;
+    s->ca = 0;
+    Permit();
+}
 #include "painter.h"
 #include "vtinput.h"
 #ifdef VTCON_PROF
@@ -405,8 +437,9 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
         c = (vt_color)cube_index(c);
     }
     c &= 0xFF;
-    if (r->ca && ca_cur_y >= 0) { /* a copper pen for this row's colour (copper ANSI colours) */
-        WORD p = ca_pen((ca_win *)r->ca, (WORD)ca_cur_y, (WORD)c);
+    if (r->copper_mode) { /* a copper pen for this row's colour (copper ANSI colours) */
+        struct ca_slot *s = ca_slot_of(r);
+        WORD p = s && s->ca && s->y >= 0 ? ca_pen((ca_win *)s->ca, s->y, (WORD)c) : -1;
         if (p >= 0)
             return (ULONG)p;
     }
@@ -531,7 +564,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
     struct DrawInfo *di;
     int i;
     r->win = win;
-    r->ca = 0;
+    ca_drop(r); /* a renderer reused without vr_free keeps no copper colours of an old window */
     r->rp = win->RPort;
     r->font = font;
     r->t = t;
@@ -853,20 +886,34 @@ void vr_set_copper(vr_render *r, int mode, int k)
     r->copper_mode = (UBYTE)(mode < 0 || mode > 2 ? 0 : mode);
     r->copper_k = (UBYTE)(k == 2 || k == 8 ? k : 4);
     /* shortcut: a pens-per-row change alone applies when the window opens again */
-    if (r->ca && !r->copper_mode) {
-        ca_close((ca_win *)r->ca);
-        r->ca = 0;
+    if (!r->copper_mode && ca_slot_of(r)) {
+        ca_drop(r);
         vr_redraw(r);
     }
-    if (r->copper_mode && !r->ca && r->win) {
+    if (r->copper_mode && !ca_slot_of(r) && r->win) {
         WORD why; /* refusals (RTG, depth, no mid-line moves) leave the stock pens; P2 shows no message */
-        r->ca = ca_open(r->win, r->copper_k, &why);
+        struct ca_slot *s;
+        Forbid();
+        s = ca_slot_of(0);
+        if (s)
+            s->r = r; /* claimed; ca stays 0 until open, so a lookup sees no colours yet */
+        Permit();
+        if (s) {
+            s->y = -1;
+            s->ca = ca_open(r->win, r->copper_k, &why);
+            if (!s->ca) {
+                Forbid();
+                s->r = 0;
+                Permit();
+            }
+        }
     }
 }
 
 int vr_copper_tick(vr_render *r)
 {
-    return r->ca && ca_flipped((ca_win *)r->ca);
+    ca_win *ca = ca_of(r);
+    return ca && ca_flipped(ca);
 }
 
 void vr_set_blend_dest(vr_render *r, int on)
@@ -888,10 +935,7 @@ void vr_set_pad_extend(vr_render *r, int on)
 void vr_free(vr_render *r)
 {
     int i;
-    if (r->ca) {
-        ca_close((ca_win *)r->ca);
-        r->ca = 0;
-    }
+    ca_drop(r);
     if (r->cm)
         for (i = 0; i < 256; i++)
             if (r->obtained[i] >= 0)
@@ -3954,7 +3998,7 @@ static int placeholder_cell(vr_render *r, const vt_cell *c, int gy, int x, int y
  * row's copper colour; cap a row's n by the stock pens it uses if the rig shows it */
 static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
 {
-    ca_win *ca = (ca_win *)r->ca;
+    ca_win *ca = ca_of(r);
     UWORD cnt[256], rgb[256];
     unsigned char exact[256];
     WORD pen0 = ca_pen0(ca), wide = 0;
@@ -3996,6 +4040,7 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     dcell dc[DCELL_MAX];
     int y, x, xe, n, nd, want_direct, tail_ok, has_img;
     ULONG tail_bg;
+    struct ca_slot *cas;
 #ifdef VTCON_PROF
     vr_pass++;
 #endif
@@ -4038,10 +4083,13 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         pad_fill(r);
         r->blank = blank;
     }
-    if (r->ca)
+    cas = ca_slot_of(r);
+    if (cas && cas->ca)
         ca_prepass(r, y0, y1, &x0, &x1);
-    for (y = y0; (ca_cur_y = y) < y1; y++) {
+    for (y = y0; y < y1; y++) {
         int ncells;
+        if (cas)
+            cas->y = (WORD)y;
         const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
         int gy = y - r->view + r->jump;
         WORD py = r->oy + y * r->ch, run_x = 0;
@@ -4289,7 +4337,8 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         }
     }
     SetSoftStyle(r->rp, 0, FSF_BOLD | FSF_UNDERLINED | FSF_ITALIC);
-    ca_cur_y = -1;
+    if (cas)
+        cas->y = -1;
 }
 
 /* A blinking cursor: ?12, or a blinking DECSCUSR shape (1, 3, 5). */
@@ -4600,8 +4649,9 @@ static void raw_scroll(vr_render *r, int top, int bottom, int n)
 static void raw_scroll_blit(vr_render *r, int top, int bottom, int n);
 static void raw_scroll_now(vr_render *r, int top, int bottom, int n)
 {
-    if (r->ca) /* the copper rows follow the text (owner V5) */
-        ca_scroll((ca_win *)r->ca, (WORD)top, (WORD)bottom, (WORD)n);
+    ca_win *ca = ca_of(r);
+    if (ca) /* the copper rows follow the text (owner V5) */
+        ca_scroll(ca, (WORD)top, (WORD)bottom, (WORD)n);
     raw_scroll_blit(r, top, bottom, n);
 }
 

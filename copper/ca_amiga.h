@@ -32,8 +32,6 @@ WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12);
 WORD ca_pen(const ca_win *c, WORD y, WORD col);
 /* rows top..bottom-1 moved up by n (down when n < 0), as the blit did; the vacated rows go blank */
 void ca_scroll(ca_win *c, WORD top, WORD bottom, WORD n);
-/* the table changed: the worker sends it to the copper on its next look (within 2 ticks) */
-void ca_commit(ca_win *c);
 /* 0 while the quiet rule has the colours off: draw with stock pens */
 WORD ca_active(const ca_win *c);
 /* 1 once after ca_active changed: the caller draws the window again */

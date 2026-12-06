@@ -1,7 +1,7 @@
 /* ca.h -- copper ANSI colours, the pure part (no vtcon or Amiga types; host tested by tests/test_ca.c): which ANSI
  * colours of a text row get the row's copper pens (ca_assign), the per-row table's scroll (ca_shift) and the
  * piccopper fragment that loads the pens per row (ca_frag). Design: thoughts/spot/copper-ansi-design.md sections 2, 4.
- * The Amiga side (ca_open, ca_geometry, ca_row, ca_scroll, ca_commit, ca_active, ca_close) is phase 2 (ca_amiga.c).
+ * The Amiga side (ca_open, ca_geometry, ca_row, ca_scroll, ca_active, ca_close) is phase 2 (ca_amiga.c).
  */
 #ifndef CA_H
 #define CA_H
