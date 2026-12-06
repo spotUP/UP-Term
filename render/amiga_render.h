@@ -24,6 +24,7 @@
 #define VR_EXACT_SLOTS 256  /* a power of two */
 #define VR_EXACT_MAX 160
 #define VR_IMG_SLOTS 512    /* image colours' pens, a power of two */
+#define VR_PIC_ALL 0x02     /* in vr_render.planar: a Super Type picture was seen here (W180): scrolls move every plane until a clear */
 #define VR_IMG_MAX 256
 
 /* A kitty picture's pens on a palette screen (render/pic_pens.h): per palette entry the screen pens a and b and
@@ -169,8 +170,7 @@ typedef struct vr_render {
      * It widens with each new pen and starts again at a full redraw.
      * blank: the text area is known to be all default background, so a
      * scroll moves nothing and is skipped. */
-    UBYTE mask, mask_on, planar, blank;
-    UBYTE pic_all;        /* W180: a Super Type picture was seen here: scrolls move every plane until a clear */
+    UBYTE mask, mask_on, planar, blank; /* planar: bit 0 a planar screen, VR_PIC_ALL bit (con sits at its 26000-byte bound) */
     UBYTE full_pass;      /* inside a draw of the whole grid on a planar screen: `seen` becomes the mask */
     UBYTE in_pass, bs_valid, bs_ok; /* a render pass is on; the default blank's style is known for it, and plain */
     UBYTE seen;           /* the pens drawn since that pass began */

@@ -580,7 +580,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
      * otherwise every plane counts as used */
     r->mask = 0xFF;
     r->mask_on = 0;
-    r->blank = r->was_blank = r->pic_all = 0;
+    r->blank = r->was_blank = 0; /* VR_PIC_ALL goes with the planar store below */
     r->full_pass = 0;
     r->in_pass = r->bs_valid = r->bs_ok = 0;
     r->seen = 0;
@@ -1383,9 +1383,9 @@ void vr_mask_begin(vr_render *r)
     if (!r->win || !r->planar)
         return;
     /* W180 option A (owner): the follower exits soon after text reaches the picture, its pixels stay; so a
-     * window that saw it once scrolls every plane until it is cleared (pic_all) */
-    if (!r->pic_all && r->mask != 0xFF)
-        r->pic_all = (UBYTE)picture_port();
+     * window that saw it once scrolls every plane until it is cleared (VR_PIC_ALL) */
+    if (!(r->planar & VR_PIC_ALL) && r->mask != 0xFF && picture_port())
+        r->planar |= VR_PIC_ALL;
     r->mask_on = 1;
     SetWriteMask(r->rp, r->mask);
 }
@@ -4377,13 +4377,13 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     }
     r->pad_dirty = r->pad_extend; /* W-T14: the strips follow these cells (pad_flush) */
     r->was_blank = 0;
-    if (r->pic_all) {
+    if (r->planar & VR_PIC_ALL) {
         /* the window cleared (form feed, ESC[2J, ESC c): no picture to move any more. The engine damages only
          * the rows that changed, so the grid itself says it, looked at only while a picture was seen */
         for (y = 0; y < r->rows && !vt_row_used(r->t, y); y++)
             ;
         if (y >= r->rows)
-            r->pic_all = 0;
+            r->planar &= (UBYTE)~VR_PIC_ALL;
     }
     if (r->full_pass) {
         r->full_pass = 0;
@@ -4618,7 +4618,7 @@ void vr_redraw(vr_render *r)
         blank_look(r);
         fill(r, left, top, ax1, ay1, r->bg_ink);
         r->mask = (UBYTE)(r->bg_ink & VR_INK_RGB ? 0xFF : r->bg_ink);
-        r->pic_all = 0; /* every plane filled: the picture is gone */
+        r->planar &= (UBYTE)~VR_PIC_ALL; /* every plane filled: the picture is gone */
         r->pad_ink = r->bg_ink;
         r->blank = (UBYTE)!r->view; /* blank until the rows below draw something */
     }
@@ -4762,8 +4762,8 @@ static void raw_scroll_blit(vr_render *r, int top, int bottom, int n)
          * (W180, rig 33: planes 3-7 left behind). No picture: the text's
          * planes only, as fast as before. */
         UBYTE m = r->rp->Mask;
-        if (m != 0xFF && r->pic_all)
-            SetWriteMask(r->rp, 0xFF); /* the picture's planes are unknown: all of them (pic_all, vr_mask_begin) */
+        if (m != 0xFF && (r->planar & VR_PIC_ALL))
+            SetWriteMask(r->rp, 0xFF); /* the picture's planes are unknown: all of them (VR_PIC_ALL, vr_mask_begin) */
         SetBPen(r->rp, ink_pen(r, r->bg_ink, 1));
         ScrollRaster(r->rp, 0, dy, r->ox, r->oy + top * r->ch, r->ox + vis_cols(r) * r->cw - 1,
                      r->oy + bottom * r->ch - 1);

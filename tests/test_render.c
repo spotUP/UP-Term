@@ -1266,9 +1266,9 @@ static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
         pass("\x1b[1;1H"); /* a pass with no scroll: the next one is not a jump scroll */
         pass(buf);
         CHECK((gf_pixel(x, on ? y - 2 * rn.ch : y) & 0x80) != 0);
-        CHECK(rn.pic_all == on);
+        CHECK(!!(rn.planar & VR_PIC_ALL) == on);
         pass("\x1b[2J"); /* cleared: plain scrolls again */
-        CHECK(rn.pic_all == 0);
+        CHECK(!(rn.planar & VR_PIC_ALL));
         close_term();
     }
     planar_depth = 0;
