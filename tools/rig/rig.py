@@ -335,6 +335,8 @@ def kit_shadow_src(name):
         return USERLAND_SRC / name.split("/", 1)[1]
     if kitset.addon_src(ROOT, name, paths.UPTERM_ROOT):    # C:Claude, C:amiga-pi come from their own build (kitset.ADDONS)
         return kitset.addon_src(ROOT, name, paths.UPTERM_ROOT)
+    if name == "vtcon-handler":                             # the CPU's build: .000 on --a500
+        return built_handler()
     return (ROOT / "dist" if name in a1200_drift.DIST_SOURCES else build_amiga()) / name
 
 
@@ -2162,6 +2164,9 @@ def program_pairs(vtc, built):
     files = {f.name: f for f in built.iterdir() if f.is_file()}
     # the Patina programs come from the pinned Patina build, not build/amiga (patina split S8-c)
     files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    # --a500: VTC:vtcon-handler is the 68000 build (built_handler); the 68020 one fails its startup there
+    if A500 and "vtcon-handler" in files:
+        files["vtcon-handler"] = built_handler()
     for name, f in sorted(files.items()):
         pairs += [(f, vtc / name), (f, vtc / paths.UPTERM_DRAWER / "bin" / name)]
     # the dist's userland in the UP-Term drawer's bin too: the boot's shadow copies it only into what UP-Term:
