@@ -291,6 +291,13 @@ struct vt_term {
      * All scrolls of one write become one blit; the dirty spans move with
      * the rows, so after flush() the pixels equal the grid. */
     int pend_n, pend_top, pend_bot;
+    /* W180 vt_set_keep_pixels: the screen holds pixels no cell draws (a
+     * picture another program put in the window): every scroll moves the
+     * pixels (cb.scroll), never redrawn from the cells instead */
+    int keep_pixels;
+    /* the pending scroll's rows are all drawn again at the flush anyway: the renderer is told only when it
+     * keeps pixels by then (the frame-paced host learns of a picture after the write, before the flush) */
+    int pend_soft;
 
     char title[VT_STR_MAX];
     char title_dflt[VT_STR_MAX]; /* the host's open title (vt_set_title): RIS's */
@@ -906,9 +913,9 @@ static void flush(vt_term *t)
     int y, y0;
     colors_tell(t); /* the pens first: the damage below is drawn with them */
     if (t->pend_n) {
-        int n = t->pend_n;
-        t->pend_n = 0;
-        if (t->cb.scroll)
+        int n = t->pend_n, soft = t->pend_soft;
+        t->pend_n = t->pend_soft = 0;
+        if (t->cb.scroll && (!soft || t->keep_pixels))
             t->cb.scroll(t->user, t->pend_top, t->pend_bot, n);
     }
     if (!t->dirty)
@@ -1058,7 +1065,12 @@ static void damage_rows(vt_term *t, int y0, int y1);
  * time (conbench insdel-line, 9.5 ms a pair on the stock rig; S1). */
 static void pend_drop(vt_term *t)
 {
-    t->pend_n = 0;
+    int n = t->pend_n;
+    t->pend_n = t->pend_soft = 0;
+    if (t->keep_pixels) {
+        t->cb.scroll(t->user, t->pend_top, t->pend_bot, n); /* the picture moves with its rows now (W180) */
+        return;
+    }
     damage_rows(t, t->pend_top, t->pend_bot);
 }
 /* the test in place, the call only when the pending scroll goes (a pending
@@ -1079,16 +1091,26 @@ static void pend_scroll(vt_term *t, int top, int bot, int n)
         damage_rows(t, top, bot); /* no blitting renderer: redraw the region */
         return;
     }
-    if (!t->pend_n && top >= t->full_y0 && bot <= t->full_y1) {
+    if ((!t->pend_n || t->pend_soft) && top >= t->full_y0 && bot <= t->full_y1) {
         /* the region is drawn whole at the flush: nothing moves on screen.
          * The lines that came in are clean (scroll_up / scroll_down), and
-         * their rows are drawn whole like the others. */
+         * their rows are drawn whole like the others. The scroll is still
+         * remembered (pend_soft), for a renderer that keeps pixels by the
+         * flush: a picture seen only at the next frame missed every scroll
+         * of the burst before it (W180: 40 Echo lines in one frame). */
         if (n > 0)
             damage_rows(t, bot - n < top ? top : bot - n, bot);
         else
             damage_rows(t, top, top - n > bot ? bot : top - n);
+        t->pend_top = top;
+        t->pend_bot = bot;
+        t->pend_n += n;
+        if (t->pend_n > h || -t->pend_n > h)
+            t->pend_n = t->pend_n > 0 ? h : -h;
+        t->pend_soft = 1;
         return;
     }
+    t->pend_soft = 0; /* (a soft one's region is drawn whole, so this branch is not reached with it; were it, one blit too many is harmless) */
     /* the rows' dirty spans went with their lines (vt_line.dx0), the rows
      * that came in start clean (scroll_up / scroll_down) */
     if (n > 0) {
@@ -1102,7 +1124,10 @@ static void pend_scroll(vt_term *t, int top, int bot, int n)
     t->pend_bot = bot;
     t->pend_n += n;
     if (t->pend_n >= h || -t->pend_n >= h) {
-        t->pend_n = 0; /* everything moved out: redraw instead of blitting */
+        /* everything moved out: redraw instead of blitting -- but a kept picture moves out too, in one blit of
+         * the whole region (pend_soft: only when the renderer keeps pixels at the flush) */
+        t->pend_n = t->pend_n > 0 ? h : -h;
+        t->pend_soft = 1;
         damage_rows(t, top, bot);
     }
 }
@@ -8834,4 +8859,10 @@ int vt_encode_paste(const vt_term *t, int end, vt_u8 *out)
     for (i = 0; s[i]; i++)
         out[i] = (vt_u8)s[i];
     return i;
+}
+
+void vt_set_keep_pixels(vt_term *t, int on)
+{
+    if (t)
+        t->keep_pixels = on ? 1 : 0;
 }

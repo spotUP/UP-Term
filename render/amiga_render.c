@@ -580,7 +580,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
      * otherwise every plane counts as used */
     r->mask = 0xFF;
     r->mask_on = 0;
-    r->blank = r->was_blank = 0;
+    r->blank = r->was_blank = 0; /* VR_PIC_ALL goes with the planar store below */
     r->full_pass = 0;
     r->in_pass = r->bs_valid = r->bs_ok = 0;
     r->seen = 0;
@@ -1351,6 +1351,19 @@ static void all_planes(vr_render *r)
     SetWriteMask(r->rp, 0xFF);
 }
 
+/* W180: Super Type's picture follower holds this public port while it follows a picture (vtcon-only name,
+ * kept out of the shared piccopper.h copies). */
+#define PCP_PICTURE_PORT "SuperType.picture"
+
+static int picture_port(void)
+{
+    struct MsgPort *p;
+    Forbid();
+    p = FindPort((STRPTR)PCP_PICTURE_PORT);
+    Permit();
+    return p != 0;
+}
+
 void vr_mask_begin(vr_render *r)
 {
     r->in_pass = 1;   /* one flush: what a default blank looks like is worked out once (draw_rows) */
@@ -1369,6 +1382,13 @@ void vr_mask_begin(vr_render *r)
     r->scrolled_pass = 0;
     if (!r->win || !r->planar)
         return;
+    /* W180 option A (owner): the follower exits soon after text reaches the picture, its pixels stay; so a
+     * window that saw it once scrolls every plane until it is cleared (VR_PIC_ALL) */
+    if (!(r->planar & VR_PIC_ALL) && r->mask != 0xFF && picture_port()) {
+        r->planar |= VR_PIC_ALL;
+        vt_set_keep_pixels(r->t, 1); /* the engine moves the picture's pixels on every scroll (W180) */
+        r->blank = r->was_blank = 0; /* the picture is pixels: vr_scroll must move them */
+    }
     r->mask_on = 1;
     SetWriteMask(r->rp, r->mask);
 }
@@ -4091,7 +4111,7 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     if (r->front_rp)
         r->was_blank = 0; /* composing: the back bitmap is not the window, every cell is drawn */
     if (x0 <= 0 && y0 <= 0 && x1 >= vis_cols(r) && y1 >= vis_rows(r) && !r->view) {
-        r->blank = 1; /* the whole grid again: blank unless a row draws something */
+        r->blank = !(r->planar & VR_PIC_ALL); /* the whole grid again: blank unless a row draws something or a picture is there */
         if (r->planar && r->mask_on && !r->cursor_drawn && !(tail_bg & VR_INK_RGB)) {
             /* Every cell is drawn again: afterwards the planes in use are
              * those of the pens this pass draws (r->seen), and no more --
@@ -4360,6 +4380,16 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     }
     r->pad_dirty = r->pad_extend; /* W-T14: the strips follow these cells (pad_flush) */
     r->was_blank = 0;
+    if (r->planar & VR_PIC_ALL) {
+        /* the window cleared (form feed, ESC[2J, ESC c): no picture to move any more. The engine damages only
+         * the rows that changed, so the grid itself says it, looked at only while a picture was seen */
+        for (y = 0; y < r->rows && !vt_row_used(r->t, y); y++)
+            ;
+        if (y >= r->rows) {
+            r->planar &= (UBYTE)~VR_PIC_ALL;
+            vt_set_keep_pixels(r->t, 0);
+        }
+    }
     if (r->full_pass) {
         r->full_pass = 0;
         if (!r->cpu_fail) { /* else the pens are not all seen: the pass in place sets it */
@@ -4593,6 +4623,8 @@ void vr_redraw(vr_render *r)
         blank_look(r);
         fill(r, left, top, ax1, ay1, r->bg_ink);
         r->mask = (UBYTE)(r->bg_ink & VR_INK_RGB ? 0xFF : r->bg_ink);
+        r->planar &= (UBYTE)~VR_PIC_ALL; /* every plane filled: the picture is gone */
+        vt_set_keep_pixels(r->t, 0);
         r->pad_ink = r->bg_ink;
         r->blank = (UBYTE)!r->view; /* blank until the rows below draw something */
     }
@@ -4644,7 +4676,9 @@ void vr_scroll(vr_render *r, int top, int bottom, int n)
         r->jump = 0; /* nothing on screen to keep in place */
         return; /* blank rows over blank rows: no pixel changes (CCON 1.2.4, the ROM console) */
     }
-    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass) {
+    /* a picture in the window (VR_PIC_ALL) moves exactly with the text: a jump scroll's spare rows would carry it
+     * that much too far (W180) */
+    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass && !(r->planar & VR_PIC_ALL)) {
         int h = bottom, B;
         r->scrolled_pass = 1;
         if (r->jump >= n) {
@@ -4729,9 +4763,21 @@ static void raw_scroll_blit(vr_render *r, int top, int bottom, int n)
             return;
     }
 #endif
-    SetBPen(r->rp, ink_pen(r, r->bg_ink, 1));
-    ScrollRaster(r->rp, 0, dy, r->ox, r->oy + top * r->ch, r->ox + vis_cols(r) * r->cw - 1,
-                 r->oy + bottom * r->ch - 1);
+    {
+        /* A Super Type picture in the window uses planes the text never
+         * opens: while one shows, the scroll moves (and its vacated rows
+         * clear) every plane, else the picture stays put under the text
+         * (W180, rig 33: planes 3-7 left behind). No picture: the text's
+         * planes only, as fast as before. */
+        UBYTE m = r->rp->Mask;
+        if (m != 0xFF && (r->planar & VR_PIC_ALL))
+            SetWriteMask(r->rp, 0xFF); /* the picture's planes are unknown: all of them (VR_PIC_ALL, vr_mask_begin) */
+        SetBPen(r->rp, ink_pen(r, r->bg_ink, 1));
+        ScrollRaster(r->rp, 0, dy, r->ox, r->oy + top * r->ch, r->ox + vis_cols(r) * r->cw - 1,
+                     r->oy + bottom * r->ch - 1);
+        if (r->rp->Mask != m)
+            SetWriteMask(r->rp, m);
+    }
 }
 
 /* Draw (on) or erase (off) the cursor: the cell (a block), or its two

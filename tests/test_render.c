@@ -1235,6 +1235,79 @@ static void a_dithered_frame_composed_and_drawn_in_place_has_the_same_pixels(voi
     test_npal = 0;
 }
 
+/* W180: a Super Type picture drawn into the window uses planes the text never opens (an 8-plane picture under
+ * text in pens 0-7). While one shows, a scroll moves every plane, so the picture goes up with the text; with
+ * none, the scroll writes only the text's planes, as before. The signal: the follower's port SuperType.picture (stub_picture). */
+extern int stub_picture;
+static void a_picture_in_planes_the_text_never_opens_scrolls_with_the_text(void)
+{
+    int on, x, y;
+    char buf[32];
+    for (on = 0; on < 2; on++) {
+        planar_depth = 8;
+        planar_left = 0;
+        open_term_in(0, VT_XTERM);
+        pass("\x1b[37mtext\r\n");
+        vr_redraw(&rn); /* the full pass narrows the mask to the pens seen */
+        x = rn.ox + 3;
+        y = rn.oy + 3 * rn.ch + 2;
+        SetWriteMask(rn.rp, 0x80); /* the picture: plane 7 only, as Super Type draws it */
+        SetAPen(rn.rp, 0x80);
+        RectFill(rn.rp, x, y, x, y);
+        SetWriteMask(rn.rp, 0xFF);
+        stub_picture = on;
+        snprintf(buf, sizeof(buf), "\x1b[%d;1H\n", rn.rows);
+        pass(buf); /* one line up */
+        CHECK((gf_pixel(x, on ? y - rn.ch : y) & 0x80) != 0); /* moved up with the text, or left in place */
+        CHECK((gf_pixel(x, on ? y : y - rn.ch) & 0x80) == 0);
+        /* the follower exits once text reaches the picture (port gone), its pixels stay: the window that saw it
+         * keeps moving them (owner option A) */
+        stub_picture = 0;
+        pass("\x1b[1;1H"); /* a pass with no scroll: the next one is not a jump scroll */
+        pass(buf);
+        CHECK((gf_pixel(x, on ? y - 2 * rn.ch : y) & 0x80) != 0);
+        CHECK(!!(rn.planar & VR_PIC_ALL) == on);
+        /* a write the engine used to redraw from the cells (up, down at the top, up again): the picture still
+         * goes up one row (vt_set_keep_pixels, W180 rig 42: no blit at all, the picture stayed put) */
+        snprintf(buf, sizeof(buf), "\x1b[%d;1H\n\x1b[1;1H\x1bM\x1b[%d;1H\n", rn.rows, rn.rows);
+        pass(buf);
+        CHECK((gf_pixel(x, on ? y - 3 * rn.ch : y) & 0x80) != 0);
+        pass("\x1b[2J"); /* cleared: plain scrolls again */
+        CHECK(!(rn.planar & VR_PIC_ALL));
+        close_term();
+    }
+    planar_depth = 0;
+}
+
+/* W180 run 7: the picture is the only thing in the window (a script's shell: no text drawn yet, the window
+ * counted as blank and vr_scroll moved nothing). A picture is pixels: the scroll moves it. */
+static void a_picture_in_a_window_with_no_text_scrolls_too(void)
+{
+    int x, y;
+    char buf[32];
+    planar_depth = 8;
+    planar_left = 0;
+    open_term_in(0, VT_XTERM);
+    vr_redraw(&rn); /* a full pass over an empty grid: the window is blank */
+    x = rn.ox + 3;
+    y = rn.oy + 3 * rn.ch + 2;
+    SetWriteMask(rn.rp, 0x80);
+    SetAPen(rn.rp, 0x80);
+    RectFill(rn.rp, x, y, x, y);
+    SetWriteMask(rn.rp, 0xFF);
+    stub_picture = 1;
+    snprintf(buf, sizeof(buf), "\x1b[%d;1H\n", rn.rows);
+    pass(buf);
+    CHECK((gf_pixel(x, y - rn.ch) & 0x80) != 0);
+    CHECK((gf_pixel(x, y) & 0x80) == 0);
+    pass("\x1b[?5h\x1b[?5l"); /* the whole grid drawn again, still no text: the picture still moves */
+    pass(buf);
+    CHECK((gf_pixel(x, y - 2 * rn.ch) & 0x80) != 0);
+    stub_picture = 0;
+    close_term();
+    planar_depth = 0;
+}
+
 /* 256 pens (an 8-plane screen) and true colour are as before: no dither, each cell one pen -- the screen's own
  * nearest on the full map of 256. */
 static void screens_of_more_than_16_pens_are_not_dithered(void)
@@ -3728,6 +3801,8 @@ int main(void)
     a_dithered_cell_shows_its_colour_closer_than_the_old_single_pen();
     a_dithered_frame_composed_and_drawn_in_place_has_the_same_pixels();
     screens_of_more_than_16_pens_are_not_dithered();
+    a_picture_in_planes_the_text_never_opens_scrolls_with_the_text();
+    a_picture_in_a_window_with_no_text_scrolls_too();
     a_half_block_of_two_colours_sharing_a_pen_is_drawn_in_that_pen();
     drawing_never_touches_the_window_borders_at_an_odd_inner_width();
     the_strips_beside_the_grid_and_blank_cells_show_the_window_background();

@@ -54,3 +54,6 @@ long vo_read(void) { return 0; }
 long vo_set_aspect(void) { return 0; }
 long WaitIO(void) { return 0; }
 long WaitPort(void) { return 0; }
+/* exec FindPort: the Super Type picture follower's port (PCP_PICTURE_PORT) exists while a test says a picture shows (W180) */
+int stub_picture;
+long FindPort(void) { return stub_picture; }
