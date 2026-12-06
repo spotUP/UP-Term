@@ -89,6 +89,7 @@ static long m_take(void *u, WORD pen) { return vr_reserve_rule(m_own, m_free, m_
 static void t_pick(void)
 {
     struct map m; unsigned char out[CA_MAXK]; WORD k, p;
+    (void)vr_obtain_rule;   /* pen_rule.h's other rule: not used here */
     /* 16 colours, top pens 15, 14, 12 and 0..8 held: free 13, 11, 10, 9 -> 4 free, 3 stay for SuperType, 1 for copper */
     memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
     for (p = 0; p <= 8; p++) m.held[p] = 1;
