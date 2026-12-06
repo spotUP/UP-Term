@@ -144,8 +144,44 @@ static void aa_ink_rules(void)
     CHECK(aa_ink_shade_accept(1275, 3739, 9613));  /* the same pen at the 60% step: clearly the shade */
 }
 
+/* VTCON-16COL-PEN-GRAB: a 16-colour screen keeps VR_PEN_RESERVE entries free for SuperType's copper pens */
+static int model_free(void *u)
+{
+    int i, n = 0;
+    for (i = 0; i < MAP; i++)
+        n += !used[i];
+    return u ? n : -1; /* u 0: a deep screen, no reserve */
+}
+
+static void model_drop(void *u, long pen)
+{
+    (void)u;
+    used[pen] = 0;
+}
+
+static long reserved(void *u, unsigned long rgb, int exact)
+{
+    return vr_reserve_rule(best, model_free, model_drop, u, rgb, exact);
+}
+
+static void few_pens_keep_the_reserve_free(void)
+{
+    int few = 1;
+    workbench(MAP - VR_PEN_RESERVE - 1);                    /* one entry above the reserve */
+    CHECK(col[reserved(&few, 0xD78700, 1)] == 0xD78700);    /* still its own pen: leaves the reserve */
+    CHECK(model_free(&few) == VR_PEN_RESERVE);
+    CHECK(reserved(&few, 0x123456, 1) == -1);               /* would cut into the reserve: given back */
+    CHECK(model_free(&few) == VR_PEN_RESERVE);
+    CHECK(reserved(&few, 0xEE9900, 1) == 3);                /* a colour the map has: shared, no entry taken */
+    CHECK(reserved(&few, 0x123456, 0) >= 0 && model_free(&few) == VR_PEN_RESERVE); /* nearest: an existing pen */
+    workbench(MAP - VR_PEN_RESERVE);
+    CHECK(reserved(0, 0x123456, 1) >= 0);                   /* a deep screen: the entry is taken, as before */
+    CHECK(model_free(&few) == VR_PEN_RESERVE - 1);
+}
+
 void suite_pens(void)
 {
+    few_pens_keep_the_reserve_free();
     aa_ink_rules();
     text_pen_past_a_4_colour_screen_is_not_drawn_in_the_background();
     glyph_pen_kept_when_it_differs_or_was_asked_equal();
