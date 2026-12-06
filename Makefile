@@ -425,14 +425,14 @@ $(BUILD)/vttest_host: $(VTTEST_HOST_OBJ)
 # NDK headers and the engine's strict host build cannot share a translation unit (struct timeval).
 # Needs the NDK of `make amiga` (VTCON_NDK); the sanitizers stay on.
 # render/vtwin.c is the Amiga 32-bit code: its ULONG <-> pointer casts get the two -Wno flags below
-RENDER_HOST_SRC := tests/test_render.c tests/render_host/gfx_fake.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c tests/harness.c $(ENGINE) render/glyphmap.c render/unifont.c render/emoji.c render/painter.c render/vtinput.c render/ttf.c render/vtwin.c render/fontpair.c render/sbar.c handler/clipfmt.c handler/be32.c tests/render_host/vtwin_stubs.c
+RENDER_HOST_SRC := tests/test_render.c tests/render_host/gfx_fake.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c tests/harness.c $(ENGINE) render/glyphmap.c render/unifont.c render/emoji.c render/painter.c render/vtinput.c render/ttf.c render/vtwin.c render/fontpair.c render/sbar.c handler/clipfmt.c handler/be32.c tests/render_host/vtwin_stubs.c copper/ca.c tests/render_host/ca_stubs.c
 $(BUILD)/render_host: $(HOST_HDR) render/aa_ink.h render/pic_pens.h render/pen_match.h render/aa_ink_rule.h tests/render_host/gfx_fake.h tests/render_host/proto/*.h $(RENDER_HOST_SRC)
 	@mkdir -p $(BUILD)
 	@test -d $(VTCON_NDK) || { echo "[ERROR] the NDK headers are missing: unpack NDK3.2R4 to $(VTCON_NDK) (see make amiga)"; exit 1; }
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-pointer-to-int-cast -Wno-int-to-void-pointer-cast -O1 -g -fsanitize=address,undefined -Itests -Itests/render_host -I$(VTCON_NDK) -DAMIGA_STDC_C99 -DVR_HOST_TEST -o $@ $(RENDER_HOST_SRC)
 
 # copper/ca.c with the copied piccopper.c (pcpValid) for ONLY=ca
-$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h
+$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h render/pen_rule.h
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_ca.c
 
@@ -863,7 +863,7 @@ HANDLER_HDR := $(KEYMAP_DEFAULT_INC) handler/keymap_act.h config/keymap.h config
                handler/clip.h handler/clipfmt.h handler/lineedit.h handler/le_fns.h handler/complete.h handler/complete_core.h handler/histfile.h claude/histline.h claude/json.h claude/datadir.h claude/sys.h claude/datadir_amiga.h handler/brk.h handler/ttyown.h handler/closeeof.h handler/slash.h handler/winspec.h handler/screenreq.h handler/wbpark.h handler/screennotify.h handler/menu_ids.h handler/vtcon_packets.h tty/ldisc.h device/upc_public.h config/upconf.h config/termurl.h config/upassign.h \
                handler/tabprog.h handler/waitset.h demo/updemo.h prefs/prefs_core.h shell/sh_path.h config/amconf_core.h config/amconf_dos.h handler/tabslot.h handler/menu_def.h render/layout.h
 
-amiga: $(BUILD)/amiga/vtengine-$(CPU).o $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/up-console.device $(BUILD)/amiga/UPConsole $(BUILD)/amiga/pty-handler $(BUILD)/amiga/reach $(BUILD)/amiga/vtshow $(BUILD)/amiga/winbox $(BUILD)/amiga/sizewatch $(BUILD)/amiga/breakport $(BUILD)/amiga/ttyprobe $(BUILD)/amiga/dsrtime $(BUILD)/amiga/dripens $(BUILD)/amiga/wasabikey $(BUILD)/amiga/tcpprobe $(BUILD)/amiga/Reboot $(BUILD)/amiga/WBPath $(BUILD)/amiga/UPBigVol $(BUILD)/amiga/UPDemo $(BUILD)/amiga/cellbench $(BUILD)/amiga/wprobe $(BUILD)/amiga/phaseprobe $(BUILD)/amiga/engbench $(BUILD)/amiga/ptytest $(BUILD)/amiga/ixkill $(BUILD)/amiga/vsh $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/upprefs $(BUILD)/amiga/upicon $(BUILD)/amiga/upupdate $(BUILD)/amiga/upsame $(BUILD)/amiga/sz $(BUILD)/amiga/rz $(BUILD)/amiga/upgetty $(BUILD)/amiga/UPTerm $(BUILD)/amiga/Agent $(BUILD)/amiga/uptelnet $(BUILD)/amiga/hl $(BUILD)/amiga/mdv $(BUILD)/amiga/icat $(BUILD)/amiga/ps $(BUILD)/amiga/top $(BUILD)/amiga/Claude $(BUILD)/amiga/scrprobe
+amiga: $(BUILD)/amiga/vtengine-$(CPU).o $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/vtcon-handler.000 $(BUILD)/amiga/up-console.device $(BUILD)/amiga/UPConsole $(BUILD)/amiga/pty-handler $(BUILD)/amiga/reach $(BUILD)/amiga/vtshow $(BUILD)/amiga/winbox $(BUILD)/amiga/sizewatch $(BUILD)/amiga/breakport $(BUILD)/amiga/ttyprobe $(BUILD)/amiga/dsrtime $(BUILD)/amiga/dripens $(BUILD)/amiga/wasabikey $(BUILD)/amiga/tcpprobe $(BUILD)/amiga/Reboot $(BUILD)/amiga/WBPath $(BUILD)/amiga/UPBigVol $(BUILD)/amiga/UPDemo $(BUILD)/amiga/cellbench $(BUILD)/amiga/wprobe $(BUILD)/amiga/phaseprobe $(BUILD)/amiga/engbench $(BUILD)/amiga/ptytest $(BUILD)/amiga/ixkill $(BUILD)/amiga/vsh $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/upprefs $(BUILD)/amiga/upicon $(BUILD)/amiga/upupdate $(BUILD)/amiga/upsame $(BUILD)/amiga/sz $(BUILD)/amiga/rz $(BUILD)/amiga/upgetty $(BUILD)/amiga/UPTerm $(BUILD)/amiga/Agent $(BUILD)/amiga/uptelnet $(BUILD)/amiga/hl $(BUILD)/amiga/mdv $(BUILD)/amiga/icat $(BUILD)/amiga/ps $(BUILD)/amiga/top $(BUILD)/amiga/Claude $(BUILD)/amiga/scrprobe
 
 # hl and mdv: the portable view/ core and the AmigaDOS side (no ixemul).
 # vbcc warns (153, 65) on the (void) parameter casts, as for vsh.
@@ -1526,7 +1526,7 @@ $(BUILD)/amiga/up-console.device: device/upcon_rom.s $(DEVICE_SRC) $(DEVICE_HDR)
 	$(VC) -c -o $(BUILD)/amiga/devobj/sbar.o render/sbar.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/amiga_render.o render/amiga_render.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/ca.o copper/ca.c
-	$(VC) -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
+	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/piccopper.o copper/piccopper.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/painter.o render/painter.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/pens_amiga.o render/pens_amiga.c
@@ -1689,96 +1689,111 @@ $(BUILD)/amiga/vtengine-$(CPU).o: $(ENGINE) $(ENGINE_INC) engine/vtengine.h engi
 # "UP-Term build" in $VER, tools/test_build_stamp.py): the last
 # flags are read while make parses, and a difference forces the link (a
 # stamp file's mtime could equal the binary's to the second and be ignored).
+# Where this handler build goes: the 68020 one by default; vtcon-handler.000 (below) runs this make again
+# with CPU=68000 and its own object directory (H000: no BFINS painter, the C one; handler_start.s without
+# the 68020 guard).
+HOBJ ?= $(BUILD)/amiga/obj
+HOUT ?= $(BUILD)/amiga/vtcon-handler
+HFLAGS_FILE ?= $(BUILD)/amiga/handler.flags
+H000 := $(filter 68000,$(CPU))
 HANDLER_FLAGS := DEBUG=$(DEBUG) SERIAL=$(SERIAL) PROF=$(PROF) CPU=$(CPU) DIRECT=$(DIRECT) BUILD=$(GITREV)
-HANDLER_FLAGS_OLD := $(shell cat $(BUILD)/amiga/handler.flags 2>/dev/null)
+HANDLER_FLAGS_OLD := $(shell cat $(HFLAGS_FILE) 2>/dev/null)
 ifneq ($(HANDLER_FLAGS),$(HANDLER_FLAGS_OLD))
 HANDLER_FORCE := FORCE
 endif
 FORCE:
 
-$(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA_PIN)/src/.stamp $(HANDLER_FORCE)
-	@mkdir -p $(BUILD)/amiga/obj
-	@echo '$(HANDLER_FLAGS)' > $(BUILD)/amiga/handler.flags
-	$(VC) $(if $(DEBUG),-DVTCON_DEBUG) $(if $(SERIAL),-DVTCON_SERIAL) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -DVTCON_BUILD=$(subst -,_,$(GITREV)) -I$(BUILD)/amiga -c -o $(BUILD)/amiga/obj/handler.o handler/vtcon_handler.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -DVT_ASM -c -o $(BUILD)/amiga/obj/vtengine.o $(ENGINE)
-	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/vtengine_68k.o $(ENGINE_68K)
-	$(VC) $(if $(DIRECT),-DVTCON_DIRECT) $(if $(PROF),-DVTCON_PROF) -DVR_ASM -c -o $(BUILD)/amiga/obj/amiga_render.o render/amiga_render.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ca.o copper/ca.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ca_amiga.o copper/ca_amiga.c
-	$(VC) -c -o $(BUILD)/amiga/obj/piccopper.o copper/piccopper.c
-	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/amiga_render_68k.o render/amiga_render_68k.s
-	$(VC) -DVP_ASM -c -o $(BUILD)/amiga/obj/painter.o render/painter.c
-	$(VC) -c -o $(BUILD)/amiga/obj/pens_amiga.o render/pens_amiga.c
-	$(VC) -c -o $(BUILD)/amiga/obj/aa_ink.o render/aa_ink.c
-	vasmm68k_mot -quiet -Fhunk -m68020 -o $(BUILD)/amiga/obj/painter_68k.o render/painter_68k.s
-	$(VC) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/vtwin.o render/vtwin.c
-	$(VC) -c -o $(BUILD)/amiga/obj/vtmusic.o render/vtmusic.c
-	$(VC) -c -o $(BUILD)/amiga/obj/vtinput.o render/vtinput.c
-	$(VC) -c -o $(BUILD)/amiga/obj/sbar.o render/sbar.c
-	$(VC) -c -o $(BUILD)/amiga/obj/layout.o render/layout.c
-	$(VC) -c -o $(BUILD)/amiga/obj/splits_state.o $(SPLITS)
-	$(VC) -c -o $(BUILD)/amiga/obj/sbar_gad.o handler/sbar_gad.c
-	$(VC) -c -o $(BUILD)/amiga/obj/glyphmap.o render/glyphmap.c
-	$(VC) -c -o $(BUILD)/amiga/obj/unifont.o render/unifont.c
-	$(VC) -c -o $(BUILD)/amiga/obj/emoji.o render/emoji.c
-	$(VC) -c -o $(BUILD)/amiga/obj/fontpair.o render/fontpair.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/outline.o render/outline.c
-	$(VC) -c -o $(BUILD)/amiga/obj/otag.o render/otag.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ttf.o render/ttf.c
-	$(VC) -c -o $(BUILD)/amiga/obj/clip.o handler/clip.c
-	$(VC) -c -o $(BUILD)/amiga/obj/clipfmt.o handler/clipfmt.c
-	$(VC) -c -o $(BUILD)/amiga/obj/be32.o handler/be32.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/lineedit.o handler/lineedit.c
-	$(VC) -c -o $(BUILD)/amiga/obj/complete.o handler/complete.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/histfile.o handler/histfile.c
-	$(VC) -c -o $(BUILD)/amiga/obj/hd_histline.o claude/histline.c
-	$(VC) -c -o $(BUILD)/amiga/obj/hd_json.o claude/json.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/hd_datadir.o claude/datadir.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/hd_path.o claude/path.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/hd_util.o claude/util.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/hd_datadir_amiga.o claude/datadir_amiga.c
-	$(VC) -c -o $(BUILD)/amiga/obj/complete_core.o handler/complete_core.c
-	$(VC) -c -o $(BUILD)/amiga/obj/sh_path.o shell/sh_path.c
-	$(VC) -c -o $(BUILD)/amiga/obj/kcmode.o handler/kcmode.c
-	$(VC) -c -o $(BUILD)/amiga/obj/prefs_asl.o prefs/prefs_asl.c
-	$(VC) -c -o $(BUILD)/amiga/obj/brk.o handler/brk.c
-	$(VC) -c -o $(BUILD)/amiga/obj/waitset.o handler/waitset.c
-	$(VC) -c -o $(BUILD)/amiga/obj/slash.o handler/slash.c
-	$(VC) -c -o $(BUILD)/amiga/obj/keymap_act.o handler/keymap_act.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upmru.o handler/upmru.c
-	$(VC) -c -o $(BUILD)/amiga/obj/keymap.o config/keymap.c
-	$(VC) -c -o $(BUILD)/amiga/obj/win_core.o config/win_core.c
-	$(VC) -c -o $(BUILD)/amiga/obj/keymap_load.o config/keymap_load.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upactive.o handler/upactive.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upreq.o handler/upreq.c
-	$(VC) -c -o $(BUILD)/amiga/obj/frontscr.o handler/frontscr.c
-	$(VC) -c -o $(BUILD)/amiga/obj/pubscr.o handler/pubscr.c
-	$(VC) -c -o $(BUILD)/amiga/obj/pubscr_core.o handler/pubscr_core.c
-	$(VC) -c -o $(BUILD)/amiga/obj/winspec.o handler/winspec.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ldisc.o tty/ldisc.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upconf.o config/upconf.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upconf_rows.o config/upconf_rows.c
-	$(VC) -c -o $(BUILD)/amiga/obj/termurl.o $(TERMURL)
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/prefs_core.o prefs/prefs_core.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/settings_def.o prefs/settings_def.c
-	$(VC) -c -o $(BUILD)/amiga/obj/amconf_keys.o config/amconf_keys.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/amconf_core.o config/amconf_core.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/amconf_dos.o config/amconf_dos.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/prefs_dos.o prefs/prefs_dos.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/ripxfer.o handler/ripxfer.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/hd_zmodem.o zm/zmodem.c
-	$(VC) -DDLSAVE_DOS -c -o $(BUILD)/amiga/obj/dlsave.o handler/dlsave.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/ripglue.o handler/ripglue.c
-	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/handler_start.o handler/handler_start.s
-	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(BUILD)/amiga/obj/handler_start.o $(BUILD)/amiga/obj/handler.o \
-	  $(BUILD)/amiga/obj/vtengine.o $(BUILD)/amiga/obj/vtengine_68k.o $(BUILD)/amiga/obj/amiga_render.o $(BUILD)/amiga/obj/ca.o $(BUILD)/amiga/obj/ca_amiga.o $(BUILD)/amiga/obj/piccopper.o $(BUILD)/amiga/obj/amiga_render_68k.o $(BUILD)/amiga/obj/painter.o $(BUILD)/amiga/obj/pens_amiga.o $(BUILD)/amiga/obj/aa_ink.o $(BUILD)/amiga/obj/painter_68k.o $(BUILD)/amiga/obj/vtwin.o $(BUILD)/amiga/obj/vtmusic.o $(BUILD)/amiga/obj/vtinput.o $(BUILD)/amiga/obj/sbar.o $(BUILD)/amiga/obj/layout.o $(BUILD)/amiga/obj/splits_state.o $(BUILD)/amiga/obj/sbar_gad.o $(BUILD)/amiga/obj/glyphmap.o $(BUILD)/amiga/obj/unifont.o $(BUILD)/amiga/obj/emoji.o \
-	  $(BUILD)/amiga/obj/outline.o $(BUILD)/amiga/obj/otag.o $(BUILD)/amiga/obj/ttf.o $(BUILD)/amiga/obj/fontpair.o \
-	  $(BUILD)/amiga/obj/clip.o $(BUILD)/amiga/obj/clipfmt.o $(BUILD)/amiga/obj/be32.o $(BUILD)/amiga/obj/lineedit.o $(BUILD)/amiga/obj/kcmode.o $(BUILD)/amiga/obj/complete.o $(BUILD)/amiga/obj/complete_core.o $(BUILD)/amiga/obj/sh_path.o \
-	  $(BUILD)/amiga/obj/brk.o $(BUILD)/amiga/obj/waitset.o $(BUILD)/amiga/obj/slash.o $(BUILD)/amiga/obj/keymap_act.o $(BUILD)/amiga/obj/upmru.o $(BUILD)/amiga/obj/keymap.o $(BUILD)/amiga/obj/win_core.o $(BUILD)/amiga/obj/keymap_load.o $(BUILD)/amiga/obj/upactive.o $(BUILD)/amiga/obj/upreq.o $(BUILD)/amiga/obj/frontscr.o $(BUILD)/amiga/obj/pubscr.o $(BUILD)/amiga/obj/pubscr_core.o $(BUILD)/amiga/obj/winspec.o $(BUILD)/amiga/obj/ldisc.o $(BUILD)/amiga/obj/upconf.o $(BUILD)/amiga/obj/upconf_rows.o $(BUILD)/amiga/obj/termurl.o \
-	  $(BUILD)/amiga/obj/prefs_core.o $(BUILD)/amiga/obj/settings_def.o $(BUILD)/amiga/obj/amconf_keys.o $(BUILD)/amiga/obj/amconf_core.o $(BUILD)/amiga/obj/amconf_dos.o $(BUILD)/amiga/obj/prefs_dos.o $(BUILD)/amiga/obj/prefs_asl.o \
-	  $(BUILD)/amiga/obj/histfile.o $(BUILD)/amiga/obj/hd_histline.o $(BUILD)/amiga/obj/hd_json.o $(BUILD)/amiga/obj/hd_datadir.o $(BUILD)/amiga/obj/hd_path.o $(BUILD)/amiga/obj/hd_util.o $(BUILD)/amiga/obj/hd_datadir_amiga.o \
-	  $(BUILD)/amiga/obj/ripxfer.o $(BUILD)/amiga/obj/hd_zmodem.o $(BUILD)/amiga/obj/dlsave.o $(BUILD)/amiga/obj/ripglue.o \
+$(HOUT): $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA_PIN)/src/.stamp $(HANDLER_FORCE)
+	@mkdir -p $(HOBJ)
+	@echo '$(HANDLER_FLAGS)' > $(HFLAGS_FILE)
+	$(VC) $(if $(DEBUG),-DVTCON_DEBUG) $(if $(SERIAL),-DVTCON_SERIAL) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -DVTCON_BUILD=$(subst -,_,$(GITREV)) -I$(BUILD)/amiga -c -o $(HOBJ)/handler.o handler/vtcon_handler.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -DVT_ASM -c -o $(HOBJ)/vtengine.o $(ENGINE)
+	vasmm68k_mot -quiet -Fhunk -o $(HOBJ)/vtengine_68k.o $(ENGINE_68K)
+	$(VC) $(if $(DIRECT),-DVTCON_DIRECT) $(if $(PROF),-DVTCON_PROF) -DVR_ASM -c -o $(HOBJ)/amiga_render.o render/amiga_render.c
+	$(VC) -c -o $(HOBJ)/ca.o copper/ca.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ca_amiga.o copper/ca_amiga.c
+	$(VC) -c -o $(HOBJ)/piccopper.o copper/piccopper.c
+	vasmm68k_mot -quiet -Fhunk -o $(HOBJ)/amiga_render_68k.o render/amiga_render_68k.s
+	$(VC) $(if $(H000),,-DVP_ASM) -c -o $(HOBJ)/painter.o render/painter.c
+	$(VC) -c -o $(HOBJ)/pens_amiga.o render/pens_amiga.c
+	$(VC) -c -o $(HOBJ)/aa_ink.o render/aa_ink.c
+	$(if $(H000),,vasmm68k_mot -quiet -Fhunk -m68020 -o $(HOBJ)/painter_68k.o render/painter_68k.s)
+	$(VC) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/vtwin.o render/vtwin.c
+	$(VC) -c -o $(HOBJ)/vtmusic.o render/vtmusic.c
+	$(VC) -c -o $(HOBJ)/vtinput.o render/vtinput.c
+	$(VC) -c -o $(HOBJ)/sbar.o render/sbar.c
+	$(VC) -c -o $(HOBJ)/layout.o render/layout.c
+	$(VC) -c -o $(HOBJ)/splits_state.o $(SPLITS)
+	$(VC) -c -o $(HOBJ)/sbar_gad.o handler/sbar_gad.c
+	$(VC) -c -o $(HOBJ)/glyphmap.o render/glyphmap.c
+	$(VC) -c -o $(HOBJ)/unifont.o render/unifont.c
+	$(VC) -c -o $(HOBJ)/emoji.o render/emoji.c
+	$(VC) -c -o $(HOBJ)/fontpair.o render/fontpair.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/outline.o render/outline.c
+	$(VC) -c -o $(HOBJ)/otag.o render/otag.c
+	$(VC) -c -o $(HOBJ)/ttf.o render/ttf.c
+	$(VC) -c -o $(HOBJ)/clip.o handler/clip.c
+	$(VC) -c -o $(HOBJ)/clipfmt.o handler/clipfmt.c
+	$(VC) -c -o $(HOBJ)/be32.o handler/be32.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/lineedit.o handler/lineedit.c
+	$(VC) -c -o $(HOBJ)/complete.o handler/complete.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/histfile.o handler/histfile.c
+	$(VC) -c -o $(HOBJ)/hd_histline.o claude/histline.c
+	$(VC) -c -o $(HOBJ)/hd_json.o claude/json.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/hd_datadir.o claude/datadir.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/hd_path.o claude/path.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/hd_util.o claude/util.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -dontwarn=153,65 -c -o $(HOBJ)/hd_datadir_amiga.o claude/datadir_amiga.c
+	$(VC) -c -o $(HOBJ)/complete_core.o handler/complete_core.c
+	$(VC) -c -o $(HOBJ)/sh_path.o shell/sh_path.c
+	$(VC) -c -o $(HOBJ)/kcmode.o handler/kcmode.c
+	$(VC) -c -o $(HOBJ)/prefs_asl.o prefs/prefs_asl.c
+	$(VC) -c -o $(HOBJ)/brk.o handler/brk.c
+	$(VC) -c -o $(HOBJ)/waitset.o handler/waitset.c
+	$(VC) -c -o $(HOBJ)/slash.o handler/slash.c
+	$(VC) -c -o $(HOBJ)/keymap_act.o handler/keymap_act.c
+	$(VC) -c -o $(HOBJ)/upmru.o handler/upmru.c
+	$(VC) -c -o $(HOBJ)/keymap.o config/keymap.c
+	$(VC) -c -o $(HOBJ)/win_core.o config/win_core.c
+	$(VC) -c -o $(HOBJ)/keymap_load.o config/keymap_load.c
+	$(VC) -c -o $(HOBJ)/upactive.o handler/upactive.c
+	$(VC) -c -o $(HOBJ)/upreq.o handler/upreq.c
+	$(VC) -c -o $(HOBJ)/frontscr.o handler/frontscr.c
+	$(VC) -c -o $(HOBJ)/pubscr.o handler/pubscr.c
+	$(VC) -c -o $(HOBJ)/pubscr_core.o handler/pubscr_core.c
+	$(VC) -c -o $(HOBJ)/winspec.o handler/winspec.c
+	$(VC) -c -o $(HOBJ)/ldisc.o tty/ldisc.c
+	$(VC) -c -o $(HOBJ)/upconf.o config/upconf.c
+	$(VC) -c -o $(HOBJ)/upconf_rows.o config/upconf_rows.c
+	$(VC) -c -o $(HOBJ)/termurl.o $(TERMURL)
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/prefs_core.o prefs/prefs_core.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/settings_def.o prefs/settings_def.c
+	$(VC) -c -o $(HOBJ)/amconf_keys.o config/amconf_keys.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/amconf_core.o config/amconf_core.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/amconf_dos.o config/amconf_dos.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/prefs_dos.o prefs/prefs_dos.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ripxfer.o handler/ripxfer.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/hd_zmodem.o zm/zmodem.c
+	$(VC) -DDLSAVE_DOS -c -o $(HOBJ)/dlsave.o handler/dlsave.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ripglue.o handler/ripglue.c
+	vasmm68k_mot -quiet -Fhunk $(if $(H000),-DCPU000=1) -o $(HOBJ)/handler_start.o handler/handler_start.s
+	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(HOBJ)/handler_start.o $(HOBJ)/handler.o \
+	  $(HOBJ)/vtengine.o $(HOBJ)/vtengine_68k.o $(HOBJ)/amiga_render.o $(HOBJ)/ca.o $(HOBJ)/ca_amiga.o $(HOBJ)/piccopper.o $(HOBJ)/amiga_render_68k.o $(HOBJ)/painter.o $(HOBJ)/pens_amiga.o $(HOBJ)/aa_ink.o $(if $(H000),,$(HOBJ)/painter_68k.o) $(HOBJ)/vtwin.o $(HOBJ)/vtmusic.o $(HOBJ)/vtinput.o $(HOBJ)/sbar.o $(HOBJ)/layout.o $(HOBJ)/splits_state.o $(HOBJ)/sbar_gad.o $(HOBJ)/glyphmap.o $(HOBJ)/unifont.o $(HOBJ)/emoji.o \
+	  $(HOBJ)/outline.o $(HOBJ)/otag.o $(HOBJ)/ttf.o $(HOBJ)/fontpair.o \
+	  $(HOBJ)/clip.o $(HOBJ)/clipfmt.o $(HOBJ)/be32.o $(HOBJ)/lineedit.o $(HOBJ)/kcmode.o $(HOBJ)/complete.o $(HOBJ)/complete_core.o $(HOBJ)/sh_path.o \
+	  $(HOBJ)/brk.o $(HOBJ)/waitset.o $(HOBJ)/slash.o $(HOBJ)/keymap_act.o $(HOBJ)/upmru.o $(HOBJ)/keymap.o $(HOBJ)/win_core.o $(HOBJ)/keymap_load.o $(HOBJ)/upactive.o $(HOBJ)/upreq.o $(HOBJ)/frontscr.o $(HOBJ)/pubscr.o $(HOBJ)/pubscr_core.o $(HOBJ)/winspec.o $(HOBJ)/ldisc.o $(HOBJ)/upconf.o $(HOBJ)/upconf_rows.o $(HOBJ)/termurl.o \
+	  $(HOBJ)/prefs_core.o $(HOBJ)/settings_def.o $(HOBJ)/amconf_keys.o $(HOBJ)/amconf_core.o $(HOBJ)/amconf_dos.o $(HOBJ)/prefs_dos.o $(HOBJ)/prefs_asl.o \
+	  $(HOBJ)/histfile.o $(HOBJ)/hd_histline.o $(HOBJ)/hd_json.o $(HOBJ)/hd_datadir.o $(HOBJ)/hd_path.o $(HOBJ)/hd_util.o $(HOBJ)/hd_datadir_amiga.o \
+	  $(HOBJ)/ripxfer.o $(HOBJ)/hd_zmodem.o $(HOBJ)/dlsave.o $(HOBJ)/ripglue.o \
 	  -L$(VBCC_PREFIX)/targets/m68k-amigaos/lib -lvc -lamiga
+
+# The 68000/68010 build of the handler (XCON-68000-HANDLER): the same objects with -cpu=68000. The
+# sub-make decides what is stale; install.dos and rig.py --a500 put it in place of L:vtcon-handler.
+# (only in the outer make: in the sub-make $(HOUT) is this file and the rule above builds it)
+ifeq ($(H000),)
+$(BUILD)/amiga/vtcon-handler.000: FORCE
+	$(MAKE) --no-print-directory CPU=68000 HOBJ=$(BUILD)/amiga/obj000 HOUT=$@ HFLAGS_FILE=$(BUILD)/amiga/handler000.flags $@
+endif
 
 # PTY: (P5): pseudo-terminals on the same line discipline. No C startup:
 # handler/handler_start.s (shared with vtcon-handler) is linked first.
@@ -1893,7 +1908,7 @@ dist-base: amiga jbmono bebbossh $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-cons
 	printf 'UP-Term: double-click the icon to open a terminal with vsh.\n' > $(KIT)/Files/UP-Term
 	python3 tools/mkicon.py $(KIT)/Files/UP-Term-Prefs.info --tool "C:UP-Term-Prefs" --plain
 	printf 'UP-Term Prefs: edit the profiles in ENVARC:up-term/up-term.\n' > $(KIT)/Files/UP-Term-Prefs
-	cp $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-console.device $(BUILD)/amiga/pty-handler $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/vsh $(BUILD)/amiga/ixkill dist/XCON dist/PTY dist/IXPIPE dist/vshrc \
+	cp $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/vtcon-handler.000 $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-console.device $(BUILD)/amiga/pty-handler $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/vsh $(BUILD)/amiga/ixkill dist/XCON dist/PTY dist/IXPIPE dist/vshrc \
 	  dist/up-term.conf $(KIT)/Files/
 	mkdir -p $(KIT)/Files/themes && cp themes/*.conf themes/ATTRIBUTION.md $(KIT)/Files/themes/
 	rm -rf $(KIT)/Files/coreutils && mkdir -p $(KIT)/Files/coreutils

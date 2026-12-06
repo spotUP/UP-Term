@@ -335,6 +335,8 @@ def kit_shadow_src(name):
         return USERLAND_SRC / name.split("/", 1)[1]
     if kitset.addon_src(ROOT, name, paths.UPTERM_ROOT):    # C:Claude, C:amiga-pi come from their own build (kitset.ADDONS)
         return kitset.addon_src(ROOT, name, paths.UPTERM_ROOT)
+    if name == "vtcon-handler":                             # the CPU's build: .000 on --a500
+        return built_handler()
     return (ROOT / "dist" if name in a1200_drift.DIST_SOURCES else build_amiga()) / name
 
 
@@ -688,7 +690,19 @@ A1200 = any(f in sys.argv for f in ("--a1200", "--stock", "--exact", "--fast"))
 # --a500: a 68000 at 7 MHz, cycle-exact, for the 68000 speed (vtcon plan W7, T1 pre-check 2): amiga_model A500
 # (OCS, the model's 512 KB chip + 512 KB slow RAM) with 8 MB Zorro II fast RAM as an A590 or a sidecar gives it,
 # no FPU, no graphics card, on paths.ROM_A500 (the A500/A600/A2000 3.1, 40.63) unless --kick names another ROM.
-A500 = "--a500" in sys.argv
+# A later command (`rig.py install`, `wasabi` ...) has no --a500 of its own: the rig's start.args record decides, so it
+# does not refresh the 68020 handler into a running A500 rig (XCON-68000-HANDLER gap, 2026-12-06). A start uses its argv.
+def recorded_a500(argv=None, start_file=None):
+    argv = sys.argv if argv is None else argv
+    if "--a500" in argv:
+        return True
+    if argv[1:2] == ["start"]:
+        return False
+    try:
+        return "--a500" in json.loads(pathlib.Path(start_file or START_ARGS).read_text())
+    except (OSError, ValueError):
+        return False
+A500 = recorded_a500()
 # DOpus 5.104 (LoadDB, DirectoryOpus) needs a 68020: on the 68000 LoadDB raises alert #00068020 as C:LoadWB and no Workbench opens.
 NO_DOPUS = "--no-dopus" in sys.argv or A500
 if A500 and "--kick" not in sys.argv:
@@ -2162,6 +2176,9 @@ def program_pairs(vtc, built):
     files = {f.name: f for f in built.iterdir() if f.is_file()}
     # the Patina programs come from the pinned Patina build, not build/amiga (patina split S8-c)
     files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    # --a500: VTC:vtcon-handler is the 68000 build (built_handler); the 68020 one fails its startup there
+    if A500 and "vtcon-handler" in files:
+        files["vtcon-handler"] = built_handler()
     for name, f in sorted(files.items()):
         pairs += [(f, vtc / name), (f, vtc / paths.UPTERM_DRAWER / "bin" / name)]
     # the dist's userland in the UP-Term drawer's bin too: the boot's shadow copies it only into what UP-Term:
@@ -2449,7 +2466,8 @@ def merge_build():
 
 def built_handler():
     """The handler every rig run needs, from build_amiga() (this tree's, else the main checkout's)."""
-    f = build_amiga() / "vtcon-handler"
+    # --a500 (a 68000): the 68000 build; the 68020 one fails its startup there (XCON-68000-HANDLER)
+    f = build_amiga() / ("vtcon-handler.000" if A500 else "vtcon-handler")
     if not f.is_file():
         sys.exit("[ERROR] no %s: run make amiga (make worktree-ready seeds build/ from the main checkout)" % f)
     return f

@@ -7,7 +7,7 @@
 #include <proto/graphics.h>
 
 /* the screen's ObtainBestPen for pen_rule.h: exact (a free entry gets the colour) or the nearest */
-long vr_pen_best(void *u, unsigned long rgb, int exact)
+static long obp(void *u, unsigned long rgb, int exact)
 {
     static const struct TagItem exact_tags[] = {
         { OBP_Precision, (ULONG)PRECISION_EXACT },
@@ -21,6 +21,37 @@ long vr_pen_best(void *u, unsigned long rgb, int exact)
     ULONG cr = (rgb >> 16) & 0xFF, cg = (rgb >> 8) & 0xFF, cb = rgb & 0xFF;
     return ObtainBestPenA((struct ColorMap *)u, cr * 0x01010101UL, cg * 0x01010101UL, cb * 0x01010101UL,
                           (struct TagItem *)(exact ? exact_tags : near_tags));
+}
+
+/* free entries below 1 << depth on a screen of depth <= 4 (taken and given back, as tests/amiga/penprobe.c counts
+ * them); -1 for deeper screens or a map without pen sharing: no reserve there */
+int vr_pen_free(void *u)
+{
+    struct ColorMap *cm = (struct ColorMap *)u;
+    const struct ViewPort *vp = cm ? cm->cm_vp : 0;
+    UBYTE got[256];
+    int n, k = 0, n_free = 0;
+    LONG p;
+    if (!vp || !vp->RasInfo || !vp->RasInfo->BitMap || vp->RasInfo->BitMap->Depth > 4 || !cm->PalExtra)
+        return -1;
+    n = 1 << vp->RasInfo->BitMap->Depth;
+    while (k < 256 && (p = ObtainPen(cm, (ULONG)-1, 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR)) >= 0) {
+        got[k++] = (UBYTE)p;
+        n_free += p < n;
+    }
+    while (k > 0)
+        ReleasePen(cm, (ULONG)got[--k]);
+    return n_free;
+}
+
+static void drop_pen(void *u, long pen)
+{
+    ReleasePen((struct ColorMap *)u, (ULONG)pen);
+}
+
+long vr_pen_best(void *u, unsigned long rgb, int exact)
+{
+    return vr_reserve_rule(obp, vr_pen_free, drop_pen, u, rgb, exact);
 }
 
 long vr_pen_find(void *u, unsigned long rgb, int exact)

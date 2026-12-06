@@ -7,9 +7,9 @@
 #define CA_H
 #include "piccopper.h"
 
-#define CA_MAXK 8   /* the setting "Copper pens per row": 2, 4 or 8 */
+#define CA_MAXK 8   /* the setting "Copper pens" (copper-pens): 2, 4 or 8 */
 
-/* one text row: pen pen0 + i shows ANSI colour col[i] for i < n; the rest of the k pens show their stock colour */
+/* one text row: copper pen pen[i] shows ANSI colour col[i] for i < n; the rest of the k pens show their stock colour */
 struct CaRow { unsigned char n; unsigned char col[CA_MAXK]; };
 
 /* rank a row's colours: cnt[c] = the row's weight of colour c (bg cells by area, fg cells by count), exact[c] = 1 when
@@ -20,11 +20,18 @@ WORD ca_assign(const UWORD *cnt, const unsigned char *exact, WORD ncol, WORD k, 
 /* the screen scrolled n rows (n > 0: text moved up, n < 0: down): rows[i] takes rows[i + n]; vacated rows get n = 0 */
 void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
 
-/* the fragment for rows r0..r1 (row r starts on line line0 + r * rowh): every row loads all k pens from pen0, an
+/* the fragment for rows r0..r1 (row r starts on line line0 + r * rowh): every row loads all k pens pen[0..k-1], an
    assigned pen rgb[col] (12 bits), the rest stock[pen]. he > 0xe2: one set at h 0 of the row's first line (whole width).
    Else the pens load at hb and are put back (PCP_REST) at he on every line of the row. lace: h > 0 entries on even
    lines only (piccopper.h: a second wait at a passed column runs late on the field's line pair).
    e holds (r1 - r0 + 1) * rowh * 2 * k entries at most; returns the count, sorted for pcpValid */
-LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, WORD pen0,
+LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
              WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, struct PcpEnt *e);
+/* the window's copper pens (owner 2026-12-06): any free pens, not only a top run. take(u, pen) obtains pen for this
+   window alone and answers it, or -1 when another program holds it or the screen's reserve keeps it (pen_rule.h
+   vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;
+   out gets up to k of them in ascending order. 0: none free, copper off (CA_NOPENS) */
+typedef long (*ca_take_fn)(void *u, WORD pen);
+WORD ca_pick(ca_take_fn take, void *u, WORD n, WORD k, unsigned char *out);
+
 #endif

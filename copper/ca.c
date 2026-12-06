@@ -31,7 +31,7 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n)
 
 #define CENT(H, R, V, L) do { e[n].line = ln; e[n].h = (H); e[n].reg = (R); e[n].val = (V); e[n++].lo = (L); } while (0)
 
-LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, WORD pen0,
+LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
              WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, struct PcpEnt *e)
 {
     LONG n = 0;
@@ -43,12 +43,23 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
             ln = (WORD)(line0 + r * rowh + y);
             if (he <= 0xe2 && lace && (ln & 1)) continue;
             for (p = 0; p < k; p++)
-                CENT(he > 0xe2 ? 0 : hb, (UWORD)(0x180 + 2 * (pen0 + p)),
-                     (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen0 + p]) & 0xfff), 0);
+                CENT(he > 0xe2 ? 0 : hb, (UWORD)(0x180 + 2 * pen[p]),
+                     (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
             if (he <= 0xe2)
-                for (p = 0; p < k; p++) CENT(he, (UWORD)(0x180 + 2 * (pen0 + p)), 0, PCP_REST);
+                for (p = 0; p < k; p++) CENT(he, (UWORD)(0x180 + 2 * pen[p]), 0, PCP_REST);
         }
     }
     return n;
 }
 #undef CENT
+
+WORD ca_pick(ca_take_fn take, void *u, WORD n, WORD k, unsigned char *out)
+{
+    WORD got = 0, p;
+    unsigned char t;
+    if (k > CA_MAXK) k = CA_MAXK;
+    for (p = (WORD)(n - 1); p > 0 && got < k; p--)
+        if (take(u, p) >= 0) out[got++] = (unsigned char)p;
+    for (p = 0; p < got / 2; p++) { t = out[p]; out[p] = out[got - 1 - p]; out[got - 1 - p] = t; }   /* ascending: ca_frag's registers per line */
+    return got;
+}

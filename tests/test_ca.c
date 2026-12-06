@@ -5,6 +5,7 @@
 #define PCP_HOST
 #include "../copper/piccopper.c"
 #include "../copper/ca.c"
+#include "../render/pen_rule.h"
 
 static int fails;
 static void check(int ok, const char *what) { if (!ok) { fails++; printf("[ERROR] %s\n", what); } }
@@ -45,27 +46,111 @@ static struct PcpEnt e[2 * 8 * 8 * 4 * 2];
 static void t_frag(void)
 {
     UWORD rgb[16], stock[32]; struct CaRow rows[4]; UWORD cnt[16] = {0}; LONG n; WORD i, k;
+    static const unsigned char pen[8] = {8, 9, 10, 11, 12, 13, 14, 15}, gap[2] = {3, 13};
     for (i = 0; i < 16; i++) rgb[i] = (UWORD)(0x111 * (i & 15));
     for (i = 0; i < 32; i++) stock[i] = 0x0f0;
     cnt[2] = 9; cnt[5] = 4; cnt[11] = 30;
     for (i = 0; i < 4; i++) ca_assign(cnt, 0, 16, 4, rows + i);
     rows[2].n = 0;
     for (k = 2; k <= 8; k *= 2) {
-        n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, 8, k, rgb, stock, 0, e);
+        n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, pen, k, rgb, stock, 0, e);
         check(n == 4 * k && pcpValid(e, n), "ca_frag: whole width, one set per row, valid");
         check(e[0].h == 0 && e[0].line == 44 && e[0].reg == 0x190 && e[0].val == rgb[11], "ca_frag: first pen, heaviest colour");
         check(e[2 * k + 0].val == 0x0f0, "ca_frag: an unassigned row puts the stock colour back");
-        n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, 8, k, rgb, stock, 0, e);
+        n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, e);
         check(n == 4 * 8 * 2 * k && pcpValid(e, n), "ca_frag: window, load at hb and PCP_REST at he on every line, valid");
-        n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, 8, k, rgb, stock, 1, e);
+        n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, e);
         check(n > 0 && pcpValid(e, n), "ca_frag: lace, valid");
         for (i = 0; i < n; i++) check(!(e[i].line & 1), "ca_frag: lace keeps h > 0 entries on even lines");
     }
+    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, e);
+    check(n > 0 && pcpValid(e, n) && e[0].reg == 0x186 && e[1].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
+}
+
+/* a colour map model: held[p] = another program has pen p; depth > 4 has no reserve (vr_pen_free answers -1) */
+struct map { int n, depth; unsigned char held[32]; };
+static long m_own(void *u, unsigned long pen, int exact)
+{
+    struct map *m = u;
+    if (pen >= (unsigned long)m->n || m->held[pen]) return -1;
+    m->held[pen] = 1;
+    return (long)pen;
+}
+static int m_free(void *u)
+{
+    struct map *m = u; int p, f = 0;
+    if (m->depth > 4) return -1;
+    for (p = 0; p < m->n; p++) f += !m->held[p];
+    return f;
+}
+static void m_drop(void *u, long pen) { ((struct map *)u)->held[pen] = 0; }
+static long m_take(void *u, WORD pen) { return vr_reserve_rule(m_own, m_free, m_drop, u, (unsigned long)pen, 1); }
+
+static void t_pick(void)
+{
+    struct map m; unsigned char out[CA_MAXK]; WORD k, p;
+    (void)vr_obtain_rule;   /* pen_rule.h's other rule: not used here */
+    /* 16 colours, top pens 15, 14, 12 and 0..8 held: free 13, 11, 10, 9 -> 4 free, 3 stay for SuperType, 1 for copper */
+    memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
+    for (p = 0; p <= 8; p++) m.held[p] = 1;
+    m.held[15] = m.held[14] = m.held[12] = 1;
+    k = ca_pick(m_take, &m, 16, 4, out);
+    check(k == 1 && out[0] == 13, "ca_pick: top pens held, takes the free pen 13 below them");
+    check(m_free(&m) == VR_PEN_RESERVE, "ca_pick: 16 colours keep VR_PEN_RESERVE entries free");
+    /* 32 colours (no reserve), held 31, 29, 28, 26: non-contiguous 30, 27, 25, 24 ascending */
+    memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
+    m.held[31] = m.held[29] = m.held[28] = m.held[26] = 1;
+    k = ca_pick(m_take, &m, 32, 4, out);
+    check(k == 4 && out[0] == 24 && out[1] == 25 && out[2] == 27 && out[3] == 30, "ca_pick: any free pens, not contiguous, ascending");
+    /* 8 colours, only 3 free: all reserved for SuperType -> 0, copper off (CA_NOPENS) */
+    memset(&m, 0, sizeof m); m.n = 8; m.depth = 3;
+    for (p = 0; p < 5; p++) m.held[p] = 1;
+    k = ca_pick(m_take, &m, 8, 4, out);
+    check(k == 0 && m_free(&m) == 3, "ca_pick: no pen past the reserve gives 0, nothing kept");
+    /* every pen held: 0 */
+    memset(m.held, 1, sizeof m.held);
+    check(ca_pick(m_take, &m, 8, 4, out) == 0, "ca_pick: all pens held gives 0");
+    /* pen 0 is never taken */
+    memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
+    for (p = 1; p < 32; p++) m.held[p] = 1;
+    check(ca_pick(m_take, &m, 32, 4, out) == 0, "ca_pick: pen 0 (background) is never a copper pen");
+}
+
+/* the renderer's ANSI pen grab (pens_amiga.c vr_pen_best): any free entry, under the same reserve */
+static long m_any(void *u, unsigned long rgb, int exact)
+{
+    struct map *m = u; long p;
+    (void)rgb; (void)exact;
+    for (p = 1; p < m->n; p++)
+        if (!m->held[p]) { m->held[p] = 1; return p; }
+    return -1;
+}
+static int m_ansi(struct map *m, long *got)
+{
+    int n = 0; long p;
+    while (n < 16 && (p = vr_reserve_rule(m_any, m_free, m_drop, m, 0, 1)) >= 0) got[n++] = p;
+    return n;
+}
+
+/* rig 42: copper switched on in a window whose renderer already took its ANSI pens down to the reserve was refused
+   ("no free pens"). amiga_render.c vr_set_copper gives the renderer's pens back before ca_open */
+static void t_order(void)
+{
+    struct map m; unsigned char out[CA_MAXK]; long got[16]; WORD p; int i, n;
+    memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
+    for (p = 0; p < 8; p++) m.held[p] = 1;                       /* 8 free, as penprobe counted */
+    n = m_ansi(&m, got);
+    check(n == 5 && m_free(&m) == VR_PEN_RESERVE, "order: the renderer alone stops at VR_PEN_RESERVE free");
+    check(ca_pick(m_take, &m, 16, 4, out) == 0, "order: copper after the renderer's pens gets none");
+    for (i = 0; i < n; i++) m_drop(&m, got[i]);                    /* vr_palette_changed */
+    check(ca_pick(m_take, &m, 16, 4, out) == 4, "order: renderer's pens given back first, copper gets 4 of 8 free");
+    m_ansi(&m, got);
+    check(m_free(&m) == VR_PEN_RESERVE, "order: renderer and copper both active, VR_PEN_RESERVE stay free");
 }
 
 int main(void)
 {
-    t_assign(); t_shift(); t_frag();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_order();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }
