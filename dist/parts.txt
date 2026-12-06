@@ -38,6 +38,7 @@ system          Files/up-term.conf
 system          Files/upkg.conf
 system          Files/vsh
 system          Files/vtcon-handler
+system          Files/vtcon-handler.000
 copy-coreutils  Files/coreutils/bin     bin
 -               Files/coreutils
 copy-userland   Files/userland/bin      bin
