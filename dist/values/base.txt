@@ -3,5 +3,5 @@
 VARDIR=$updest/var
 VARWHAT=UP-Term:var (Claude and amiga-pi sessions and history)
 RECORDPRE=record-legacy.dos
-# the base picks vtcon-handler.000 itself on a 68000 or 68010 (install.dos, ENV:UPTOPTCPU68000): the shared 68020 check lets it pass
-CPU68000=YES
+# owner 2026-12-06 (A500-UNINSTALL-68000): the base refuses a 68000 or 68010 in the shared 68020 check, before any write
+CPU68000=NO
