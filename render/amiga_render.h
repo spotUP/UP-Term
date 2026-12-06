@@ -345,6 +345,10 @@ int vr_copper_why(const vr_render *r);
 int vr_copper_news(vr_render *r);
 /* 1 once after the copper colours went off or came back (quiet rule): the caller redraws the window (owner V6) */
 int vr_copper_tick(vr_render *r);
+/* 1 while the copper colours are open but not showing (the worker's quiet rule has not let them on yet): only the
+ * frame clock calls vr_copper_tick, so the caller keeps it running (a window written once and left idle, e.g.
+ * `Type >XCON:`, never took its copper pens otherwise) */
+int vr_copper_waiting(const vr_render *r);
 
 /* R4, the profile's `outline-antialias`: an outline glyph from UP-Term's
  * own TrueType engine drawn with its coverage (on, the default): blended

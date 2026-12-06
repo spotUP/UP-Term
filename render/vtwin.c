@@ -707,6 +707,9 @@ ULONG vtwin_tick(vtwin *w)
             frame_start(w); /* that frame ended a flash or a blink phase */
         if (w->t && vr_copper_tick(&w->r))
             vr_redraw(&w->r); /* the copper colours went off or came back: every cell takes its pen again */
+        if (w->t && vr_copper_waiting(&w->r))
+            frame_start(w); /* shortcut: an idle frame per tick while copper waits (off-screen, covered: forever, like a
+                               blinking cursor); a signal from the copper worker would let the clock stop */
         anim_kick(w); /* output may have started an animation, a pause may have ended */
     }
     if (w->anim_busy && CheckIO((struct IORequest *)w->anim)) {
