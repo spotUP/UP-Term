@@ -43,6 +43,19 @@ static void t_shift(void)
 
 static struct PcpEnt e[2 * 8 * 8 * 4 * 2];
 
+/* what the screen shows: the colour register reg holds at (line, h) once the copper ran pcpMerge's list of e alone,
+   from stock (the merged list's restores included) */
+static struct PcpEnt mo[4 * 2 * 8 * 8 * 4 * 2];
+static UWORD shown(const struct PcpEnt *f, LONG fn, const UWORD *stock, UWORD reg, WORD line, UWORD h)
+{
+    struct PcpFrag fr; LONG i, m; UWORD v = stock[(reg - 0x180) / 2];
+    fr.e = (struct PcpEnt *)f; fr.n = fn; fr.cls = PCP_CLS_CONSOLE;
+    m = pcpMerge(&fr, 1, stock, 0, 1, mo, (LONG)(sizeof mo / sizeof *mo), 0);
+    for (i = 0; i < m && (mo[i].line < line || (mo[i].line == line && mo[i].h <= h)); i++)
+        if (mo[i].reg == reg) v = mo[i].val & 0xfff;
+    return v;
+}
+
 static void t_frag(void)
 {
     UWORD rgb[16], stock[32]; struct CaRow rows[4]; UWORD cnt[16] = {0}; LONG n; WORD i, k;
@@ -54,9 +67,9 @@ static void t_frag(void)
     rows[2].n = 0;
     for (k = 2; k <= 8; k *= 2) {
         n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, pen, k, rgb, stock, 0, 0, e);
-        check(n == 4 * k && pcpValid(e, n), "ca_frag: whole width, one set per row, valid");
+        check(n == 4 * 8 * k && pcpValid(e, n), "ca_frag: whole width, one set per line at h 0, valid");
         check(e[0].h == 0 && e[0].line == 44 && e[0].reg == 0x190 && e[0].val == rgb[11], "ca_frag: first pen, heaviest colour");
-        check(e[2 * k + 0].val == 0x0f0, "ca_frag: an unassigned row puts the stock colour back");
+        check(e[2 * 8 * k + 0].val == 0x0f0, "ca_frag: an unassigned row puts the stock colour back");
         n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, 0, e);
         check(n == 4 * 8 * 2 * k && pcpValid(e, n), "ca_frag: window, load at hb and PCP_REST at he on every line, valid");
         n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, 0, e);
@@ -68,12 +81,27 @@ static void t_frag(void)
     /* aga256 artefacts: held pens loaded at hb with a put-back on every line overran the line's copper time on hires
        8 planes and the loads landed 20+ columns late (first cells and a stripe in stock colours) */
     n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, e);
-    check(n == 4 * 2 && pcpValid(e, n), "ca_frag: held pens, one set per row and no per-line put-back");
-    for (i = 0; i < n; i++) check(e[i].h == 0 && !e[i].lo && (e[i].line - 44) % 8 == 0, "ca_frag: held pens load at h 0 of the row's first line");
+    check(n == 4 * 8 * 2 && pcpValid(e, n), "ca_frag: held pens, one set per line and no put-back");
+    for (i = 0; i < n; i++) check(e[i].h == 0 && !e[i].lo, "ca_frag: held pens load at h 0");
     n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, gap, 2, rgb, stock, 1, 1, e);
-    check(n == 4 * 1 + 14 * 2 && pcpValid(e, n), "ca_frag: one held, one borrowed pen, lace, valid");
+    check(n == 28 * 1 + 14 * 2 && pcpValid(e, n), "ca_frag: one held, one borrowed pen, lace, valid");
     for (i = 0; i < n; i++) check(e[i].reg == 0x186 ? e[i].h == 0 : (e[i].h > 0 && !(e[i].line & 1)), "ca_frag: the borrowed pen keeps its span, even lines");
-    check(n > 0 && pcpValid(e, n) && e[0].reg == 0x186 && e[1].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
+    /* aga256 first-cell pens (rig 44, e86b8258): held pens set at h 0 of the row's first line only; the merge puts
+       stock back at h 0 of the next line, so lines 1..7 of every cell drawn with a held pen showed the pen's stock grey */
+    {
+        static const WORD l0[2] = {44, 45};
+        WORD l, y, r, ok = 1;
+        for (l = 0; l < 2; l++)
+            for (k = 0; k <= 1; k++) {   /* k 0: both pens held, 1: pen 3 held, pen 13 borrowed */
+                n = ca_frag(rows, 0, 3, l0[l], 8, 0x40, 0xc0, gap, 2, rgb, stock, l, k ? 1 : 3, e);
+                for (r = 0; r < 4; r++)
+                    for (y = 0; y < 8; y++)
+                        for (i = 0; i < 2 && !(l && ((l0[l] + y) & 1)); i++)   /* lace: an odd line runs as its even pair's field line */
+                            ok &= shown(e, n, stock, (UWORD)(0x180 + 2 * gap[i]), (WORD)(l0[l] + r * 8 + y), 0x80)
+                                  == (i < rows[r].n ? rgb[rows[r].col[i]] : stock[gap[i]]);
+            }
+        check(ok, "ca_frag: every line of a row shows its copper colours mid-row (held and borrowed, lace too)");
+    }
 }
 
 /* a colour map model: held[p] = another program has pen p; depth > 4 has no reserve (vr_pen_free answers -1) */

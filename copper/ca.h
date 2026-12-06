@@ -22,7 +22,8 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
 
 /* the fragment for rows r0..r1 (row r starts on line line0 + r * rowh): every row loads all k pens pen[0..k-1], an
    assigned pen rgb[col] (12 bits), the rest stock[pen]. Held pens (bit i of held: pen[i] obtained exclusive, ca_pick)
-   and every pen when he > 0xe2: one set at h 0 of the row's first line (whole width; nothing else draws with them).
+   and every pen when he > 0xe2: set at h 0 of every line of the row, no put-back (nothing else draws with them; the
+   merge gives a register back to stock at h 0 of the next line, so a set on the first line only left lines 1.. grey).
    Borrowed pens load at hb and are put back (PCP_REST) at he on every line of the row: on AGA a put-back of a 24-bit
    stock colour is 4 MOVEs, and on hires 8 planes a run per held pen spilled into the next line and the loads landed
    20+ columns late (aga256 artefacts 2026-12-06). lace: h > 0 entries on even lines only (piccopper.h: a second wait
