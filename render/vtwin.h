@@ -143,6 +143,8 @@ typedef struct vtwin {
     ULONG anim_wait;             /* the interval of the animation request in flight (us) */
     unsigned char image_animation;       /* profile image-animation (default on): the frame clock plays kitty animations */
     unsigned char copper;        /* profile copper-colours: 0 off, 1 rows (default), 2 rows+plane */
+    unsigned char scroll_pages;  /* profile scroll-mode = pages: a flood past the window's height jumps a page (0: every line scrolls through, default); bytes keep con under its size bound */
+    unsigned char pad_extend;    /* profile padding-color = extend (W-T14): the strips beside the grid take the edge cells' colour */
     ULONG prof_anim;              /* K36 PROF: EClock ticks drawing frames that switched an animation */
     ULONG prof_render, prof_frames; /* EClock ticks drawing, and render passes (the handler's PROF=1) */
     ULONG prof_part[8]; /* 0 rows, 1 scroll, 2 cursor pass whole, 3 vt_feed, 4 mask, 5 cursor off, 6 cursor on */
@@ -151,8 +153,6 @@ typedef struct vtwin {
     int blend_dest;              /* profile outline-blend-dest: antialiased edges blend with the pen under the pixel on a dithered cell (1, default) */
     int outline_aa;              /* profile outline-antialias: outline glyphs drawn smoothed (1, default) */
     int dither;                  /* profile dither (W-T9): few-pen screens dither colours no pen shows closely (1, default) */
-    int scroll_pages;            /* profile scroll-mode = pages: a flood past the window's height jumps a page (0: every line scrolls through, default) */
-    int pad_extend;              /* profile padding-color = extend (W-T14): the strips beside the grid take the edge cells' colour */
     int amiga_keys;              /* profile amiga-keys: Shift+Left / Right send Home / End (vt_set_amiga_keys) */
     int backspace_bs;            /* profile backspace = bs: Backspace sends ^H (vt_set_backspace_bs) */          /* PROF=1: of the drawing, damaged rows / scrolls / cursor and mask */
     long sync_held;              /* microseconds a ?2026 update has been held back */
