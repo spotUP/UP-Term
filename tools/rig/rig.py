@@ -17,9 +17,11 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   3.x image, no wasabid; `ami.py exec` goes through the BOOTX: mailbox (start_ks13);
                   --fast: the CPU at the host's speed; --os32: AmigaOS 3.2 -- the 3.2.3 ROM
                   and the owner's 3.2 install as DH0:, ledger T3;
-                  --openmui <dir>: <dir>/Libs/muimaster.library + Libs/mui/* go into this rig's LIBS: (VTC:ixp6)
-                  before the first boot, so patina-gui/patina-menu open OpenMUI, not MUI 3.8; exits non-zero when
-                  <dir> has no Libs/muimaster.library;
+                  --openmui <dir>: <dir>/Libs/* (muimaster.library, MUI|mui/*, OpenMUI/*; <dir> may be the folder
+                  OpenMUI-*.lha unpacks to) go into this rig's LIBS: (VTC:ixp6) before the first boot, so
+                  patina-gui/patina-menu open OpenMUI, not MUI 3.8; Prefs/OpenMUI goes to SYS:Prefs; exits non-zero
+                  when <dir> has no Libs/muimaster.library; --openmui-extras <dir>: the OpenMUI-Extras folder
+                  (Libs/*, Themes into ENVARC:OpenMUI/Themes[/Old], ENVARC:UP-MCC and ENV:UP-MCC);
                   --ro: DH0: read-only, stalls on writes;
                   --kick <file>: another Kickstart ROM for this boot;
                   --serial <path>: the serial port to that path, not serial.log;
@@ -556,6 +558,25 @@ EndIf
 SOLIDWIN_UP_BLOCK = user_startup.RIG_SOLIDWIN_BLOCK
 SOLIDWIN_UP_BLOCK_TEXT = ";BEGIN %s\nExecute BOOTX:solidwin-up\n;END %s\n" % (SOLIDWIN_UP_BLOCK, SOLIDWIN_UP_BLOCK)
 
+# --openmui: what stage_openmui left in VTC:openmui goes where OpenMUI's installer puts it (Prefs, themes, UP-MCC themes)
+OPENMUI_GO = """If EXISTS VTC:openmui
+  C:MakeDir >NIL: ENVARC:OpenMUI ENVARC:OpenMUI/Themes ENVARC:OpenMUI/Themes/Old ENVARC:UP-MCC ENV:UP-MCC
+  If EXISTS VTC:openmui/Prefs/OpenMUI
+    C:Copy >NIL: VTC:openmui/Prefs/OpenMUI SYS:Prefs CLONE
+  EndIf
+  If EXISTS VTC:openmui/Themes/OpenMUI
+    C:Copy >NIL: VTC:openmui/Themes/OpenMUI/#? ENVARC:OpenMUI/Themes CLONE
+  EndIf
+  If EXISTS VTC:openmui/Themes/OpenMUI/Old
+    C:Copy >NIL: VTC:openmui/Themes/OpenMUI/Old/#? ENVARC:OpenMUI/Themes/Old CLONE
+  EndIf
+  If EXISTS VTC:openmui/Themes/UP-MCC
+    C:Copy >NIL: VTC:openmui/Themes/UP-MCC/#? ENVARC:UP-MCC CLONE
+    C:Copy >NIL: VTC:openmui/Themes/UP-MCC/#? ENV:UP-MCC CLONE
+  EndIf
+  Echo >>BOOTX:boot.log "OpenMUI prefs and themes installed"
+EndIf"""
+
 GO = """FailAt 21
 Echo >>BOOTX:boot.log "go started"
 C:Wait 15
@@ -589,6 +610,7 @@ Else
     Echo >%(libs_done)s "done"
   EndIf
 EndIf
+%(openmui_go)s
 C:Assign >NIL: PTY: EXISTS DEVICES
 If WARN
   C:Mount >NIL: PTY: FROM VTC:ptymount
@@ -652,7 +674,7 @@ Run >NIL: SYS:System/RexxMast
 %(wasabid_start)s
 Echo >>BOOTX:boot.log "wasabid started"
 """ % {"wasabid_start": WASABID_START, "upterm_assign": UPTERM_ASSIGN, "patina_assets": PATINA_ASSETS_BOOT, "libs": "\n".join("    C:" + l for l in RIG_LIBS), "libs_done": RIG_LIBS_DONE,
-       "shellpath": "\n".join('    Echo >>S:Shell-Startup "%s"' % l for l in SHELL_STARTUP_PATH)}
+       "openmui_go": OPENMUI_GO, "shellpath": "\n".join('    Echo >>S:Shell-Startup "%s"' % l for l in SHELL_STARTUP_PATH)}
 # boot.log in the host drawer BOOTX: tells from the Mac how far a boot got
 # (the rig's screen is not visible from here).
 MOUNTLIST = """XCON:
@@ -716,6 +738,7 @@ if KS13 and "--kick" not in sys.argv:
 # program that fills the Overscan prefs area (Selecta Fill Screen, I566) can be seen edge to edge. Other rigs keep the crop.
 # --openmui <dir>: stage <dir>/Libs/muimaster.library + Libs/mui/* into the rig's LIBS: before boot (stage_openmui)
 OPENMUI = sys.argv[sys.argv.index("--openmui") + 1] if "--openmui" in sys.argv else ""
+OPENMUI_EXTRAS = sys.argv[sys.argv.index("--openmui-extras") + 1] if "--openmui-extras" in sys.argv else ""
 OVERSCAN = "--overscan" in sys.argv
 MAX = "--max" in sys.argv or not (A1200 or A500)
 M060 = "--060" in sys.argv or MAX
@@ -1780,7 +1803,7 @@ def setup():
         stage_amissl(RIG / "vtc", M060)
         stage_ixemul(RIG / "vtc", NOFPU)
         stage_screennotify(RIG / "vtc")
-        stage_openmui(RIG / "vtc", OPENMUI)
+        stage_openmui(RIG / "vtc", OPENMUI, OPENMUI_EXTRAS)
     # a stale build/amiga program is rebuilt here, even when VTC: already holds the same old bytes (S92-STALE-STAGE)
     with phase("setup ensure_built (stale-binary check)"):
         ensure_built([src for src, dst in program_pairs(RIG / "vtc", ROOT / "build/amiga")])
@@ -2127,40 +2150,69 @@ def stage_bootcap(boot):
     subprocess.run(["make", "-s", "build/amiga/bootcap"], cwd=ROOT, check=True)
     shutil.copyfile(ROOT / "build/amiga/bootcap", boot / "bootcap")
 
+def openmui_root(d):
+    """--openmui/--openmui-extras <dir>: the folder holding Libs/ (OpenMUI-*.lha unpacks to <x>/OpenMUI/, so <x> works too)."""
+    p = pathlib.Path(d)
+    for c in (p, p / "OpenMUI", p / "OpenMUI-Extras"):
+        if (c / "Libs").is_dir():
+            return c
+    sys.exit("rig: --openmui %s: no Libs/ there (layouts: <dir>/Libs/{muimaster.library,mui|MUI,OpenMUI}, the OpenMUI-*.lha folder)" % d)
+
 def openmui_check(d):
-    """--openmui <dir>: <dir>/Libs/muimaster.library (+ optional <dir>/Libs/mui/*), or exit with the reason."""
-    lib = pathlib.Path(d) / "Libs/muimaster.library"
+    """--openmui <dir>: <root>/Libs/muimaster.library, or exit with the reason."""
+    lib = openmui_root(d) / "Libs/muimaster.library"
     if not lib.is_file():
-        sys.exit("rig: --openmui %s: no Libs/muimaster.library there (layout: <dir>/Libs/muimaster.library, <dir>/Libs/mui/*.mui)" % d)
+        sys.exit("rig: --openmui %s: no Libs/muimaster.library there" % d)
     return lib
 
-def stage_openmui(vtc, d):
-    """--openmui <dir>: OpenMUI's muimaster.library and mui/ classes in VTC:ixp6 (first in LIBS:, RIG_LIBS), before the
-    first boot, so patina-gui and patina-menu open OpenMUI, not MUI 3.8 (the kit's install copies it in only after they
-    ran, and a loaded library cannot be flushed). This rig's VTC: only; marker ixp6/.openmui lets the next start
-    without the flag remove them again."""
-    ix, mark = vtc / "ixp6", vtc / "ixp6/.openmui"
+OPENMUI_STAGED = ("muimaster.library", "muiscreen.library", "up-mcc.library", "mui", "MUI", "OpenMUI")
+
+def stage_openmui(vtc, d, extras=""):
+    """--openmui <dir> [--openmui-extras <dir>]: OpenMUI's libraries and classes in VTC:ixp6 (first in LIBS:, RIG_LIBS, so
+    they win over the real MUI classes in DH0:MUI/Libs), before the first boot, so patina-gui and patina-menu open
+    OpenMUI, not MUI 3.8 (the kit's install copies it in only after they ran, and a loaded library cannot be flushed).
+    Libs/* of both packages are merged into ixp6; Prefs/OpenMUI and the Extras themes go to VTC:openmui, which GO
+    copies to SYS:Prefs, ENVARC:OpenMUI/Themes[/Old], ENVARC:UP-MCC and ENV:UP-MCC (OPENMUI_GO). This rig's VTC: only;
+    marker ixp6/.openmui lets the next start without the flag remove them again."""
+    ix, mark, st = vtc / "ixp6", vtc / "ixp6/.openmui", vtc / "openmui"
     if not d:
         if mark.exists():
-            (ix / "muimaster.library").unlink(missing_ok=True)
-            shutil.rmtree(ix / "mui", ignore_errors=True)
-            shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
+            for n in OPENMUI_STAGED:
+                (ix / n).unlink(missing_ok=True) if (ix / n).is_file() else shutil.rmtree(ix / n, ignore_errors=True)
+            shutil.rmtree(st, ignore_errors=True)
             mark.unlink()
         return
-    lib = openmui_check(d)
+    root = openmui_root(d)
+    openmui_check(d)
     ix.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(lib, ix / "muimaster.library")
-    shutil.rmtree(ix / "mui", ignore_errors=True)
-    if (lib.parent / "mui").is_dir():
-        shutil.copytree(lib.parent / "mui", ix / "mui")
+    for n in OPENMUI_STAGED:
+        (ix / n).unlink(missing_ok=True) if (ix / n).is_file() else shutil.rmtree(ix / n, ignore_errors=True)
+    shutil.rmtree(st, ignore_errors=True)
+    roots = [root] + ([openmui_root(extras)] if extras else [])
+    for r in roots:
+        for f in sorted((r / "Libs").iterdir()):
+            if f.name.endswith(".info"):
+                continue
+            if f.is_dir():
+                shutil.copytree(f, ix / f.name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.info"))
+            else:
+                shutil.copyfile(f, ix / f.name)
     # OpenMUI loads its class files from LIBS:OpenMUI/; without them ARexx commands return rc 20
-    shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
-    if (lib.parent / "OpenMUI").is_dir():
-        shutil.copytree(lib.parent / "OpenMUI", ix / "OpenMUI")
-    else:
+    if not (ix / "OpenMUI").is_dir():
         print("rig: warning: %s has no Libs/OpenMUI (old build); ARexx commands will fail" % d)
+    if (root / "Prefs/OpenMUI").is_file():
+        (st / "Prefs").mkdir(parents=True)
+        shutil.copyfile(root / "Prefs/OpenMUI", st / "Prefs/OpenMUI")
+    if extras:
+        er = openmui_root(extras)
+        for sub in ("OpenMUI", "OpenMUI/Old", "UP-MCC"):
+            src = er / "Themes" / sub
+            for f in sorted(src.glob("*")) if src.is_dir() else []:
+                if f.is_file() and f.suffix in (".prefs", ".theme"):
+                    (st / "Themes" / sub).mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(f, st / "Themes" / sub / f.name)
     mark.write_text(str(d))
-    print("staged OpenMUI from %s into ixp6" % d)
+    print("staged OpenMUI from %s%s into ixp6" % (d, " + " + extras if extras else ""))
 
 def stage_screennotify(vtc):
     """VTC:ixp6/screennotify.library (first in LIBS:, RIG_LIBS), every start: the pinned Aminet 1.0 (`make
