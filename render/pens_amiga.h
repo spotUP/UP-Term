@@ -10,6 +10,10 @@ struct ColorMap;
  * ReleasePen(cm, pen) owed. */
 long vr_pen_obtain(struct ColorMap *cm, unsigned long rgb);
 
+/* W243: vr_pen_obtain for a colour a program set as the window's default (OSC 10/11): an exact entry of its own even
+ * out of the 16-colour reserve (pen_rule.h vr_own_rule). One ReleasePen owed per answer >= 0. */
+long vr_pen_obtain_own(struct ColorMap *cm, unsigned long rgb);
+
 /* One step of the rule, for the renderer's few-pens paths: exact 1 is that colour or -1 (OBP_FailIfBad), exact 0
  * the nearest pen. cm is the struct ColorMap. Each pen >= 0 is one ReleasePen owed. */
 long vr_pen_best(void *cm, unsigned long rgb, int exact);

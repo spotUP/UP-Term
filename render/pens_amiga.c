@@ -71,3 +71,10 @@ long vr_pen_obtain(struct ColorMap *cm, unsigned long rgb)
         return -1;
     return vr_obtain_rule(vr_pen_best, cm, rgb);
 }
+
+long vr_pen_obtain_own(struct ColorMap *cm, unsigned long rgb)
+{
+    if (!cm)
+        return -1;
+    return vr_own_rule(obp, vr_pen_best, cm, rgb);
+}

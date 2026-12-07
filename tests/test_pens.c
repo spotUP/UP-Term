@@ -179,9 +179,29 @@ static void few_pens_keep_the_reserve_free(void)
     CHECK(model_free(&few) == VR_PEN_RESERVE - 1);
 }
 
+static long raw_best(void *u, unsigned long rgb, int exact)
+{
+    (void)u;
+    return best(0, rgb, exact);
+}
+
+/* W243: a program's OSC 11 black on a 16-colour screen down to its reserve got the nearest shared pen (the dark
+ * theme's ground), so the window never turned black: the default colour takes a reserve entry of its own */
+static void program_default_colour_gets_its_own_pen_out_of_the_reserve(void)
+{
+    int few = 1;
+    workbench(MAP - VR_PEN_RESERVE);                        /* down to the reserve */
+    CHECK(col[vr_own_rule(raw_best, reserved, &few, 0x010203)] == 0x010203);
+    CHECK(model_free(&few) == VR_PEN_RESERVE - 1);
+    CHECK(reserved(&few, 0x123456, 1) == -1);               /* other colours still leave the reserve alone */
+    workbench(MAP);                                         /* a full map: the nearest, shared */
+    CHECK(vr_own_rule(raw_best, reserved, &few, 0x010203) >= 0 && model_free(&few) == 0);
+}
+
 void suite_pens(void)
 {
     few_pens_keep_the_reserve_free();
+    program_default_colour_gets_its_own_pen_out_of_the_reserve();
     aa_ink_rules();
     text_pen_past_a_4_colour_screen_is_not_drawn_in_the_background();
     glyph_pen_kept_when_it_differs_or_was_asked_equal();

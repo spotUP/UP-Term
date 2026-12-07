@@ -302,6 +302,9 @@ typedef struct vr_render {
  * then vr_redraw. */
 #define VR_KEEP 0xFFFFFFFFUL
 void vr_set_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb);
+/* W243: the defaults a program set (OSC 10/11): each an exact pen of its own while the screen has a free entry, the
+ * 16-colour reserve included, so the window and its strips show the colour asked for, not the nearest shared pen */
+void vr_set_program_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb);
 
 /* Blinking (SGR 5 slow, SGR 6 rapid, and a blinking cursor at the slow
  * rate): each phase, on or off, lasts this long. ECMA-48 (5th ed., 8.3.117):
