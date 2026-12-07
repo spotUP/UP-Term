@@ -18,6 +18,7 @@ class ExceptionWritesFailVerdict(unittest.TestCase):
         fx = mock.Mock()
         with mock.patch.object(irg, "CHAIN", False), \
              mock.patch.object(irg.ir, "kit_dir", lambda pkg: ROOT), \
+             mock.patch.object(irg.ir, "stale_kit", lambda *a: None), \
              mock.patch.object(irg, "case_packages", lambda case: ([], None)), \
              mock.patch.object(irg.verdicts, "select", lambda *a: ([("fresh-all", None)], [])), \
              mock.patch.object(irg, "rig", lambda *a: None), \

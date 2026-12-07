@@ -119,8 +119,8 @@ class BigvolPrecondition(unittest.TestCase):
         with mock.patch.object(irg.ir, "prepare"), mock.patch.object(irg.ir, "run", run), \
                 mock.patch.object(irg, "find_installer", find_installer):
             irg.run_bigvol()
-        self.assertIn("Assign >NIL: UP-Term:", calls)
-        self.assertLess(calls.index("Assign >NIL: UP-Term:"), calls.index("find_installer"))
+        self.assertIn("Assign UP-Term:", calls)
+        self.assertLess(calls.index("Assign UP-Term:"), calls.index("find_installer"))
 
 
 class Addon68000(unittest.TestCase):

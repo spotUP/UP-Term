@@ -202,12 +202,22 @@ def restore_upterm_assign(run_fn=None):
     global _UPTERM_WAS
     r = run_fn or run
     was, _UPTERM_WAS = _UPTERM_WAS, None
+    # the base Uninstall (rununinstall) leaves UP-Term: as a PATH assign to the drawer it deleted, listed as [Vol:Dir]:
+    # `Assign UP-Term: "[Vol:Dir]"` names no drawer and failed (2026-12-07 `--a500`: 6/6 PASS, then 'the UP-Term:
+    # assign is gone'). A PATH assign is made again as one; it needs no drawer.
+    if was and was[0].startswith('[') and was[0].endswith(']'):
+        r('Assign UP-Term: "%s" PATH' % was[0][1:-1])
+        require_upterm_assign(r, 'after the checks that drop it')
+        return
+    # a drawer the checks removed on purpose cannot be assigned again: it stays gone
+    if was:
+        was = [t for t in was if r('List >NIL: "%s" QUICK' % t)[0] == 0]
     if was:
         r('Assign UP-Term: "%s"' % was[0])
         for t in was[1:]:
             r('Assign UP-Term: "%s" ADD' % t)
         require_upterm_assign(r, 'after the checks that drop it')
-    elif was is not None:   # it was absent before the first drop: a check that re-assigned it leaves it absent again
+    elif was is not None:   # absent before the first drop, or its target was removed: a check that re-assigned it leaves it absent again
         r('Assign >NIL: UP-Term:')
 
 
@@ -522,9 +532,16 @@ def stale_kit(kit=None):
     sys.path.insert(0, str(ROOT / 'tools'))
     import mkmanifest
     gone = mkmanifest.absent(kit, mkmanifest.read_parts((ROOT / 'dist/parts.txt').read_text()))
-    if not gone:
-        return None
-    return "install_rig: %s lacks %s from dist/parts.txt; rebuild it with make dist-base" % (kit, ", ".join(gone[:8]))
+    if gone:
+        return "install_rig: %s lacks %s from dist/parts.txt; rebuild it with make dist-base" % (kit, ", ".join(gone[:8]))
+    # a kit built before a dist/ change runs the old scripts: a base kit of e736a75d (CPU68000=YES) let the 68000
+    # through after b5f86668 made it refuse, and every --a500 case installed the base (RIG-A500-SUITE-FIX, 2026-12-07)
+    if kit == KIT:
+        old = [n for n, b in zip(('Install', 'Files/install.dos', 'Uninstall'), assembled_scripts())
+               if not (kit / n).exists() or (kit / n).read_bytes() != b]
+        if old:
+            return "install_rig: %s has %s older than dist/; rebuild it with make dist-base" % (kit, ", ".join(old))
+    return None
 
 
 def prepare(dest, addons=()):

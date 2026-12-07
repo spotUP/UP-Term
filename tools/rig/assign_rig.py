@@ -84,7 +84,27 @@ def rig(cmd, *extra):
     and the 3.2 tree, every install check on the wrong system (2026-10-07)."""
     # UPTERM_RIG_FLAGS="--os32": the machine flags of a start (the 3.2 run of T3.6)
     flags = paths.rig_flags() if cmd == "start" else []
-    subprocess.run([sys.executable, str(ROOT / "tools/rig/rig.py"), cmd] + flags + list(extra), check=True, timeout=700)
+    run_group([sys.executable, str(ROOT / "tools/rig/rig.py"), cmd] + flags + list(extra), 700)
+
+
+def run_group(argv, timeout):
+    """subprocess.run(argv, check=True, timeout=timeout), but the child leads its own process group and a timeout
+    SIGKILLs the whole group. subprocess.run killed only rig.py itself: the `rig.py start --keep-sys` its ensure_current
+    reboot had spawned (subprocess.run, same group) lived on as an orphan and kept booting rig 43 after the caller's
+    stop (RIG-A500-DEFAULT-TIMEOUT, 2026-12-07). Detached helpers (emulator, logwatch, watchdog) have their own
+    sessions and stay: `rig.py stop` owns those. Unbuffered, so a killed child's last lines still reach the log."""
+    p = subprocess.Popen(argv, start_new_session=True, env=dict(os.environ, PYTHONUNBUFFERED="1"))
+    try:
+        rc = p.wait(timeout=timeout)
+    except BaseException:   # TimeoutExpired, KeyboardInterrupt: never leave the group running
+        try:
+            os.killpg(p.pid, 9)
+        except ProcessLookupError:
+            pass
+        p.wait()
+        raise
+    if rc:
+        raise subprocess.CalledProcessError(rc, argv)
 
 
 def fingerprint():

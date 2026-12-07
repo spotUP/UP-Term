@@ -319,7 +319,7 @@ def __getattr__(name):
             "kit_stamp": ind(KIT_STAMP_BOOT, 1), "libs": "\n".join("      C:" + l for l in RIG_LIBS), "libs_done": RIG_LIBS_DONE}
         return globals()[name]
     if name == "KIT_SHADOWS":
-        globals()[name] = [(e.vtc, e.dest, e.bak) for e in kit_entries() if e.shadow]
+        globals()[name] = [(e.vtc, e.dest, e.bak) for e in kit_entries() if e.shadow and not (A500 and e.dest in A500_NO_ADDONS)]
         return globals()[name]
     raise AttributeError(name)
 
@@ -1302,6 +1302,12 @@ def sys_hdf_skip_blocks(image):
         for icon in KIT_WBSTARTUP_ICONS:
             subprocess.run([xdf, str(image), "delete", icon], capture_output=True)   # absent: nothing to remove
 
+# RIG-A500-CLAUDE-STALE: the add-on programs (kitset.ADDONS: C:Claude, C:amiga-pi) are 68020 code whose add-ons refuse a
+# 68000 (CPU68000=NO). The master image holds C:Claude and the boot's shadow pass put the build's copy there on every
+# start, so installer_rig's addon-claude --a500 found C:Claude before the Install it checks refuses. A real 68000 never
+# has them: the --a500 clone loses them (sys_hdf_a500) and its boot does not shadow them in (KIT_SHADOWS).
+A500_NO_ADDONS = tuple(dest for _, dest, _ in kitset.ADDONS)
+
 def sys_hdf_a500(image):
     """--a500: the clone's S:User-Startup loses every UP-Term block (assign, console, device, Patina, Patina index ...)
     before it boots. The master image carries the kit's blocks, and the kit is built for the 68020 (Makefile CPU ?= 68020):
@@ -1314,6 +1320,8 @@ def sys_hdf_a500(image):
     strip_user_startup_blocks(image, "UP-Term")
     sys_hdf_strip_file_blocks(image, "S/Startup-Sequence", "UP-Term")
     xdf = shutil.which("xdftool") or str(pathlib.Path.home() / ".local/bin/xdftool")
+    for dest in A500_NO_ADDONS:   # the master's C:Claude (11 Oct single kit); KIT_SHADOWS leaves them out on --a500 too
+        subprocess.run([xdf, str(image), "delete", "C/" + dest[2:]], capture_output=True)   # absent: nothing to remove
     for icon in KIT_WBSTARTUP_ICONS:
         subprocess.run([xdf, str(image), "delete", icon], capture_output=True)   # absent: nothing to remove
     # no graphics card on the A500: the uaegfx monitor only printed "P96 needs an 68020 or better!" to the boot console
@@ -2167,6 +2175,19 @@ def stage_screennotify(vtc):
         shutil.copyfile(src, dst)
         print("refreshed ixp6/screennotify.library", dst.stat().st_size, "bytes")
 
+def pinned_patina():
+    """The Patina programs of the pinned Patina build, name -> path. A program the pin has not built yet is built
+    first (ensure_built, the Makefile's pin rule). Before, a missing pin build was skipped without a word and the rig
+    kept the old build/amiga Patina: on the --a500 rig that one has no 68000 guard, Uninstall's `Patina QUIT`
+    gurued #80000004 and every installer_rig case failed with connection refused (RIG-A500-CONNREFUSED)."""
+    missing = [paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if not (paths.PATINA_BUILD / n).is_file()]
+    if missing:
+        ensure_built(missing)
+    still = [f.name for f in missing if not f.is_file()]
+    if still:
+        print("[WARN] pinned Patina build lacks %s (%s): the rig keeps its old copies" % (", ".join(still), paths.PATINA_BUILD))
+    return {n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()}
+
 def program_pairs(vtc, built):
     """The one list of (build file, VTC: copy) pairs for the build/amiga programs: each file of `built`, in VTC: and in
     the UP-Term drawer's bin, and the dist's userland programs in that bin. build_drift (the start [WARN]) checks these pairs, and refresh_programs (install, the
@@ -2175,7 +2196,7 @@ def program_pairs(vtc, built):
     pairs = []
     files = {f.name: f for f in built.iterdir() if f.is_file()}
     # the Patina programs come from the pinned Patina build, not build/amiga (patina split S8-c)
-    files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    files.update(pinned_patina())
     # --a500: VTC:vtcon-handler is the 68000 build (built_handler); the 68020 one fails its startup there
     if A500 and "vtcon-handler" in files:
         files["vtcon-handler"] = built_handler()
@@ -2443,7 +2464,7 @@ def merge_build():
     global _MERGED_BUILD
     mine, main = ROOT / "build/amiga", paths.MAIN_CHECKOUT / "build/amiga"
     # the Patina programs come from the pinned Patina build, never build/amiga (patina split S8-c)
-    pin = {n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()}
+    pin = pinned_patina()
     own = {f.name for f in mine.iterdir() if f.is_file()} if mine.is_dir() else set()
     theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own and f.name not in pin] \
         if main.is_dir() and main.resolve() != mine.resolve() else []
@@ -2694,7 +2715,10 @@ def boot_frozen(text, since_change, elapsed):
     library's reset), so that phase only has the cap."""
     if elapsed >= BOOT_CAP:
         return True
-    return "go started" in text and "wasabid started" not in text and since_change >= BOOT_STALL
+    # only a LAST line "wasabid started" means status() answers next poll: since RIG-GO-EARLY wasabid starts before the kit
+    # blocks, and a boot stuck after it waited the whole BOOT_CAP (longer than assign_rig's 700 s) (RIG-A500-DEFAULT-TIMEOUT)
+    last = text.strip().splitlines()[-1] if text.strip() else ""
+    return "go started" in text and not last.startswith("wasabid started") and since_change >= BOOT_STALL
 
 
 def stale_base(root, fetch=True):
@@ -3018,7 +3042,10 @@ def _start(retries):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     t0 = time.time()
     phase_note("emulator-launch", t_launch, t0)
-    seen, changed, noted = "", t0, t0
+    # the stall and cap clocks run on time.monotonic(): it stops while the Mac sleeps, as the emulator does. On wall time a
+    # lid-closed A500 boot passed BOOT_CAP during the sleep and was killed as "frozen" at the next DarkWake (rig 43, 2026-12-07)
+    m0 = time.monotonic()
+    seen, changed, noted = "", m0, m0
     emu_seen = False
     while True:
         time.sleep(BOOT_POLL)
@@ -3070,14 +3097,14 @@ def _start(retries):
                 return
             print("[ERROR] rig: %s after 'up' (RIG-RESET-LOOP / guest guru; %s)" % (lost, err or "no error raised"))
             break
-        now = time.time()
+        now = time.monotonic()
         if text != seen:
             seen, changed = text, now
-        if now - t0 >= BOOT_NOTE and now - noted >= BOOT_NOTE:
+        if now - m0 >= BOOT_NOTE and now - noted >= BOOT_NOTE:
             noted = now
             last = text.strip().splitlines()[-1] if text.strip() else "(go not started)"
-            print("boot %d s: %s" % (now - t0, last), flush=True)
-        if boot_frozen(text, now - changed, now - t0):
+            print("boot %d s: %s" % (now - m0, last), flush=True)
+        if boot_frozen(text, now - changed, now - m0):
             break
     print("[ERROR] no wasabid answer; boot.log:",
           log.read_text().strip().replace("\n", " | ") if log.exists() else "(none: go never ran)")

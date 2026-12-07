@@ -54,7 +54,22 @@ class A500UserStartup(unittest.TestCase):
         ss.assert_called_once_with("sys.hdf", "S/Startup-Sequence", "UP-Term")
         gone = [c.args[0][-1] for c in run.call_args_list if c.args[0][2] == "delete"]
         # the uaegfx monitor too: no graphics card, it only printed "P96 needs an 68020 or better!"
-        self.assertEqual(sorted(gone), sorted(list(rig.KIT_WBSTARTUP_ICONS) + ["Devs/Monitors/uaegfx", "Devs/Monitors/uaegfx.info"]))
+        # RIG-A500-CLAUDE-STALE: the 68020 add-on programs the master holds (C:Claude) go too
+        self.assertEqual(sorted(gone), sorted(list(rig.KIT_WBSTARTUP_ICONS) + ["Devs/Monitors/uaegfx", "Devs/Monitors/uaegfx.info",
+                                                                             "C/Claude", "C/amiga-pi"]))
+
+    def test_boot_does_not_shadow_addon_programs_in(self):
+        # RIG-A500-CLAUDE-STALE: the boot copied VTC:Claude to C:Claude, so addon-claude --a500 found it before its Install
+        saved = rig.__dict__.pop("KIT_SHADOWS", None)
+        try:
+            with mock.patch.object(rig, "A500", True):
+                dests = {d for _, d, _ in rig.kit_shadows()}
+            self.assertFalse(dests & set(rig.A500_NO_ADDONS))
+            self.assertIn("C:vsh", dests)   # only the add-on rows go
+        finally:
+            rig.__dict__.pop("KIT_SHADOWS", None)
+            if saved is not None:
+                rig.KIT_SHADOWS = saved
 
 
 if __name__ == "__main__":

@@ -194,11 +194,20 @@ check(not standalone_rig.rig_upterm_assign("GG  VTCX:\n"), "no UP-Term: assign i
 import install_rig as ir  # noqa: E402
 
 
-def fake_amiga(assign):
+def fake_amiga(assign, gone=()):
+    """gone: drawers that no longer exist; like AmigaDOS, a binding Assign or List of one (or of a [..] name) fails."""
     sent = []
+
+    def missing(cmd):
+        t = cmd.split('"')[1] if '"' in cmd else ""
+        return t in gone or t.startswith("[")
 
     def run_fn(cmd):
         sent.append(cmd)
+        if cmd.startswith("List >NIL:"):
+            return (20 if missing(cmd) else 0, "")
+        if cmd.startswith("Assign UP-Term: \"") and not cmd.endswith(" PATH") and missing(cmd):
+            return (20, "")
         if cmd == "Assign UP-Term: EXISTS":
             return (0, "UP-Term         %s\n" % "\n                 ".join(assign)) if assign else (5, "")
         if cmd.startswith("Assign >NIL: UP-Term: EXISTS"):
@@ -227,6 +236,22 @@ fn('Assign UP-Term: VTC:Apps')
 ir.restore_upterm_assign(fn)
 check(not st["on"], "an assign that was absent is absent again after the restore")
 check(ir._UPTERM_WAS is None, "restore clears the record")
+# the checks removed the remembered drawer: restore leaves the assign absent, no AssertionError
+fn, sent, st = fake_amiga(["VTC:Gone"], gone=("VTC:Gone",))
+ir.drop_upterm_assign(fn)
+ir.restore_upterm_assign(fn)
+check(not st["on"], "a removed target is not re-assigned and not an error")
+# --a500 default case: rununinstall leaves UP-Term: a PATH assign to the drawer it deleted, listed [VTC:Apps]; the
+# teardown re-makes that PATH assign (it raised 'the UP-Term: assign is gone' after a 6/6 PASS)
+fn, sent, st = fake_amiga(["[VTC:Apps]"], gone=("VTC:Apps",))
+ir.drop_upterm_assign(fn)
+try:
+    ir.restore_upterm_assign(fn)
+    raised = None
+except AssertionError as e:
+    raised = e
+check(raised is None and 'Assign UP-Term: "VTC:Apps" PATH' in sent and st["on"],
+      "a PATH assign the Uninstall left is restored as a PATH assign, no AssertionError: %s %s" % (raised, sent))
 # rig.py's boot guard: the kit's target from the User-Startup block, the VTC drawer only without one
 check(rig.upterm_assign_cmds('Assign UP-Term: "Rushhours:Tools/UP-Term"\n') == ['Assign >NIL: UP-Term: "Rushhours:Tools/UP-Term"'],
       "guard re-assigns the kit's User-Startup target")
