@@ -634,6 +634,28 @@ int pg_page_for_args(const char *args)
     return PG_PAGE_GENERAL;
 }
 
+int pg_copper_why_arg(const char *args, char *out, int n)
+{
+    static const char kw[] = "COPPER=\"";
+    int i, k = 0;
+    if (n > 0)
+        out[0] = 0;
+    if (!args || n < 1)
+        return 0;
+    for (i = 0; args[i]; i++) {
+        for (k = 0; kw[k] && args[i + k] == kw[k]; k++)
+            ;
+        if (!kw[k])
+            break;
+    }
+    if (!args[i])
+        return 0;
+    for (i += k, k = 0; args[i] && args[i] != '"' && k < n - 1; i++)
+        out[k++] = args[i];
+    out[k] = 0;
+    return k > 0;
+}
+
 static int ci_eq(const char *a, const char *b)
 {
     for (; *a && *b; a++, b++) {

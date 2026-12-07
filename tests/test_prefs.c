@@ -518,6 +518,15 @@ static void the_patina_keyword_picks_the_start_page(void)
     CHECK_INT(pg_page_for_args(""), PG_PAGE_GENERAL);
     CHECK_INT(pg_page_for_args("foo"), PG_PAGE_GENERAL);
     CHECK_INT(pg_page_for_args("patinax"), PG_PAGE_GENERAL);
+    {
+        char w[48];
+        CHECK_INT(pg_copper_why_arg("COPPER=\"other windows use all copper slots\"", w, sizeof(w)), 1);
+        CHECK(!strcmp(w, "other windows use all copper slots"));
+        CHECK_INT(pg_copper_why_arg("PATINA", w, sizeof(w)), 0);
+        CHECK(w[0] == 0);
+        CHECK_INT(pg_copper_why_arg("COPPER=\"0123456789012345678901234567890123456789\"", w, 32), 1);
+        CHECK_INT((int)strlen(w), 31);
+    }
     CHECK_INT(pg_page_for_args(0), PG_PAGE_GENERAL);
 }
 

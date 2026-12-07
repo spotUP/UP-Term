@@ -141,6 +141,9 @@ const pg_item *pg_for_key(int page, int key);
 /* The page the command line asks for: the keyword PATINA (any case, blanks around) opens the Patina page;
  * anything else, and no arguments, the first page. */
 int pg_page_for_args(const char *args);
+/* The launcher's argument COPPER="<words>": why this window's copper colours are refused.
+ * Copies the words into out (n bytes) and returns 1; 0 and an empty out when absent. */
+int pg_copper_why_arg(const char *args, char *out, int n);
 
 /* ---- layout ------------------------------------------------------------------ */
 typedef struct pl_box { int x, y, w, h; } pl_box;

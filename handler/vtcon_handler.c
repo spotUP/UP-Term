@@ -2369,6 +2369,8 @@ static void menu_remove(con *c, struct Window *win)
     c->menustrip = 0;
 }
 
+static char prefs_cmd[160]; /* the editor's command line, built by prefs_launch for the launcher */
+
 /* The Prefs editor, started by a process of its own: the handler makes no
  * DOS call on its own port (a reply waiting there can swallow a packet),
  * and SystemTags is all DOS. The worker starts the editor asynchronously
@@ -2392,7 +2394,7 @@ static void launcher(void)
     in = Open((STRPTR)"NIL:", MODE_OLDFILE);
     out = Open((STRPTR)"NIL:", MODE_NEWFILE);
     if (in && out &&
-        SystemTags((STRPTR)"C:UP-Term-Prefs", SYS_Input, in, SYS_Output, out, SYS_Asynch, TRUE,
+        SystemTags((STRPTR)prefs_cmd, SYS_Input, in, SYS_Output, out, SYS_Asynch, TRUE,
                    TAG_DONE) != -1)
         return; /* the streams are the editor's now */
     if (in)
@@ -2401,8 +2403,16 @@ static void launcher(void)
         Close(out);
 }
 
-static void prefs_launch(void)
+
+static void prefs_launch(const char *why)
 {
+    /* the refusal words go in as COPPER="..." (upprefs has no other channel to the window) */
+    copy_str(prefs_cmd, "C:UP-Term-Prefs", sizeof(prefs_cmd));
+    if (why && why[0]) {
+        strncat(prefs_cmd, " COPPER=\"", sizeof(prefs_cmd) - strlen(prefs_cmd) - 1);
+        strncat(prefs_cmd, why, sizeof(prefs_cmd) - strlen(prefs_cmd) - 1);
+        strncat(prefs_cmd, "\"", sizeof(prefs_cmd) - strlen(prefs_cmd) - 1);
+    }
     CreateNewProcTags(NP_Entry, (ULONG)launcher, NP_Name, (ULONG)"UP-Term Prefs launcher",
                       NP_StackSize, 8192, NP_Input, 0, NP_Output, 0, NP_CloseInput, FALSE,
                       NP_CloseOutput, FALSE, NP_ConsoleTask, 0, TAG_DONE);
@@ -3126,7 +3136,9 @@ static int menu_run(con *c, LONG id, int on)
     case MENU_COPY: vtwin_copy(&c->w); return 1;
     case MENU_PASTE: vtwin_paste(&c->w); service_reads(c); return 1;
     case MENU_FIND: find_open(c); return 1;
-    case MENU_PREFS: prefs_launch(); return 1;
+    case MENU_PREFS:
+        prefs_launch(c->w.copper && vr_copper_why(&c->w.r) ? ca_why_text(vr_copper_why(&c->w.r)) : 0);
+        return 1;
     case MENU_CLOSE: close_gadget(c); return 3; /* as the close gadget */
     case MENU_TAB_NEW: case MENU_TAB_NEXT: case MENU_TAB_PREV: case MENU_TAB_CLOSE: case MENU_DEMO: case MENU_CLAUDE: case MENU_PI: case MENU_AGENT: case MENU_SET_AGENT_CLAUDE: case MENU_SET_AGENT_PI: case MENU_TUTORIAL:
     case MENU_SPLIT_RIGHT: case MENU_SPLIT_DOWN: case MENU_PANE_CLOSE: case MENU_PANE_CLOSE_OTHER: case MENU_PANE_PREV: case MENU_PANE_NEXT: case MENU_PANE_FOCUS: case MENU_PANE_ZOOM:
