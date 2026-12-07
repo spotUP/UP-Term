@@ -686,6 +686,38 @@ static void a_synchronized_frame_that_scrolls_is_not_left_for_settle(void)
     close_term();
 }
 
+/* SCROLL-WRAPS-TOP (owner 2026-12-07: "when the term is filled with text and more text comes so it needs to scroll,
+ * instead of scrolling it draws from the top again"): output one line a pass, the way a listing reaches a window on
+ * the frame clock. The jump scroll's step doubled up to a screenful less one row, so a pass blitted the whole screen
+ * away and the new lines filled it again from row 0. The newest line stays in the bottom quarter, the rows above it
+ * hold the text before it, and the settled window is the grid. */
+static void output_past_the_last_row_scrolls_and_never_draws_from_the_top(void)
+{
+    int k, y;
+    char b[32];
+    open_term(12);
+    pass("\x1b[?25l"); /* no cursor: a pass draws it, vr_redraw does not */
+    for (k = 0; k < 3 * ROWS; k++) {
+        const char *scr;
+        snprintf(b, sizeof b, "%sL%02d", k ? "\r\n" : "", k);
+        pass(b);
+        scr = gf_screen();
+        snprintf(b, sizeof b, "L%02d ", k);
+        y = strstr(scr, b) ? (int)(strstr(scr, b) - scr) / 21 : -1; /* rows of 20 columns and a '|' */
+        CHECK(y >= ROWS - 1 - ROWS / 4);
+        if (k >= ROWS) {
+            snprintf(b, sizeof b, "L%02d ", k - y); /* the top row: the line y rows before the newest */
+            CHECK(strncmp(scr, b, 4) == 0);
+        }
+    }
+    vr_settle(&rn);
+    CHECK_INT(rn.jump, 0);
+    snapshot();
+    vr_redraw(&rn);
+    CHECK(same_as_snapshot());
+    close_term();
+}
+
 static int texts_of(char ch)
 {
     int i, n = 0;
@@ -3814,6 +3846,7 @@ int main(void)
     output_without_a_synchronized_frame_is_drawn_in_place();
     a_synchronized_frame_that_scrolls_shows_what_in_place_drawing_shows();
     a_synchronized_frame_that_scrolls_is_not_left_for_settle();
+    output_past_the_last_row_scrolls_and_never_draws_from_the_top();
     a_planar_synchronized_frame_reaches_the_window_in_one_copy_with_the_in_place_pixels();
     a_planar_frame_is_copied_once_the_beam_has_left_its_rows();
     a_planar_frame_with_lines_or_a_covered_window_is_drawn_in_place();

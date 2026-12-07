@@ -1435,12 +1435,15 @@ void vr_mask_begin(vr_render *r)
     r->whole_frame = 0;
     r->bs_valid = 0;
     /* jump scroll: a pass right after one that scrolled moves twice as far
-     * (up to a screenful); a pass that did not scroll resets the step */
+     * (up to a quarter screen); a pass that did not scroll resets the step.
+     * SCROLL-WRAPS-TOP (owner 2026-12-07): the cap was a screenful less one row,
+     * so one line a pass blitted the whole screen away and the text refilled it
+     * from row 0 -- output past the last row looked like it wrapped to the top */
     if (r->scrolled_pass) {
-        int h = vis_rows(r) - 1;
+        int h = vis_rows(r) / 4;
         r->jump_step = r->jump_step ? r->jump_step * 2 : 2;
         if (r->jump_step > h)
-            r->jump_step = h > 0 ? h : 0;
+            r->jump_step = h;
     } else {
         r->jump_step = 0;
     }
