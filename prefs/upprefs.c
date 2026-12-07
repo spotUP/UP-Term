@@ -704,6 +704,9 @@ static void goto_gadget(struct app *a, int id)
 
 /* ---- the pages ----------------------------------------------------------------------- */
 
+/* from the launcher's COPPER="..." argument; empty when the window's copper colours work */
+static char copper_why[96];
+
 static void show_page(struct app *a, int page)
 {
     if (a->page == page)
@@ -718,6 +721,12 @@ static void show_page(struct app *a, int page)
     RefreshGList(a->glist[page], a->win, 0, -1);
     GT_RefreshWindow(a->win, 0);
     apply_enabled(a);
+    if (page == PG_PAGE_COLORS && copper_why[0]) { /* the status row is the page's only free line */
+        char t[sizeof(copper_why) + 32];
+        strcpy(t, "Copper colours are off: ");
+        strcat(t, copper_why);
+        show_line(a, t);
+    }
 }
 
 /* ---- the file ---------------------------------------------------------------------- */
@@ -2190,6 +2199,7 @@ int main(void)
     if (!a->win)  /* the screen stays locked while the window lives: the small windows open on it */
         goto out;
     GT_RefreshWindow(a->win, 0);
+    pg_copper_why_arg((const char *)GetArgStr(), copper_why, sizeof(copper_why));
     show_page(a, pg_page_for_args((const char *)GetArgStr()));
     show_fields(a);
     show_line(a, "Move the pointer over a control for its help.");
