@@ -2715,7 +2715,10 @@ def boot_frozen(text, since_change, elapsed):
     library's reset), so that phase only has the cap."""
     if elapsed >= BOOT_CAP:
         return True
-    return "go started" in text and "wasabid started" not in text and since_change >= BOOT_STALL
+    # only a LAST line "wasabid started" means status() answers next poll: since RIG-GO-EARLY wasabid starts before the kit
+    # blocks, and a boot stuck after it waited the whole BOOT_CAP (longer than assign_rig's 700 s) (RIG-A500-DEFAULT-TIMEOUT)
+    last = text.strip().splitlines()[-1] if text.strip() else ""
+    return "go started" in text and not last.startswith("wasabid started") and since_change >= BOOT_STALL
 
 
 def stale_base(root, fetch=True):
@@ -3039,7 +3042,10 @@ def _start(retries):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     t0 = time.time()
     phase_note("emulator-launch", t_launch, t0)
-    seen, changed, noted = "", t0, t0
+    # the stall and cap clocks run on time.monotonic(): it stops while the Mac sleeps, as the emulator does. On wall time a
+    # lid-closed A500 boot passed BOOT_CAP during the sleep and was killed as "frozen" at the next DarkWake (rig 43, 2026-12-07)
+    m0 = time.monotonic()
+    seen, changed, noted = "", m0, m0
     emu_seen = False
     while True:
         time.sleep(BOOT_POLL)
@@ -3091,14 +3097,14 @@ def _start(retries):
                 return
             print("[ERROR] rig: %s after 'up' (RIG-RESET-LOOP / guest guru; %s)" % (lost, err or "no error raised"))
             break
-        now = time.time()
+        now = time.monotonic()
         if text != seen:
             seen, changed = text, now
-        if now - t0 >= BOOT_NOTE and now - noted >= BOOT_NOTE:
+        if now - m0 >= BOOT_NOTE and now - noted >= BOOT_NOTE:
             noted = now
             last = text.strip().splitlines()[-1] if text.strip() else "(go not started)"
-            print("boot %d s: %s" % (now - t0, last), flush=True)
-        if boot_frozen(text, now - changed, now - t0):
+            print("boot %d s: %s" % (now - m0, last), flush=True)
+        if boot_frozen(text, now - changed, now - m0):
             break
     print("[ERROR] no wasabid answer; boot.log:",
           log.read_text().strip().replace("\n", " | ") if log.exists() else "(none: go never ran)")

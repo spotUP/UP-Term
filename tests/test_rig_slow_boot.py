@@ -114,6 +114,7 @@ class StartWaitsForProgress(unittest.TestCase):
                 def time():
                     return state["now"]
 
+                monotonic = time   # the boot loop's stall/cap clock (awake time, RIG-A500-DEFAULT-TIMEOUT)
                 strftime = staticmethod(__import__("time").strftime)   # phase_note stamps start-timing.log lines
 
             class Proc:
