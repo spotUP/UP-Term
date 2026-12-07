@@ -1423,7 +1423,7 @@ static void drawing_never_touches_the_window_borders_at_an_odd_inner_width(void)
 static void cb_colors(void *u)
 {
     vr_palette_changed((vr_render *)u);
-    vr_set_defaults((vr_render *)u, vt_default_color(term, 0), vt_default_color(term, 1));
+    vr_set_program_defaults((vr_render *)u, vt_default_color(term, 0), vt_default_color(term, 1));
 }
 
 /* Pixels of the window's inside that do not show `bg`: the strips beside the grid (above, left, right of the last
@@ -1526,6 +1526,28 @@ static void the_strips_beside_the_grid_and_blank_cells_show_the_window_backgroun
             CHECK_INT(off_background(4, 11, 173, 67, 3), 0);
             vr_redraw(&rn);
             CHECK_INT(off_background(4, 11, 173, 67, 3), 0);
+            CHECK_INT(gf_border_hits(), 0);
+            close_term();
+            /* W243: an XCON: (xterm dialect) window given SGR >3: the strips and blank cells take pen 3 too (they
+             * stayed in the window's default background), and SGR >0 gives the default back */
+            gf_open(4 + 173 + 18, 11 + 67 + 2, CW, CH, 6);
+            if (depths[m]) {
+                gf_planar(depths[m], 0, 10);
+                gf_palette(wb16, 16);
+            }
+            gf_borders(4, 11, 18, 2);
+            term = vt_new(21, 8, 100, &cb, &rn);
+            vt_set_personality(term, VT_XTERM);
+            vr_init(&rn, gf_window(), gf_font(), term, VT_ENC_LATIN1);
+            vr_set_defaults(&rn, 0xC0C0C0UL, 0x000000UL);
+            vt_set_default_colors(term, 0xC0C0C0UL, 0x000000UL, 0xC0C0C0UL);
+            vr_redraw(&rn);
+            pass(k == 1 ? synced("\x1b[>3m\x1b[2J\x1b[Hhello") : "\x1b[>3m\x1b[2J\x1b[Hhello");
+            CHECK_INT(off_background(4, 11, 173, 67, 3), 0);
+            vr_redraw(&rn);
+            CHECK_INT(off_background(4, 11, 173, 67, 3), 0);
+            pass("\x1b[>0m");
+            CHECK_INT(off_background(4, 11, 173, 67, (int)rn.pen_default_bg), 0);
             CHECK_INT(gf_border_hits(), 0);
             close_term();
         }

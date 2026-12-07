@@ -3925,6 +3925,12 @@ static void csi_xterm(vt_term *t, vt_u8 final)
             t->mok = (vt_u8)(v > 2 ? 2 : v);
             return;
         }
+        if (final == 'm') { /* W243: SGR >n, the window's background pen (SuperType sends it to an XCON: window);
+                               xterm's other XTMODKEYS resources (0..2) have no meaning here */
+            t->amiga_bg = (vt_color)(param0(t, 0) & 0xFF);
+            mark_rows(t, 0, t->rows);
+            return;
+        }
         if (final == 'c' && param0(t, 0) == 0)
             reply(t, "\033[>1;10;0c", 10); /* DA2: a VT220, firmware 10 */
         else
@@ -6470,6 +6476,11 @@ void vt_set_personality(vt_term *t, enum vt_personality p)
 enum vt_personality vt_personality(const vt_term *t)
 {
     return t->pers;
+}
+
+int vt_global_bg(const vt_term *t)
+{
+    return (int)t->amiga_bg;
 }
 
 /* xterm's 256 colours: the 16 ANSI ones, a 6x6x6 cube, 24 greys. */

@@ -221,7 +221,7 @@ static void cb_colors(void *u)
     vtwin *w = (vtwin *)u;
     ULONG fg = vt_default_color(w->t, 0), bg = vt_default_color(w->t, 1);
     vr_palette_changed(&w->r);
-    vr_set_defaults(&w->r, fg, bg);
+    vr_set_program_defaults(&w->r, fg, bg);
     if (w->cursor_rgb != VR_KEEP)
         vr_set_cursor_color(&w->r, vt_default_color(w->t, 2));
 }

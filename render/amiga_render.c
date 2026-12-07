@@ -440,8 +440,14 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
 {
     if (c == VT_COLOR_DEFAULT)
         return r->pen_default_fg;
-    if (c == VT_COLOR_DEFAULT_BG)
+    if (c == VT_COLOR_DEFAULT_BG) {
+        /* W243: SGR >n is the window's background in every dialect (the Amiga one resolves it in the engine,
+         * vt_resolve_colors): an XCON: window's blank cells and the strips beside the grid take that screen pen */
+        int g = vt_global_bg(r->t);
+        if (g && vt_personality(r->t) != VT_AMIGA)
+            return copper_spare(r, vr_screen_pen((unsigned)g, r->depth));
         return r->pen_default_bg;
+    }
     if (vt_personality(r->t) == VT_AMIGA && !(c & VT_COLOR_RGB))
         return copper_spare(r, vr_screen_pen(c & 0xFF, r->depth)); /* amiga colours are screen pens; a direct colour (SGR 38;2 / 48;2) is a colour */
     if (c & VT_COLOR_RGB) {
@@ -725,7 +731,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
     vr_layout(r);
 }
 
-void vr_set_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb)
+static void set_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb, int own)
 {
     ULONG want[2];
     int i;
@@ -737,7 +743,7 @@ void vr_set_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb)
         LONG p;
         if (want[i] == VR_KEEP)
             continue;
-        p = obtain(r, want[i] & 0xFFFFFF);
+        p = own ? (LONG)vr_pen_obtain_own(r->cm, want[i] & 0xFFFFFF) : obtain(r, want[i] & 0xFFFFFF);
         if (p < 0)
             continue;
         /* one pen per default at a time: programs may change them (OSC 10/11) */
@@ -752,6 +758,16 @@ void vr_set_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb)
     /* a default blank looks different now, also inside a pass (OSC 11 read
      * after the pass drew the cursor off): worked out again (blank_look) */
     r->bs_valid = 0;
+}
+
+void vr_set_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb)
+{
+    set_defaults(r, fg_rgb, bg_rgb, 0);
+}
+
+void vr_set_program_defaults(vr_render *r, ULONG fg_rgb, ULONG bg_rgb)
+{
+    set_defaults(r, fg_rgb, bg_rgb, 1);
 }
 
 /* The ink for a profile colour, and the pen obtained for it that the

@@ -38,4 +38,12 @@ static long vr_reserve_rule(vr_best_fn best, vr_free_fn nfree, vr_drop_fn drop, 
     return p;
 }
 
+/* W243: a default colour a program asked for (OSC 10/11) is the colour of the whole window and the strips beside the
+ * grid: its own exact entry even out of the reserve (one pen; the nearest shared pen to black on a dark theme is the
+ * theme's ground, so the program's black never showed), else the usual rule. raw: best without the reserve. */
+static long vr_own_rule(vr_best_fn raw, vr_best_fn best, void *u, unsigned long rgb)
+{
+    long p = raw(u, rgb, 1);
+    return p >= 0 ? p : vr_obtain_rule(best, u, rgb);
+}
 #endif

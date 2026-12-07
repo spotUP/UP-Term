@@ -230,6 +230,8 @@ vt_term *vt_new(int cols, int rows, int scrollback, const vt_callbacks *cb, void
 void     vt_free(vt_term *t);
 void     vt_set_personality(vt_term *t, enum vt_personality p); /* also resets */
 enum vt_personality vt_personality(const vt_term *t);
+/* the global background pen a program set with SGR >n (a screen pen; 0: none, the window default) */
+int      vt_global_bg(const vt_term *t);
 /* How the xterm personality reads bytes (and encodes typed characters):
  * UTF-8 (the default); Latin-1 with 8-bit C1 controls, as Amiga Unix ports
  * (ixemul/libnix) write; or CP437 for programs drawing for an IBM font
