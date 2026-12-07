@@ -2369,6 +2369,8 @@ static void menu_remove(con *c, struct Window *win)
     c->menustrip = 0;
 }
 
+static char prefs_cmd[160]; /* the editor's command line, built by prefs_launch for the launcher */
+
 /* The Prefs editor, started by a process of its own: the handler makes no
  * DOS call on its own port (a reply waiting there can swallow a packet),
  * and SystemTags is all DOS. The worker starts the editor asynchronously
@@ -2401,7 +2403,6 @@ static void launcher(void)
         Close(out);
 }
 
-static char prefs_cmd[160]; /* the editor's command line, built by prefs_launch for the launcher */
 
 static void prefs_launch(const char *why)
 {
