@@ -646,6 +646,13 @@ If NOT WARN
     EndIf
   EndIf
 EndIf
+; and the OpenMUI prefs program, staged by stage_openmui (flag --openmui) in VTC:ixp6/Prefs
+If EXISTS VTC:ixp6/Prefs/OpenMUI
+  If NOT EXISTS SYS:Prefs
+    C:MakeDir >NIL: SYS:Prefs
+  EndIf
+  C:Copy VTC:ixp6/Prefs/OpenMUI VTC:ixp6/Prefs/OpenMUI.info SYS:Prefs CLONE
+EndIf
 Echo >>BOOTX:boot.log "assigns done"
 Echo >BOOTX:assigns.done "done"
 Run >NIL: SYS:System/RexxMast
@@ -2145,6 +2152,7 @@ def stage_openmui(vtc, d):
             (ix / "muimaster.library").unlink(missing_ok=True)
             shutil.rmtree(ix / "mui", ignore_errors=True)
             shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
+            shutil.rmtree(ix / "Prefs", ignore_errors=True)
             mark.unlink()
         return
     lib = openmui_check(d)
@@ -2159,6 +2167,16 @@ def stage_openmui(vtc, d):
         shutil.copytree(lib.parent / "OpenMUI", ix / "OpenMUI")
     else:
         print("rig: warning: %s has no Libs/OpenMUI (old build); ARexx commands will fail" % d)
+    # the prefs program: the boot script copies VTC:ixp6/Prefs into SYS:Prefs
+    shutil.rmtree(ix / "Prefs", ignore_errors=True)
+    pref = pathlib.Path(d) / "Prefs/OpenMUI"
+    if pref.is_file():
+        (ix / "Prefs").mkdir()
+        for f in (pref, pref.with_name("OpenMUI.info")):
+            if f.is_file():
+                shutil.copyfile(f, ix / "Prefs" / f.name)
+    else:
+        print("[WARN] %s has no Prefs/OpenMUI; SYS:Prefs gets no OpenMUI prefs program" % d)
     mark.write_text(str(d))
     print("staged OpenMUI from %s into ixp6" % d)
 
