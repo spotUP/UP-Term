@@ -7950,6 +7950,11 @@ long vt_sync_frames(const vt_term *t)
     return t->sync_frames;
 }
 
+int vt_full_pending(const vt_term *t)
+{
+    return t->rows > 0 && t->full_y0 <= 0 && t->full_y1 >= t->rows;
+}
+
 int vt_wrap_pending(const vt_term *t)
 {
     return t->wrap_pending != 0;

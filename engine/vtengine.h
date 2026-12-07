@@ -315,6 +315,10 @@ long     vt_lines_scrolled(const vt_term *t);
  * host whose count moved since its last flush has a whole frame to show,
  * and may compose it off screen and show it at once (W-T3). */
 long     vt_sync_frames(const vt_term *t);
+/* 1 when the next flush draws every row of the screen again (output that scrolled a screenful or more since the
+ * last flush: nothing left on screen to move, pend_scroll). A host that draws that in place shows the new page
+ * sweeping down the window from the top, frame after frame of a listing; composed, it appears at once. */
+int vt_full_pending(const vt_term *t);
 void     vt_cursor(const vt_term *t, int *x, int *y);
 /* 1 while the cursor waits on the last column for the next character to
  * wrap it (xterm's deferred wrap): logically it stands one cell further. */

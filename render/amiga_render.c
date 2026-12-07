@@ -3720,10 +3720,14 @@ int vr_compose_begin(vr_render *r)
     if (!w || !r->t || r->front_rp)
         return 0;
     f = vt_sync_frames(r->t);
-    if (f == r->sync_seen)
+    if (f != r->sync_seen) {
+        r->sync_seen = f;
+        r->whole_frame = 1; /* settled when drawn (vr_compose_end) */
+    } else if (!vt_full_pending(r->t))
         return 0; /* no frame ended: output as it comes, drawn in place */
-    r->sync_seen = f;
-    r->whole_frame = 1; /* settled when drawn (vr_compose_end) */
+    /* (SCROLL-ROOTCAUSE round 2, owner: "instead of scrolling it draws from the top again": a listing faster than a
+     * screenful a frame has no pixels to scroll, every row is drawn again; in place that swept down the window from
+     * the top each frame. A whole new screen is composed like a ?2026 frame and appears at once.) */
     if (r->hidden || r->off || r->view)
         return 0;
     if (!r->back) {

@@ -687,6 +687,44 @@ static void a_synchronized_frame_that_scrolls_is_not_left_for_settle(void)
     close_term();
 }
 
+/* SCROLL-ROOTCAUSE round 2 (owner, rig 8, a full window, then List SYS: ALL typed by hand: "still draws from top"):
+ * a burst of a screenful or more in one pass leaves nothing on screen to scroll, so every row is drawn again. Drawn
+ * in place that swept down the window from the top, frame after frame. Such a pass is composed off screen and
+ * copied once; a pass that scrolls less than a screenful still moves the pixels in place. */
+static void a_burst_past_a_full_window_appears_at_once_not_drawn_from_the_top(void)
+{
+    int k, planar;
+    char b[32], burst[40 * ROWS];
+    for (planar = 0; planar < 2; planar++) {
+        planar_depth = planar ? 4 : 0; /* planar: the compose path that counts its copies */
+        planar_left = 0;
+        open_term(12);
+        pass("\x1b[?25l");
+        for (k = 0; k < ROWS; k++) { /* the window full, one line a pass */
+            snprintf(b, sizeof b, "%sL%02d", k ? "\r\n" : "", k);
+            pass(b);
+        }
+        rn.n_copies = 0;
+        pass("\r\nS00"); /* one more line: scrolled in place */
+        CHECK_INT(rn.n_copies, 0);
+        burst[0] = 0;
+        for (k = 0; k < 2 * ROWS; k++) {
+            snprintf(b, sizeof b, "\r\nB%02d", k);
+            strcat(burst, b);
+        }
+        pass(burst);
+        if (planar)
+            CHECK_INT(rn.n_copies, 1); /* the whole new screen: one copy */
+        else {
+            snprintf(b, sizeof b, "B%02d", 2 * ROWS - 1); /* the newest line is shown, the old page is gone */
+            CHECK(strstr(gf_screen(), b) != NULL);
+            CHECK(strstr(gf_screen(), "L00") == NULL && strstr(gf_screen(), "S00") == NULL);
+        }
+        close_term();
+    }
+    planar_depth = 0;
+}
+
 /* SCROLL-WRAPS-TOP / SCROLL-ROOTCAUSE (owner 2026-12-07: "when the term is filled with text and more text comes so
  * it needs to scroll, instead of scrolling it draws from the top again"; rig 8 still failed with the step capped at a
  * quarter screen): output one line a pass, the way a listing reaches a window on the frame clock. The jump scroll
@@ -3849,6 +3887,7 @@ int main(void)
     a_synchronized_frame_that_scrolls_shows_what_in_place_drawing_shows();
     a_synchronized_frame_that_scrolls_is_not_left_for_settle();
     output_past_the_last_row_scrolls_and_never_draws_from_the_top();
+    a_burst_past_a_full_window_appears_at_once_not_drawn_from_the_top();
     a_planar_synchronized_frame_reaches_the_window_in_one_copy_with_the_in_place_pixels();
     a_planar_frame_is_copied_once_the_beam_has_left_its_rows();
     a_planar_frame_with_lines_or_a_covered_window_is_drawn_in_place();
