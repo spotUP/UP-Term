@@ -15,7 +15,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 PATINA_SRC = os.path.join(ROOT, 'build/patina', [l.split()[1] for l in open(os.path.join(ROOT, 'tools/patina.rev')) if l.startswith('commit')][0], 'src')
 
 # Mounted by the system (mountlist / DosNode stack), never started as a command.
-MOUNTED = {'vtcon-handler', 'pty-handler', 'ixpipe-handler', 'up-console.device'}
+# vtcon-handler.000: the same handler built CPU=68000 by a recursive make (no .c in its rule)
+MOUNTED = {'vtcon-handler', 'vtcon-handler.000', 'pty-handler', 'ixpipe-handler', 'up-console.device'}
 
 # Kit programs not yet audited for their stack (no __stack, no cookie). The
 # audit sizes each from a measured run (wasabi ps headroom) and removes it here;
