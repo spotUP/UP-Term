@@ -347,8 +347,9 @@ void vr_set_copper(vr_render *r, int mode, int k);
 int vr_copper_why(const vr_render *r);
 /* that reason once, when it is new and not yet said in the window; else 0 */
 int vr_copper_news(vr_render *r);
-/* 1 once after the copper colours went off or came back (quiet rule): the caller redraws the window (owner V6) */
-int vr_copper_tick(vr_render *r);
+/* after the copper colours went off or came back (quiet rule): the rows with copper colours drawn again, nothing
+ * else (owner 2026-12-07: a full redraw wiped other programs' pixels; was owner V6's whole-window redraw) */
+void vr_copper_tick(vr_render *r);
 /* 1 while the copper colours are open but not showing (the worker's quiet rule has not let them on yet): only the
  * frame clock calls vr_copper_tick, so the caller keeps it running (a window written once and left idle, e.g.
  * `Type >XCON:`, never took its copper pens otherwise) */

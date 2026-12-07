@@ -959,10 +959,21 @@ int vr_copper_news(vr_render *r)
     return (r->copper_k >> 4) & 7;
 }
 
-int vr_copper_tick(vr_render *r)
+static void draw_rows(vr_render *r, int x0, int y0, int x1, int y1);
+
+void vr_copper_tick(vr_render *r)
 {
     ca_win *ca = ca_of(r);
-    return ca && ca_flipped(ca);
+    int y;
+    if (!ca || !ca_flipped(ca) || r->off)
+        return;
+    /* only rows with copper colours change ink (ca_pen); a full vr_redraw wiped pixels other programs drew in the
+       window, e.g. a SuperType picture whose follower then quit (COPPER-FLIP-NO-REPAINT) */
+    vr_cursor_off(r);
+    for (y = 0; y < r->rows; y++)
+        if (ca_lit(ca, (WORD)y))
+            draw_rows(r, 0, y, r->cols, y + 1);
+    vr_cursor_on(r);
 }
 
 int vr_copper_waiting(const vr_render *r)

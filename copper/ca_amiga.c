@@ -275,6 +275,8 @@ void ca_scroll(ca_win *c, WORD top, WORD bottom, WORD n)
 
 WORD ca_active(const ca_win *c) { return c->on; }
 
+WORD ca_lit(const ca_win *c, WORD y) { return y >= 0 && y < CA_ROWS && c->row[y].n > 0; }
+
 WORD ca_flipped(ca_win *c)
 {
     if (!c->flip) return 0;
