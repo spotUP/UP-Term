@@ -163,6 +163,7 @@ typedef struct vr_render {
     /* blinking: a blinking cell was drawn; the off phases; the microseconds
      * each rate's phase has lasted (vr_blink_tick) */
     BYTE has_blink, blink_slow_off, blink_fast_off;
+    UBYTE copper_k;       /* (beside the blink bytes: no padding) low nibble: copper pens per text row, 2, 4 or 8; high nibble: the copper refusal last said (vr_set_copper) */
     ULONG blink_slow_us, blink_fast_us;
     BYTE bell_flash;      /* the visual bell's reversed frame */
     /* Speed on planar screens (ledger S1, after the ROM console and CCON):
@@ -211,7 +212,6 @@ typedef struct vr_render {
     WORD rect_x, rect_y, rect_w, rect_h;
     /* scrollback view: screen row y shows grid row y - view (0 = live) */
     WORD view;
-    UBYTE copper_k;       /* low nibble: copper pens per text row, 2, 4 or 8; high nibble: the copper refusal last said (vr_set_copper) */
     WORD jump;             /* jump scroll: screen row s shows grid row s + jump (vr_scroll) */
     WORD jump_step;        /* the spare rows the next jump leaves; doubles while scrolls keep coming */
     UBYTE whole_frame;     /* this pass draws a ?2026 frame the program ended: settled at vr_compose_end */
