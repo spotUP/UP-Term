@@ -160,6 +160,7 @@ TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.
 # ONLY=rig_wasabid_block KIT-WASABI-DOUBLE (tests/test_rig_wasabid_block.py)
 # ONLY=rig_wasabid_stack The rig boot gives wasabid a real stack before it Runs it (RIG-AGA-WASABID-STACK, 2026-11-02) (tests/test_rig_wasabid_stack.py)
 # ONLY=rig_watchdog_reset_loop The rig watchdog recovers a rig from the Kickstart reset loop (RIG-RESET-LOOP, 2026-10-29) (tests/test_rig_watchdog_reset_loop.py)
+# ONLY=rig_idle_owner_input The rig idle watchdog counts the owner's input to the rig window as activity (RIG-IDLE-OWNER-INPUT, 2026-11-27) (tests/test_rig_idle_owner_input.py)
 # ONLY=rig_wire_prompt The rigs that log in over the serial wire wait for vsh's prompt with one pattern (tests/test_rig_wire_prompt.py)
 # ONLY=rig_xcon_single_mount RIG-XCON-DOUBLE-MOUNT (tests/test_rig_xcon_single_mount.py)
 # ONLY=rig_zmodem_handshake zmodem_rig check 4 (host lsz -> Amiga rz) (tests/test_rig_zmodem_handshake.py)
@@ -371,6 +372,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabid_block ]; then $(TEST_PY) tests/test_rig_wasabid_block.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabid_stack ]; then $(TEST_PY) tests/test_rig_wasabid_stack.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_watchdog_reset_loop ]; then $(TEST_PY) tests/test_rig_watchdog_reset_loop.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_idle_owner_input ]; then $(TEST_PY) tests/test_rig_idle_owner_input.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wire_prompt ]; then $(TEST_PY) tests/test_rig_wire_prompt.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_xcon_single_mount ]; then $(TEST_PY) tests/test_rig_xcon_single_mount.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_zmodem_handshake ]; then $(TEST_PY) tests/test_rig_zmodem_handshake.py; fi

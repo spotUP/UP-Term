@@ -3516,6 +3516,27 @@ def watchdog_step(now, rig_n, idle_min, last_cmd, long_active, stop_fn, owner_de
     stop_fn()
     return True
 
+def owner_input(hid_idle_s, front_pid, emu_pids):
+    """True when the owner is using this rig's window: host keyboard/mouse input within the last WATCHDOG_EVERY s
+    (hid_idle_s, None when unknown) while one of this rig's emulator pids (emu_pids) is the frontmost app
+    (RIG-IDLE-OWNER-INPUT: two eye-check rigs were stopped while the owner typed and clicked in them)."""
+    return hid_idle_s is not None and hid_idle_s < WATCHDOG_EVERY and front_pid in emu_pids
+
+def owner_at_window():
+    """owner_input() from the live host: HIDIdleTime of IOHIDSystem (ns) and the frontmost app's pid (lsappinfo);
+    neither needs the Accessibility permission. Any read failure counts as no input."""
+    try:
+        hid = subprocess.run(["ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True, timeout=10).stdout
+        m = re.search(r'"HIDIdleTime" = (\d+)', hid)
+        front = subprocess.run(["lsappinfo", "info", "-only", "pid", subprocess.run(["lsappinfo", "front"],
+                               capture_output=True, text=True, timeout=10).stdout.strip()],
+                               capture_output=True, text=True, timeout=10).stdout
+        f = re.search(r'"pid"=(\d+)', front)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    pids = {int(l.split()[0]) for l in mine()}
+    return owner_input(int(m.group(1)) / 1e9 if m else None, int(f.group(1)) if f else None, pids)
+
 def reset_loop_step(prev_resets, resets, recover_fn):
     """One reset-loop check; calls recover_fn() and returns True when the FS-UAE log grew by WATCHDOG_RESET_LOOP or
     more "CPU reset" lines since the last check (paths.fsuae_reset_count). The first check (prev_resets None) only
@@ -3586,6 +3607,8 @@ def watchdog():
         if not mine():
             break
         gone = owner_gone(owner_pid)
+        if owner_at_window():
+            paths.touch_command()   # the owner typing or clicking in this rig's window is activity, as a command is
         def do_stop():
             with log.open("a") as f:
                 f.write("%s %s: stopping rig %d\n" % (time.strftime("%F %T"), "owner session pid %s gone" % owner_pid if gone else "idle %d min" % n, paths.RIG_N))
