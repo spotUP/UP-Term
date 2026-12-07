@@ -1,4 +1,4 @@
-/* copied unchanged from spotUP/SuperType ovgeo.h at commit 324f164: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType ovgeo.h at commit c5796ae: edit it there and copy it again (tools/check_copies.sh) */
 /* ovgeo.h -- overlay geometry, shared by overlay.c and copied unchanged into UP-Term vtcon/copper/ (copper colours):
  * which screens have a fetch slot for one more plane (ovFits), the screen's register values from its display lists
  * (ovgSysreg, ovgHwreg, ovgHwbplcon0, ovgHwfmode, from probe P1 common_fn.h) and the band plane's byte offset from a
