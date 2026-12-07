@@ -408,6 +408,31 @@ static upc_cu_state state(void)
     return s;
 }
 
+/* vtcon's handler keeps the ROM unit it hands to DISK_INFO callers in step
+ * with its own text area (row VTCON-ROM-UNIT-GEOMETRY): the grid writer
+ * must set where the text is, in pixels, and leave the window alone */
+static void rom_unit_says_where_text_is(void)
+{
+    upc_cu_state s = state();
+    memset(CU, 0xAA, sizeof(CU));
+    s.cw = 7;
+    s.ch = 9;
+    s.ox = 6;
+    s.oy = 23;
+    upc_conunit_grid(CU, &s);
+    CHECK_INT(be16(0x02E), 7);                  /* cu_XRSize */
+    CHECK_INT(be16(0x030), 9);                  /* cu_YRSize */
+    CHECK_INT(be16(0x032), 6);                  /* cu_XROrigin */
+    CHECK_INT(be16(0x034), 23);                 /* cu_YROrigin */
+    CHECK_INT(be16(0x036), 6 + 80 * 7 - 1);     /* cu_XRExtant */
+    CHECK_INT(be16(0x038), 23 + 25 * 9 - 1);    /* cu_YRExtant */
+    CHECK_INT(be16(0x026), 5);                  /* cu_XCP */
+    CHECK_INT(be16(0x028), 7);                  /* cu_YCP */
+    CHECK_INT(be32(0x114), 0x00200ABCL);        /* cu_Font */
+    CHECK(untouched(0x022, 0x026));             /* cu_Window: the ROM's */
+    CHECK(untouched(0x03A, 0x03E));             /* cu_X/YMinShrink */
+}
+
 static void conunit_fill(void)
 {
     upc_cu_state s = state();
@@ -532,5 +557,6 @@ void suite_upcon(void)
     event_ring();
     route();
     conunit_fill();
+    rom_unit_says_where_text_is();
     conunit_mask_by_rom();
 }

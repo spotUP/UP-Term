@@ -58,6 +58,7 @@
 #include "../render/painter.h"
 #include "../render/vtinput.h"
 #include "../device/upc_public.h"
+#include "../device/upc_core.h"
 #define UPASSIGN_DOS
 #include "../config/upassign.h"
 #include "sbar_gad.h"
@@ -8731,21 +8732,24 @@ static void h_titled(void *u)
  * window). The grid is vtcon's: its size is written there. */
 static void sync_size(con *c)
 {
-    struct ConUnit *cu;
+    upc_cu_state st;
     if (!c->rom_io || !c->w.t)
         return;
-    cu = (struct ConUnit *)c->rom_io->io_Unit;
-    cu->cu_XMax = (WORD)(vt_cols(c->w.t) - 1);
-    cu->cu_YMax = (WORD)(vt_rows(c->w.t) - 1);
-    {
-        /* and its cursor, as upcon's fill_after_write does: the ROM unit is
-         * never written to, so cu_XCP/YCP stayed 0 and programs that read
-         * where their output ended (SuperType's dot matrix) were misled */
-        int x, y;
-        vt_cursor(c->w.t, &x, &y);
-        cu->cu_XCP = cu->cu_XCCP = (WORD)x;
-        cu->cu_YCP = cu->cu_YCCP = (WORD)y;
-    }
+    /* the whole grid, as upcon's fill does for its own unit: size, cursor
+     * (never written by the ROM, so cu_XCP/YCP stayed 0 and SuperType's dot
+     * matrix was misled) and where the text is -- cu_XROrigin..YRExtant,
+     * cu_XRSize/YRSize, cu_Font stayed the ROM's, so programs reading the
+     * unit (SuperType's copper modes) aimed at the wrong pixels */
+    memset(&st, 0, sizeof(st));
+    st.font = (unsigned long)c->w.font;
+    st.cols = vt_cols(c->w.t);
+    st.rows = vt_rows(c->w.t);
+    vt_cursor(c->w.t, &st.x, &st.y);
+    st.cw = c->w.r.cw;
+    st.ch = c->w.r.ch;
+    st.ox = c->w.r.ox;
+    st.oy = c->w.r.oy;
+    upc_conunit_grid((unsigned char *)c->rom_io->io_Unit, &st);
 }
 
 /* ixemul raises SIGWINCH from an input handler at priority 10 that
