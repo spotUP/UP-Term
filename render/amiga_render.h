@@ -212,10 +212,6 @@ typedef struct vr_render {
     WORD rect_x, rect_y, rect_w, rect_h;
     /* scrollback view: screen row y shows grid row y - view (0 = live) */
     WORD view;
-    WORD jump;             /* jump scroll: screen row s shows grid row s + jump (vr_scroll) */
-    WORD jump_step;        /* the spare rows the next jump leaves; doubles while scrolls keep coming */
-    UBYTE whole_frame;     /* this pass draws a ?2026 frame the program ended: settled at vr_compose_end */
-    UBYTE scrolled_pass;   /* this render pass scrolled the whole screen */
     /* Amiga layout requests (CSI t / u / x / y), -1 = automatic:
      * text rows, text columns, left and top offset in pixels */
     WORD lay_rows, lay_cols, lay_x, lay_y;
@@ -435,8 +431,6 @@ int  vr_compose_begin(vr_render *r);
 void vr_compose_end(vr_render *r);
 void vr_redraw(vr_render *r);
 void vr_damage(vr_render *r, int x0, int y0, int x1, int y1);
-/* Jump scroll's end: the screen exactly as the grid again (output stopped). */
-void vr_settle(vr_render *r);
 void vr_scroll(vr_render *r, int top, int bottom, int n);
 /* The cursor's colour (0xRRGGBB) for a block cursor: the cell is filled
  * with it and the glyph drawn in the background colour, as xterm does with

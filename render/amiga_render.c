@@ -1432,16 +1432,7 @@ static int picture_port(void)
 void vr_mask_begin(vr_render *r)
 {
     r->in_pass = 1;   /* one flush: what a default blank looks like is worked out once (draw_rows) */
-    r->whole_frame = 0;
     r->bs_valid = 0;
-    /* SCROLL-ROOTCAUSE (owner 2026-12-07, rig 8 with the step capped at a quarter
-     * screen: "it still redraws from the top no scroll"): no jump overshoot. A
-     * step moved the screen further than the grid and left blank rows below the
-     * text, which the next lines filled downwards, so a full window looked like
-     * it drew from the top. The engine already batches a flush's scrolls into
-     * one vr_scroll, so a flood still costs one blit a pass. */
-    r->jump_step = 0;
-    r->scrolled_pass = 0;
     if (!r->win || !r->planar)
         return;
     /* W180 option A (owner): the follower exits soon after text reaches the picture, its pixels stay; so a
@@ -2580,7 +2571,7 @@ static void draw_double_row(vr_render *r, int y, const vt_cell *c, int ncells, i
         vt_glyph g;
         struct TextFont *font = r->font;
         UBYTE code;
-        cell_style(r, &c[x], selected(r, x, y - r->view + r->jump), &st);
+        cell_style(r, &c[x], selected(r, x, y - r->view), &st);
         fill(r, px, py, (WORD)(px + dw - 1), (WORD)(py + ch - 1), st.bg);
         g = vt_map_glyph(cell_char(r, &c[x]), r->enc);
         code = g.kind == VT_GLYPH_FONT ? g.code : (UBYTE)'?';
@@ -3274,7 +3265,7 @@ static void draw_images(vr_render *r, int x0, int y0, int x1, int y1)
     const vt_cell *c;
     int y, i, x, a, xe, ncells, gy, under;
     for (y = y0; y < y1; y++) {
-        gy = y - r->view + r->jump;
+        gy = y - r->view;
         c = vt_row(r->t, gy, &ncells);
         if (!c || (!r->view && vt_row_size(r->t, gy)))
             continue; /* a double-size row shows no images */
@@ -3720,10 +3711,9 @@ int vr_compose_begin(vr_render *r)
     if (!w || !r->t || r->front_rp)
         return 0;
     f = vt_sync_frames(r->t);
-    if (f != r->sync_seen) {
+    if (f != r->sync_seen)
         r->sync_seen = f;
-        r->whole_frame = 1; /* settled when drawn (vr_compose_end) */
-    } else if (!vt_full_pending(r->t))
+    else if (!vt_full_pending(r->t))
         return 0; /* no frame ended: output as it comes, drawn in place */
     /* (SCROLL-ROOTCAUSE round 2, owner: "instead of scrolling it draws from the top again": a listing faster than a
      * screenful a frame has no pixels to scroll, every row is drawn again; in place that swept down the window from
@@ -3760,19 +3750,11 @@ int vr_compose_begin(vr_render *r)
     return 1;
 }
 
-/* After the flush of every pass, composed or not. A ?2026 frame the program ended is shown as the
- * grid has it, with no jump scroll ahead of it for vtwin to settle a quarter second later (C1:
- * scidemo-lite's page-down came in two steps, the second the settle's blit). Settled here, not in
- * vr_compose_begin: the frame's scrolls reach vr_scroll in vt_flush, after vt_feed moved the grid,
- * so only now do the grid and r->jump agree. */
+/* After the flush of every pass, composed or not. */
 void vr_compose_end(vr_render *r)
 {
     to_front(r);
     pad_flush(r);
-    if (r->whole_frame) {
-        r->whole_frame = 0;
-        vr_settle(r);
-    }
 }
 
 /* Draw screen rows [y0, y1), columns [x0, x1): in a planar composed pass
@@ -3984,7 +3966,7 @@ static void pad_fill(vr_render *r)
  * the grid by the caller): its area ink (a pattern of two pens on a screen of few pens). */
 static ULONG edge_ink(vr_render *r, int x, int y)
 {
-    int n, gy = y - r->view + r->jump;
+    int n, gy = y - r->view;
     const vt_cell *row = vt_row(r->t, gy, &n);
     vt_cell b;
     vr_style st;
@@ -4131,7 +4113,7 @@ static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
     for (y = y0; y < y1; y++) {
         struct CaRow a;
         int ncells;
-        const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
+        const vt_cell *c = vt_row(r->t, y - r->view, &ncells);
         memset(cnt, 0, sizeof cnt);
         for (x = 0; x < ncells; x++) {
             vt_color f, b;
@@ -4211,8 +4193,8 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         int ncells;
         if (cas)
             cas->y = (WORD)y;
-        const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
-        int gy = y - r->view + r->jump;
+        const vt_cell *c = vt_row(r->t, y - r->view, &ncells);
+        int gy = y - r->view;
         WORD py = r->oy + y * r->ch, run_x = 0;
         vr_style st, run_st;
         /* the last cell's look: runs of equal cells skip the lookups */
@@ -4576,15 +4558,6 @@ void vr_damage(vr_render *r, int x0, int y0, int x1, int y1)
         r->view_stale = 1; /* looking at the scrollback: the live rows are not shown, and the next move must redraw */
         return;
     }
-    if (r->jump) {
-        /* grid row g shows on screen row g - jump (vr_scroll's jump) */
-        y0 -= r->jump;
-        y1 -= r->jump;
-        if (y0 < 0)
-            y0 = 0;
-        if (y1 <= y0)
-            return;
-    }
     draw_rows(r, x0, y0, x1, y1);
 }
 
@@ -4602,7 +4575,6 @@ void vr_set_view(vr_render *r, int lines)
         lines = max;
     if (lines == r->view)
         return;
-    vr_settle(r);
     {
         int n, y0, y1, was = r->view;
         r->view = (WORD)lines;
@@ -4677,8 +4649,6 @@ void vr_redraw(vr_render *r)
         return; /* no window (before vr_init, after vr_free) */
     if (r->off)
         return; /* a tab another one covers: its pixels are not ours */
-    r->jump = 0; /* every row drawn again where the grid has it */
-    r->jump_step = 0;
     r->view_stale = 0;
     vr_rect(r, &left, &top, &ax1, &ay1); /* the tab bar above stays the host's */
     if (ax1 >= left && ay1 >= top) {
@@ -4703,32 +4673,6 @@ void vr_redraw(vr_render *r)
 }
 
 
-/* Jump scroll (S1, creep's CCON 1.2.8): while scrolls keep coming frame
- * after frame -- a flood of output, or a program that waits for each line
- * to be drawn (conbench sync-line) -- the screen moves further than the
- * grid did and keeps the difference as r->jump: screen row s shows grid
- * row s + jump, the rows below the text are blank, and the next scrolls
- * move no pixels until the text reaches the bottom again. Each pass that
- * scrolls again doubles the step (vr_mask_begin), up to a screenful. When
- * the output stops, vr_settle moves the text back down: the window looks
- * exactly as without the jump; a ?2026 frame the program ended settles at
- * once (vr_compose_end). Only the whole screen of the live grid; anything
- * else settles first. */
-void vr_settle(vr_render *r)
-{
-    int e = r->jump, rows = vis_rows(r);
-    if (!e || !r->win)
-        return;
-    r->jump = 0;
-    r->jump_step = 0;
-    if (r->hidden || r->view)
-        return;
-    vr_cursor_off(r);
-    if (e < rows)
-        raw_scroll(r, 0, rows, -e); /* screen rows 0..rows-e-1 show grid rows e.. : down by e */
-    draw_rows(r, 0, 0, vis_cols(r), e < rows ? e : rows); /* the rows above them */
-}
-
 void vr_scroll(vr_render *r, int top, int bottom, int n)
 {
     if (!r->win)
@@ -4742,29 +4686,10 @@ void vr_scroll(vr_render *r, int top, int bottom, int n)
         bottom = vis_rows(r);
     if (top >= bottom || !vis_cols(r))
         return;
-    if (r->blank) {
-        r->jump = 0; /* nothing on screen to keep in place */
+    if (r->blank)
         return; /* blank rows over blank rows: no pixel changes (CCON 1.2.4, the ROM console) */
-    }
-    /* a picture in the window (VR_PIC_ALL) moves exactly with the text: a jump scroll's spare rows would carry it
-     * that much too far (W180) */
-    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass && !(r->planar & VR_PIC_ALL)) {
-        int h = bottom, B;
-        r->scrolled_pass = 1;
-        if (r->jump >= n) {
-            r->jump -= n; /* the text moves into the blank rows below it: no pixels move */
-            return;
-        }
-        B = n - r->jump + r->jump_step; /* move that far, keep jump_step rows to spare */
-        if (B > h)
-            B = h;
-        raw_scroll(r, 0, h, B);
-        r->jump = r->jump + B - n;
-        if (r->jump < 0)
-            r->jump = 0;
-        return;
-    }
-    vr_settle(r); /* a region, or the other way: the screen exactly as the grid first */
+    if (n > bottom - top)
+        n = bottom - top; /* a flood's batched scroll moves at most the region */
     raw_scroll(r, top, bottom, n);
 }
 
@@ -4951,7 +4876,7 @@ static int hc_show(vr_render *r, WORD px, WORD py, WORD x1, WORD y1)
     WORD bg = hc_pen(r, r->pen_default_bg), fg = hc_pen(r, r->pen_default_fg);
     if (r->cursor_hollow || r->off || HC_ON(r) < 0 || x1 - px >= HC_MAXCELL || y1 - py >= HC_MAXCELL)
         return 0;
-    c = vt_row(r->t, r->cursor_y + r->jump, &ncells);
+    c = vt_row(r->t, r->cursor_y, &ncells);
     if (c && r->cursor_x < ncells) {
         vr_style st;
         cell_style(r, &c[r->cursor_x], 0, &st);
@@ -4966,7 +4891,7 @@ static int hc_show(vr_render *r, WORD px, WORD py, WORD x1, WORD y1)
 
 static void cursor_draw_run(vr_render *r, int on)
 {
-    int wide = !r->view && vt_row_size(r->t, r->cursor_y + r->jump) ? 2 : 1; /* a double-size row (the grid row, not the screen's: jump) */
+    int wide = !r->view && vt_row_size(r->t, r->cursor_y) ? 2 : 1; /* a double-size row */
     WORD px = (WORD)(r->ox + r->cursor_x * r->cw * wide), py = r->oy + r->cursor_y * r->ch;
     int span = wide == 2 && dbl_cols(r, r->cursor_x) == 1 ? 1 : wide; /* a double-size row's half cell: its half */
     WORD x1 = (WORD)(px + r->cw * span - 1), y1 = (WORD)(py + r->ch - 1);
@@ -4997,7 +4922,7 @@ static void cursor_draw_run(vr_render *r, int on)
     }
     if (hc_show(r, px, py, x1, y1))
         return; /* HappyCursor draws it */
-    c = vt_row(r->t, r->cursor_y + r->jump, &ncells); /* grid row = screen row + jump */
+    c = vt_row(r->t, r->cursor_y, &ncells);
     have = c && r->cursor_x < ncells;
     fillink = r->cursor_ink != VR_KEEP ? r->cursor_ink : r->pen_default_fg;
     textink = r->pen_default_bg;
@@ -5149,7 +5074,6 @@ static void cursor_on_now(vr_render *r)
     if (r->hidden)
         return;
     vt_cursor(r->t, &x, &y);
-    y -= r->jump; /* its screen row (vr_scroll's jump) */
     if (r->cursor_drawn && (x != r->cursor_x || y != r->cursor_y))
         vr_cursor_off(r);
     if (!(vt_modes(r->t) & VT_MODE_CURSOR_VISIBLE) || x >= vis_cols(r) || y >= vis_rows(r) || y < 0 || r->view)
@@ -5161,20 +5085,19 @@ static void cursor_on_now(vr_render *r)
         r->cursor_y = (WORD)y;
 #ifdef VR_CPROF
         if (vr_cp_pass) {
-            /* the cell as the last pass drew it: same place, style, jump and cell bytes? */
-            static struct { int ok, x, y, style, jump; vt_cell c; } last;
+            /* the cell as the last pass drew it: same place, style and cell bytes? */
+            static struct { int ok, x, y, style; vt_cell c; } last;
             int ncells;
-            const vt_cell *c = vt_row(r->t, y + r->jump, &ncells);
+            const vt_cell *c = vt_row(r->t, y, &ncells);
             int have = c && x < ncells;
             int same = last.ok && last.x == x && last.y == y && last.style == vt_cursor_style(r->t) &&
-                       last.jump == r->jump && have && !memcmp(&last.c, &c[x], sizeof(vt_cell));
+                       have && !memcmp(&last.c, &c[x], sizeof(vt_cell));
             vr_cp[8]++;
             vr_cp[9] += same;
             last.ok = have;
             last.x = x;
             last.y = y;
             last.style = vt_cursor_style(r->t);
-            last.jump = r->jump;
             if (have)
                 last.c = c[x];
         }

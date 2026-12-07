@@ -77,13 +77,6 @@ static void open_term_in(int lines, enum vt_personality pers)
         snprintf(buf, sizeof(buf), "L%02d\r\n", i);
         pass(buf);
     }
-    /* output that keeps coming scrolls ahead of the grid (jump scroll); vtwin settles it once the output
-     * has been quiet (settle), and the next empty frame ends the step */
-    vr_mask_begin(&rn);
-    vr_cursor_off(&rn);
-    vr_settle(&rn);
-    vr_cursor_on(&rn);
-    vr_mask_end(&rn);
     pass("");
 }
 
@@ -294,7 +287,6 @@ static void cursor_glyph_is_drawn_at_the_cursor_cell_from_the_grid_row(void)
     vr_cursor_off(&rn);
     vt_feed(term, (const vt_u8 *)"\r\nABCD\x1b[2D", 10); /* scrolls one row; the cursor is on the C */
     vt_flush(term);
-    CHECK_INT(rn.jump, 0);                                  /* the screen is the grid */
     gf_clear_log();
     vr_cursor_on(&rn);
     vr_mask_end(&rn);
@@ -671,16 +663,13 @@ static void a_synchronized_frame_that_scrolls_is_not_left_for_settle(void)
     pass("\x1b[?25l");         /* no cursor: a pass draws it, vr_redraw does not */
     for (k = 0; k < 4; k++) {   /* a page-down: the screen scrolls by three rows, then the new rows */
         pass(synced("\x1b[10;1H\r\n\r\n\r\nPgDn"));
-        CHECK_INT(rn.jump, 0);
         snapshot();
         vr_redraw(&rn);          /* the grid, drawn in full */
         CHECK(same_as_snapshot());
     }
     pass("\r\n");               /* plain output that scrolls, pass after pass: the screen stays the grid (SCROLL-ROOTCAUSE) */
     pass("\r\n");
-    CHECK_INT(rn.jump, 0);
     pass(synced("\r\nEnd"));
-    CHECK_INT(rn.jump, 0);
     snapshot();
     vr_redraw(&rn);
     CHECK(same_as_snapshot());
@@ -863,8 +852,6 @@ static void output_past_the_last_row_scrolls_and_never_draws_from_the_top(void)
             CHECK(strncmp(scr, b, 4) == 0);
         }
     }
-    vr_settle(&rn);
-    CHECK_INT(rn.jump, 0);
     snapshot();
     vr_redraw(&rn);
     CHECK(same_as_snapshot());
