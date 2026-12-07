@@ -1,4 +1,4 @@
-/* copied unchanged from spotUP/SuperType piccopper.h at commit 8d4d798: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType piccopper.h at commit 887be58: edit it there and copy it again (tools/check_copies.sh) */
 /* piccopper.h -- the one writer of a ViewPort's UCopIns, shared through the "UCopShare" registry (plan 11.3, 11.8).
    Each program that wants copper colour (Super Type's picture follower and rainbow, later Happy Cursor) owns one
    fragment: a list of scanline entries. The merge of all fragments is the one user copper list on the ViewPort.
@@ -23,7 +23,7 @@
 #define PCP_SPRES 0x8000  /* in PcpSlot.spres: the client owns BPLCON3 SPRES (bits 7-6 of spres) on its lines */
 #define PCP_PICTURE "SuperType picture"   /* the picture follower's process name (pcpPicture) */
 #define PCP_MOVE 4        /* colour clocks one copper MOVE takes (8 low resolution pixels, 16 hires): a strip's width */
-#define PCP_LINEMOVES (0xe2 / PCP_MOVE)   /* a line's MOVE budget: over it, the merge drops PCP_CLS_BAND entries there */
+#define PCP_LINEMOVES (0xe2 / PCP_MOVE)   /* a line's MOVE budget: over it, the merge keeps only the line's highest class */
 /* priority classes (PcpFrag.cls, PcpSlot.cls, pcpClass), version 6 (owner 2026-12-06, agreed with vtcon): on a
    shared register the higher class wins, then the fewest lines */
 #define PCP_CLS_BAND 0      /* Patina bands, rainbows; any client that never calls pcpClass */
@@ -78,7 +78,7 @@ WORD pcpValid(const struct PcpEnt *e, LONG n);
    the register holds there (its h 0 winner, or a later h > 0 winner), so a picture's pen run beats a console row's
    line-wide colour and a band inside the picture's span loses; a PCP_REST is dropped while a higher fragment's h > 0
    entry holds the register, else gives back the h 0 winner's colour (the class below, stock when none). A line whose entries
-   (4 MOVEs each on AGA) pass PCP_LINEMOVES loses its PCP_CLS_BAND entries when another class has entries there. A
+   (4 MOVEs each on AGA) pass PCP_LINEMOVES loses every entry below the highest class there. A
    register an entry set and no entry sets at h 0 of the next line gets stock[(reg - 0x180) / 2]
    there, with lo slo[...] (NULL: 0; the AGA low nibbles of a stock colour that is not a 12-bit one). aga 0: every lo
    becomes 0 (never written). A winning PCP_REST entry gets the register's h 0 colour on its line (never PCP_REST in
@@ -118,6 +118,9 @@ WORD pcpDiff(const struct PcpEnt *a, LONG an, const struct PcpEnt *b, LONG bn);
 /* commit's test of the ViewPort's UCopIns before a store: 1 when it is the registry's list or NULL (another
    program removed its list: ours again), 0 for a foreign list (yield) */
 WORD pcpOurs(const void *ucop, const void *list);
+/* ins (struct CopIns, n of them) starts as build's lists do: PCP_MARK is the second instruction. Such a list on
+   UCopIns that is not the registry's own is a dead registry's (W233): replaced, never yielded to */
+WORD pcpMarked(const void *ins, LONG n);
 /* pcpOpen's test of a found registry (its version and ViewPort): a free slot, -1 when it is not ours to join */
 WORD pcpJoin(UWORD version, const void *svp, const void *vp, const struct PcpSlot *s);
 

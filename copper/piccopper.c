@@ -1,11 +1,11 @@
-/* copied unchanged from spotUP/SuperType piccopper.c at commit 8d4d798: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType piccopper.c at commit 887be58: edit it there and copy it again (tools/check_copies.sh) */
 /* piccopper.c -- fragments to one user copper list, shared through the "UCopShare" registry (plan 11.3, 11.8).
  *  - a client takes one of 4 slots (pcpOpen) and states its colour as entries (line, h, register, value, AGA low
  *    nibbles) (pcpSet);
  *  - every change merges all fragments: per line, h and register the fragment of the highest priority class wins
  *    (version 6: picture > console row > band), then the one with the fewest lines (a cursor beats a rainbow); an
  *    entry at h > 0 is dropped when a higher fragment holds that register there (set it at h 0 of the line, or at
- *    an earlier h > 0 not yet put back); a line over PCP_LINEMOVES drops its band entries first; a register goes back to the base on the line after the last entry that set it, so a
+ *    an earlier h > 0 not yet put back); a line over PCP_LINEMOVES keeps only its highest class; a register goes back to the base on the line after the last entry that set it, so a
  *    fragment that leaves never leaves its colour behind;
  *  - the merged table is compared with the installed one: same = nothing stored; same keys = the values are
  *    written in place into the user CopIns and the hardware lists after PCP_MARK (as rbCopper's poke, so a
@@ -130,18 +130,19 @@ static WORD winner(const struct PcpEnt **i, const struct PcpEnt **ie, const LONG
     return w;
 }
 
-/* line L's MOVE budget: over PCP_LINEMOVES with a fragment above band class on it, the band fragments skip the
-   line (1 when any did). shortcut: counts 4 MOVEs per entry on AGA (as after) and drops whole band lines, not just
-   enough of them; depends on the keys only, so pcpFill's fast path keeps the same drops */
+/* line L's MOVE budget: over PCP_LINEMOVES, every fragment below the highest class on the line skips the line (1
+   when any did): a late line delays every WAIT after it, so the picture slants (W226: console pens on each picture
+   line). shortcut: counts 4 MOVEs per entry on AGA (as after) and drops whole lower-class lines, not just enough of
+   them; depends on the keys only, so pcpFill's fast path keeps the same drops */
 static WORD budget(const struct PcpEnt **i, const struct PcpEnt **ie, const struct PcpFrag *f, WORD nf, WORD L, WORD aga)
 {
     const struct PcpEnt *p;
     LONG c = 0;
     WORD k, hi = 0, cut = 0;
     for (k = 0; k < nf; k++)
-        for (p = i[k]; p < ie[k] && p->line == L; p++) { c += aga ? 4 : 1; if (f[k].cls > PCP_CLS_BAND) hi = 1; }
+        for (p = i[k]; p < ie[k] && p->line == L; p++) { c += aga ? 4 : 1; if ((WORD)f[k].cls > hi) hi = (WORD)f[k].cls; }
     if (!hi || c <= PCP_LINEMOVES) return 0;
-    for (k = 0; k < nf; k++) if (f[k].cls == PCP_CLS_BAND) while (AT(k) && AT(k)->line == L) { i[k]++; cut = 1; }
+    for (k = 0; k < nf; k++) if ((WORD)f[k].cls < hi) while (AT(k) && AT(k)->line == L) { i[k]++; cut = 1; }
     return cut;
 }
 
@@ -420,6 +421,13 @@ WORD pcpJoin(UWORD version, const void *svp, const void *vp, const struct PcpSlo
 }
 
 #ifdef COPPER_WAIT
+WORD pcpMarked(const void *ins, LONG n)
+{
+    const struct CopIns *ci = ins;
+    return ci && n > 1 && (ci[1].OpCode & 3) == COPPER_MOVE && (ci[1].DESTADDR & 0x1fe) == 0x1fe
+        && (UWORD)ci[1].DESTDATA == PCP_MARK;
+}
+
 /* copFill (graphics/copper.h present; pcptest gives it a host copy): write copper instructions straight into a UCopList's CopIns, from two templates graphics.library made.
    The caller lets the library build the first WAIT and the first MOVE (CWAIT/CMOVE, so the encoding is the
    library's own on 1.3 through 3.x and AGA), then passes them with the inputs it gave: every later instruction is
@@ -499,6 +507,17 @@ WORD pcpRes(struct ViewPort *vp, WORD *diw)
    before the first entry, a MOVE per entry and for an entry with lo the LOCT pair (BPLCON3 LOCT=1, the low
    nibbles, BPLCON3 back) as Happy Cursor's rbCopper; about 1000 entries for option B, 11520 instructions for a
    640x256 strip picture */
+static WORD marked(const struct UCopList *u)
+{
+    return u && u->FirstCopList && pcpMarked(u->FirstCopList->CopIns, u->FirstCopList->Count);
+}
+
+/* UCopIns is the registry's to set: NULL, its own list, or a dead registry's list (W233: a registry whose last
+   client left through pcpDrop on a live screen forgets its list and leaves it on UCopIns; every later registry
+   yielded to it for good).
+   shortcut: the dead registry's list is not freed (about 30 KB once; who freed what is not known here) */
+static WORD ours(const struct UCopShare *s) { return pcpOurs(s->vp->UCopIns, s->list) || marked(s->vp->UCopIns); }
+
 static struct UCopList *build(struct UCopShare *s, const struct PcpEnt *t, LONG tn)
 {
     struct UCopList *u;
@@ -622,7 +641,7 @@ static WORD commit(struct UCopShare *s, WORD fast)
     WORD k, nf = 0, d, aga, m0, m1;
     if (!fast) dropSrc(s);   /* the slots moved: the sources point at old places until the merge sets them anew */
     if (!s->vp) return PCP_FAIL;   /* dropped: the screen is gone */
-    if (!pcpOurs(s->vp->UCopIns, s->list)) return PCP_YIELD;   /* before the merge: a retry every look stays cheap */
+    if (!ours(s)) return PCP_YIELD;   /* before the merge: a retry every look stays cheap */
     for (k = 0; k < PCP_SLOTS; k++)
         if (s->slot[k].owner && s->slot[k].n) { f[nf].e = s->slot[k].e; f[nf].n = s->slot[k].n; f[nf].cls = s->slot[k].cls; max += 2 * f[nf].n; nf++; }
     base(s->vp->ColorMap, stock, slo);
@@ -649,7 +668,7 @@ static WORD commit(struct UCopShare *s, WORD fast)
             Forbid();
             /* a foreign list: yield, never overwrite it. NULL (a foreign list removed, ours with it) is ours again;
                s->old stays NULL: a list found at the first install is foreign, so old is never anything else */
-            if (!pcpOurs(s->vp->UCopIns, s->list)) d = PCP_YIELD;
+            if (!ours(s)) d = PCP_YIELD;
             else s->vp->UCopIns = u ? u : s->old;
             Permit();
         }
