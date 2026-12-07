@@ -56,6 +56,14 @@ def main(argv):
     ixnet = kit / 'Files/libs/ixnet.library'
     if ixnet.is_file():
         libguard.require_clean_ixnet(ixnet)
+    # VERSIONS and UP-Term.version before the scripts: their KB values (tools/kitsize.py) count Files/, and a kit
+    # staged without them said 2 KB too few for the tools part, so install_rig.stale_kit refused it (2026-12-07)
+    root = os.environ.get('UPTERM_ROOT') or str(ROOT.parent)
+    with open(kit / 'Files/VERSIONS', 'wb') as f:
+        run('sh', 'tools/mkversions.sh', '--package', product, version, root, *row['consumes'].split(','), stdout=f)
+    if pkg_id == 'base':
+        date = datetime.date.today().strftime('%d.%m.%y')
+        write(kit / 'Files/UP-Term.version', '$VER: %s %s (%s)\n' % (product, version, date))
     inst, dos, unin, readme, lic, parts = templates(pkg_id)
     write(kit / 'Files/install.dos', mkinstaller.build(dos, pkg_id))
     write(kit / 'Install', mkinstaller.build(inst, pkg_id))
@@ -65,12 +73,6 @@ def main(argv):
     run('python3', 'tools/mkicon.py', kit / 'Install.info', '--tool', 'Installer', '--plain',
         '--tooltype', 'APPNAME=' + product, '--tooltype', 'MINUSER=AVERAGE', '--tooltype', 'DEFUSER=AVERAGE')
     run('python3', 'tools/mkicon.py', kit / 'Uninstall.info', '--tool', 'C:IconX', '--plain')
-    root = os.environ.get('UPTERM_ROOT') or str(ROOT.parent)
-    with open(kit / 'Files/VERSIONS', 'wb') as f:
-        run('sh', 'tools/mkversions.sh', '--package', product, version, root, *row['consumes'].split(','), stdout=f)
-    if pkg_id == 'base':
-        date = datetime.date.today().strftime('%d.%m.%y')
-        write(kit / 'Files/UP-Term.version', '$VER: %s %s (%s)\n' % (product, version, date))
     # every file's mode by one rule (lha carries it to the Amiga as protection bits: a file without
     # u+w cannot be replaced by the next Install or an Update); stops on one left without u+w
     run('python3', 'tools/kitmodes.py', kit)

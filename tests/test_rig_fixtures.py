@@ -333,6 +333,27 @@ class InstallCases(unittest.TestCase):
         finally:
             ir.VTC, ir.KIT, ir.missing_helpers = saved
 
+    def test_stale_kit_refuses_scripts_that_differ_from_dist(self):
+        saved = (ir.KIT, ir.assembled_scripts)
+        try:
+            ir.KIT = self.tmp / 'scriptkit'; (ir.KIT / 'Files').mkdir(parents=True)
+            ir.assembled_scripts = lambda pkg='base': [b'inst', b'dos', b'unin']
+            with mock.patch('mkmanifest.absent', lambda kit, parts: []):
+                for n, b in zip(('Install', 'Files/install.dos', 'Uninstall'), (b'inst', b'dos', b'unin')):
+                    (ir.KIT / n).write_bytes(b)
+                self.assertIsNone(ir.stale_kit())
+                (ir.KIT / 'Install').write_bytes(b'old')
+                self.assertIn('has Install older than dist/', ir.stale_kit())
+        finally:
+            ir.KIT, ir.assembled_scripts = saved
+
+    def test_mkkit_writes_versions_before_the_scripts(self):
+        # the scripts' KB values count Files/VERSIONS and UP-Term.version (tools/kitsize.py): written after them, a
+        # fresh kit's Install said 2 KB too few for the tools part and stale_kit refused it (RIG-A500-STALEKIT-FIX)
+        src = (ROOT / 'tools/mkkit.py').read_text()
+        self.assertLess(src.index("'Files/UP-Term.version'"), src.index("mkinstaller.build(dos"))
+        self.assertLess(src.index("'Files/VERSIONS'"), src.index("mkinstaller.build(dos"))
+
     def test_run_long_keeps_its_wrapper_alive_when_the_script_returns_20(self):
         written = {}
         saved = (ir.VTC, ir.ami.req, ir.SHOW)
