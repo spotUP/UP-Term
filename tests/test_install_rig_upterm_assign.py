@@ -88,9 +88,9 @@ class NoAssignBefore(unittest.TestCase):
         """A rig with no UP-Term: before the drop ends with none, and the restore does not fail the run."""
         sh = FakeShell([])
         ir._UPTERM_WAS = None
-        with ir.keep_upterm_assign(sh):
+        with ir.keep_upterm_assign(sh):   # as it was after the block: a check that made it leaves it absent again
             sh('Assign UP-Term: "RAM:"')
-        self.assertEqual(sh.t, ['RAM:'])
+        self.assertEqual(sh.t, [])
         sh = FakeShell([])
         ir._UPTERM_WAS = None
         ir.drop_upterm_assign(sh)

@@ -202,8 +202,14 @@ def restore_upterm_assign(run_fn=None):
     global _UPTERM_WAS
     r = run_fn or run
     was, _UPTERM_WAS = _UPTERM_WAS, None
-    # a target the checks removed on purpose (rununinstall deletes the drawer) cannot be assigned again: it stays gone
-    # (the 2026-12-07 `--a500` run: 6/6 PASS, then 'the UP-Term: assign is gone' from re-assigning a deleted drawer)
+    # the base Uninstall (rununinstall) leaves UP-Term: as a PATH assign to the drawer it deleted, listed as [Vol:Dir]:
+    # `Assign UP-Term: "[Vol:Dir]"` names no drawer and failed (2026-12-07 `--a500`: 6/6 PASS, then 'the UP-Term:
+    # assign is gone'). A PATH assign is made again as one; it needs no drawer.
+    if was and was[0].startswith('[') and was[0].endswith(']'):
+        r('Assign UP-Term: "%s" PATH' % was[0][1:-1])
+        require_upterm_assign(r, 'after the checks that drop it')
+        return
+    # a drawer the checks removed on purpose cannot be assigned again: it stays gone
     if was:
         was = [t for t in was if r('List >NIL: "%s" QUICK' % t)[0] == 0]
     if was:
