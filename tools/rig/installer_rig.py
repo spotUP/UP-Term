@@ -1133,20 +1133,28 @@ def check_other_disk_leaves_sys_upterm(ck, before):
     ir.check_dest_leaves_sys_upterm(ck, before, 'a drawer on another disk leaves SYS:UP-Term as it was')
 
 
-def run_base_68000(case):
+def run_base_68000(case, pkg=None):
     """The base Install on the 68000 rig (--a500) refuses before it writes anything (owner 2026-12-06, A500-UNINSTALL-68000):
     the shared 68020 check (dist/common/requirements.installer) aborts, the page says so, and S:User-Startup, the
-    UP-Term: assign and VTCX:UP-Term are as before. The abort page is answered with its one button (Proceed, id 90)."""
+    UP-Term: assign and VTCX:UP-Term are as before. The abort page is answered with its one button (Proceed, id 90).
+    pkg: a stand-alone add-on with no 68000 build (CPU68000=NO: Claude, amiga-pi, Python3) refuses the same way, from
+    its own Install icon, and leaves none of its files or record."""
     ck = Checks()
-    ir.prepare(None)
-    ir.run_long('rununinstall')   # a run that stopped half-way left things behind
+    ir.prepare(None, [pkg] if pkg else [])
+    if pkg:
+        ir.plant(pkg)
+    else:
+        ir.run_long('rununinstall')   # a run that stopped half-way left things behind
     ir.drop_upterm_assign()
+    if pkg:
+        ir.addon_absent(ck, pkg, "before its Install")
     startup_before = ir.run('Type S:User-Startup')[1]
     before = ir.lib_state()
     inst = find_installer()
     if not inst:
         return False, 'no Installer on the rig (Which Installer, SYS:System, SYS:Utilities, C:)'
-    ir.run('Run >NIL: "%s" VTC:distkit/Install APPNAME UP-Term MINUSER AVERAGE DEFUSER AVERAGE NOLOG' % inst, 30)
+    kit, app = ('kit-' + pkg, ir.archive(pkg)) if pkg else ('distkit', 'UP-Term')
+    ir.run('Run >NIL: "%s" VTC:%s/Install APPNAME %s MINUSER AVERAGE DEFUSER AVERAGE NOLOG' % (inst, kit, app), 30)
     time.sleep(5)
     text, t0, last, n = '', time.time(), None, 0
     while installer_running(inst) and time.time() - t0 < 120:
@@ -1167,6 +1175,8 @@ def run_base_68000(case):
     ck(ir.run('List >NIL: VTCX:UP-Term')[0] != 0, 'no VTCX:UP-Term', '')
     ck(ir.run('Type S:User-Startup')[1] == startup_before, 'S:User-Startup as it was, byte for byte', '')
     ck(ir.lib_state() == before, 'LIBS: as it was', '')
+    if pkg:
+        ir.addon_absent(ck, pkg, "after the refusal")
     print('installer_rig %s: passed %d of %d' % (case, ck.total - len(ck.failed), ck.total))
     return not ck.failed, '; '.join(ck.failed) or 'all %d checks' % ck.total
 
@@ -1428,8 +1438,8 @@ def read_installer():
 def run_addon_case(pkg):
     """The base by its Installer, then the add-on's own Install icon, both with every page answered by its default.
     On a 68000 rig a stand-alone add-on runs alone (run_addon_68000)."""
-    if "--a500" in RIG_FLAGS and pkg in ir.standalone_ids():
-        return run_addon_68000(pkg)
+    if "--a500" in RIG_FLAGS:   # a500_cases() lets only the stand-alone add-ons through
+        return run_addon_68000(pkg) if cpu68000(pkg) else run_base_68000("addon-" + pkg, pkg)
     case, ck = "addon-" + pkg, Checks()
     ir.prepare(None, [pkg])
     before = ir.Before()
@@ -1490,12 +1500,28 @@ def run_addon_68000(pkg):
         ir.addon_verify(ck, pkg, remote=False, with_base=False)
         if pkg == "dopus":
             dopus_build_check(ck, "os3-68000")
+        installed = ir.run("Type S:User-Startup")[1]   # what the Install left: a block it wrote must still be there after
         rc, out = ir.run_long("rununinstall-" + pkg)
         ck(rc == 0, "%s: its Uninstall runs" % pkg, out)
         ir.addon_gone(ck, pkg, remote=False, with_base=False)
-        ir.check_startup_after_uninstall(ck, before.startup, ir.run("Type S:User-Startup")[1], ir.startup_leaves([pkg]), case)
+        ir.check_startup_after_uninstall(ck, before.startup, installed, ir.run("Type S:User-Startup")[1], ir.startup_leaves([pkg]), case)
     print("installer_rig %s: passed %d of %d" % (case, ck.passed, ck.total))
     return not ck.failed, "; ".join(ck.failed) or "all %d checks" % ck.total
+
+
+def cpu68000(pkg):
+    """The package ships a 68000 build of its own (dist/values/<id>.txt CPU68000=YES: dopus) and installs on a 68000."""
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import mkinstaller
+    return mkinstaller.read_values(pkg).get('CPU68000') == 'YES'
+
+
+def a500_cases(names):
+    """The cases a 68000 rig (--a500) can run: the base refusal (default) and the stand-alone add-ons (their 68000
+    build, or their own refusal). Every other case installs the base first, which refuses a 68000 by design (b5f86668),
+    and its checks run 68020 programs (UPConsole, vsh, C:Claude): (runnable, [(case, why)] skipped)."""
+    ok = {"default"} | {"addon-" + p for p in ir.standalone_ids()}
+    return [c for c in names if c in ok], [(c, "--a500: installs the base, which refuses a 68000") for c in names if c not in ok]
 
 
 def dopus_build_check(ck, build):
@@ -1755,6 +1781,10 @@ def _main(fx, only, flags):
             shutil.copyfile(ROOT / 'build/amiga/ownermap', VTC / 'ownermap')
     # space fills SYS: with a file first (K7); it is not part of the default run
     names = [c for c in CASES if only or c != 'space']
+    if '--a500' in RIG_FLAGS:
+        names, a500_skip = a500_cases(names)
+        for c, why in a500_skip:
+            print("[SKIP] %s: %s" % (c, why))
     for case in (c for c in names if not only or c in only):
         for pkg in case_packages(case)[0]:
             if not (ir.kit_dir(pkg) / "Install").exists():

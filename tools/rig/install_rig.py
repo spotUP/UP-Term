@@ -526,9 +526,16 @@ def stale_kit(kit=None):
     sys.path.insert(0, str(ROOT / 'tools'))
     import mkmanifest
     gone = mkmanifest.absent(kit, mkmanifest.read_parts((ROOT / 'dist/parts.txt').read_text()))
-    if not gone:
-        return None
-    return "install_rig: %s lacks %s from dist/parts.txt; rebuild it with make dist-base" % (kit, ", ".join(gone[:8]))
+    if gone:
+        return "install_rig: %s lacks %s from dist/parts.txt; rebuild it with make dist-base" % (kit, ", ".join(gone[:8]))
+    # a kit built before a dist/ change runs the old scripts: a base kit of e736a75d (CPU68000=YES) let the 68000
+    # through after b5f86668 made it refuse, and every --a500 case installed the base (RIG-A500-SUITE-FIX, 2026-12-07)
+    if kit == KIT:
+        old = [n for n, b in zip(('Install', 'Files/install.dos', 'Uninstall'), assembled_scripts())
+               if not (kit / n).exists() or (kit / n).read_bytes() != b]
+        if old:
+            return "install_rig: %s has %s older than dist/; rebuild it with make dist-base" % (kit, ", ".join(old))
+    return None
 
 
 def prepare(dest, addons=()):
