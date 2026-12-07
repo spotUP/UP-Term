@@ -792,6 +792,52 @@ static void scroll_mode_lines_scrolls_every_line_of_a_burst_and_pages_jumps(void
     }
 }
 
+/* SCROLL-PAGE-MODE-FAIL (owner 2026-12-07, rig 8, scroll-mode = pages: "draws from top or center"): a frame of
+ * output that scrolls the full window by less than its height blitted the old rows up and then drew the new rows in
+ * place, row by row from mid-window (or from row 1) downwards. Page jumps show the latest screenful bottom-anchored
+ * and whole: such a frame is composed off screen and appears in one copy, with no blit on the window first. */
+static void page_jumps_show_a_partial_screen_scroll_whole_not_filled_from_the_middle(void)
+{
+    int k, n;
+    char b[32], burst[40 * ROWS];
+    for (n = 1; n < ROWS; n += ROWS - 3) { /* one line, and all but two rows */
+        vt_callbacks cb;
+        memset(&dw, 0, sizeof dw);
+        memset(&cb, 0, sizeof(cb));
+        cb.damage = cb_damage;
+        cb.scroll = sm_scroll;
+        gf_open(COLS * CW, ROWS * CH, CW, CH, 6);
+        gf_planar(4, 0, 10); /* planar: the compose path that counts its copies */
+        vtwin_init(&dw, &dhost, 0);
+        term = vt_new(COLS, ROWS, 100, &cb, &dw.r);
+        dw.t = term;
+        dw.win = gf_window();
+        dw.scroll_pages = 1;
+        vr_init(&dw.r, gf_window(), gf_font(), term, VT_ENC_LATIN1);
+        vtwin_write(&dw, (const vt_u8 *)"\x1b[?25l", 6);
+        for (k = 0; k < ROWS; k++) { /* the window full */
+            snprintf(b, sizeof b, "%sL%02d", k ? "\r\n" : "", k);
+            vtwin_write(&dw, (const vt_u8 *)b, (long)strlen(b));
+        }
+        dw.render_pending = 1;
+        vtwin_render(&dw);
+        dw.r.n_copies = 0;
+        sm_calls = 0;
+        burst[0] = 0;
+        for (k = 0; k < n; k++) {
+            snprintf(b, sizeof b, "\r\nB%02d", k);
+            strcat(burst, b);
+        }
+        vtwin_write(&dw, (const vt_u8 *)burst, (long)strlen(burst));
+        vtwin_render(&dw); /* the frame tick */
+        CHECK_INT(dw.r.n_copies, 1); /* composed off screen, shown at once */
+        CHECK_INT(sm_calls, 0);        /* no blit on the window ahead of the copy */
+        vr_free(&dw.r);
+        vt_free(term);
+        gf_close();
+    }
+}
+
 /* SCROLL-WRAPS-TOP / SCROLL-ROOTCAUSE (owner 2026-12-07: "when the term is filled with text and more text comes so
  * it needs to scroll, instead of scrolling it draws from the top again"; rig 8 still failed with the step capped at a
  * quarter screen): output one line a pass, the way a listing reaches a window on the frame clock. The jump scroll
@@ -3956,6 +4002,7 @@ int main(void)
     output_past_the_last_row_scrolls_and_never_draws_from_the_top();
     a_burst_past_a_full_window_appears_at_once_not_drawn_from_the_top();
     scroll_mode_lines_scrolls_every_line_of_a_burst_and_pages_jumps();
+    page_jumps_show_a_partial_screen_scroll_whole_not_filled_from_the_middle();
     a_planar_synchronized_frame_reaches_the_window_in_one_copy_with_the_in_place_pixels();
     a_planar_frame_is_copied_once_the_beam_has_left_its_rows();
     a_planar_frame_with_lines_or_a_covered_window_is_drawn_in_place();

@@ -7962,6 +7962,12 @@ int vt_scroll_pending(const vt_term *t, int *height)
     return t->pend_n < 0 ? -t->pend_n : t->pend_n;
 }
 
+void vt_scroll_as_redraw(vt_term *t)
+{
+    if (t->pend_n && t->pend_top <= 0 && t->pend_bot >= t->rows)
+        pend_drop(t);
+}
+
 int vt_wrap_pending(const vt_term *t)
 {
     return t->wrap_pending != 0;

@@ -1365,6 +1365,8 @@ long vtwin_write(vtwin *w, const vt_u8 *b, long n)
             /* scroll-mode = pages: a flood past a window's height is composed off screen and shown at once */
             vt_feed(w->t, b, n);
             fed = vt_fed(w->t);
+            if (w->scroll_pages)
+                vt_scroll_as_redraw(w->t); /* SCROLL-PAGE-MODE-FAIL: a frame scrolling less than a screenful is composed whole too, not filled in from mid-window */
         } else {
             fed = feed_lines(w, b, n);
         }
