@@ -30,6 +30,9 @@ static const slash_value v_outline_aa[] = ONOFF(MENU_SET_OUTLINE_AA);
 static const slash_value v_padding[] = {
     { "background", MENU_SET_PAD_BG, 1 }, { "extend", MENU_SET_PAD_EXTEND, 1 }, { 0, 0, 0 }
 };
+static const slash_value v_scroll_mode[] = {
+    { "lines", MENU_SET_SCROLL_LINES, 1 }, { "pages", MENU_SET_SCROLL_PAGES, 1 }, { 0, 0, 0 }
+};
 static const slash_value v_reflow[] = ONOFF(MENU_SET_REFLOW);
 static const slash_value v_backspace[] = {
     { "del", MENU_SET_BS_DEL, 1 }, { "bs", MENU_SET_BS_BS, 1 }, { 0, 0, 0 }
@@ -143,6 +146,8 @@ static const slash_def table[] = {
     { "screen", SL_CHOICE, 0, 0, v_screen, "workbench | own | fullscreen",
       "the window on the Workbench, a screen of its own, or full screen" },
     { "screen-text", SL_ARG, SLASH_SCREEN_TEXT, 1, 0, "FILE", "write the visible rows as text, one line per row, to FILE (UPTerm screen FILE x)" },
+    { "scroll-mode", SL_CHOICE, 0, 0, v_scroll_mode, "lines | pages",
+      "long output: every line scrolls through (lines), or output past the window's height appears a page at a time (pages)" },
     { "scrollback", SL_ARG, SLASH_SCROLLBACK, 1, 0, "LINES | none", "the lines kept" },
     { "scrollbar", SL_CHOICE, 0, 0, v_scrollbar, "show | hide", "the scroll bar in the window's border" },
     { "select-all", SL_ACTION, MENU_SELECT_ALL, 0, 0, "", "select the scrollback and the screen" },

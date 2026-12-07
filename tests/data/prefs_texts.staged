@@ -20,6 +20,7 @@ copper-pens = 4
 outline-antialias = on
 padding-color = background
 outline-blend-dest = on
+scroll-mode = lines
 highlight-cat = on
 split-restore = off
 program-clipboard = write

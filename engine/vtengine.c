@@ -7955,6 +7955,13 @@ int vt_full_pending(const vt_term *t)
     return t->rows > 0 && t->full_y0 <= 0 && t->full_y1 >= t->rows;
 }
 
+int vt_scroll_pending(const vt_term *t, int *height)
+{
+    if (height)
+        *height = t->pend_n ? t->pend_bot - t->pend_top : 0;
+    return t->pend_n < 0 ? -t->pend_n : t->pend_n;
+}
+
 int vt_wrap_pending(const vt_term *t)
 {
     return t->wrap_pending != 0;

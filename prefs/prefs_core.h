@@ -77,6 +77,7 @@ typedef struct prefs_fields {
     int dither;     /* dither: few-pen screens dither colours no pen shows closely (W-T9; on by default) */
     int copper;     /* copper-colours: 0 off (default), 1 rows, 2 rows+plane (copper ANSI colours, thoughts/spot/copper-ansi-design.md) */
     int copper_pens; /* copper-pens: index into 2, 4, 8 copper pens per text row (1 = 4, default) */
+    int scroll_pages; /* scroll-mode: pages -- a flood past the window's height jumps a page; lines (every line scrolls through) is the default */
     int pad_extend; /* padding-color: extend (W-T14) -- the strips beside the grid take the edge cells' colour; background is the default */
     int hlcat;      /* highlight-cat: vsh's cat is hl -p (on by default; see prefs_hlcat_text) */
     int split_restore; /* split-restore: PREFS_SPLIT_*, what a split tab keeps over a restart (off by default) */

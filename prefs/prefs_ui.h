@@ -54,7 +54,7 @@ enum {
     PG_AM_BORDERBLANK = 165, PG_AM_ICONTEXT = 166, PG_AM_UIAA = 167, PG_AM_FLATPRIV = 168, PG_AM_COPPER = 169,
     PN_NAME = 170, PN_OK = 171, PN_CANCEL = 172,
     PG_AM_MUSIC_CHOOSE = 175, PG_AM_DEMO_CHOOSE = 176, PG_AM_HIDE_CHOOSE = 177,
-    PG_WINBORDER = 178, PG_WINTITLE = 179
+    PG_WINBORDER = 178, PG_WINTITLE = 179, PG_SCROLL_MODE = 180
 };
 
 enum { PG_PAGE_GENERAL, PG_PAGE_COLORS, PG_PAGE_PALETTE, PG_PAGE_KEYBOARD, PG_PAGE_ADVANCED,
@@ -156,7 +156,7 @@ typedef struct pl_font {
     void *ctx;
 } pl_font;
 
-#define PL_MAX_IDS 180
+#define PL_MAX_IDS 181
 typedef struct pl_result {
     pl_box box[PL_MAX_IDS];  /* by gadget id (the control; the label lies left of it) */
     int label_w[PL_MAX_IDS]; /* the label's width reserved left of the control */

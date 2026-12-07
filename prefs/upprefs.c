@@ -331,6 +331,7 @@ static int *int_of(struct app *a, int id)
     case PG_OUTLINE_AA: return &a->f.outline_aa;
     case PG_BLEND_DEST: return &a->f.blend_dest;
     case PG_PADDING: return &a->f.pad_extend;
+    case PG_SCROLL_MODE: return &a->f.scroll_pages;
     case PG_META: return &a->f.meta_alt;
     case PG_AMIGAKEYS: return &a->f.amiga_keys;
     case PG_BACKSPACE: return &a->f.backspace_bs;

@@ -1314,6 +1314,33 @@ void vtwin_detach(vtwin *w)
 
 /* ---- output --------------------------------------------------------------------- */
 
+/* scroll-mode = lines (default): feed a line (or one row's worth of bytes) at a time and draw
+ * before the pending scroll reaches half the scrolling region. Past the region's height
+ * pend_scroll gives up the blit and the burst would appear at once (page jumps); flushed
+ * early, every line scrolls through as a blit. Slower on a flood, never drops output. */
+static long feed_lines(vtwin *w, const vt_u8 *b, long n)
+{
+    long done = 0, max = vt_cols(w->t) > 0 ? vt_cols(w->t) : 80;
+    while (done < n) {
+        long k = 0, len = n - done < max ? n - done : max, got;
+        int h;
+        while (k < len && b[done + k++] != '\n')
+            ;
+        if (vt_modes(w->t) & VT_MODE_SYNC)
+            k = n - done; /* ?2026 began: the program's frame is held and shown whole */
+        else if (2 * (vt_scroll_pending(w->t, &h) + 2) >= h && h > 0) {
+            w->render_pending = 1;
+            vtwin_render(w);
+        }
+        vt_feed(w->t, b + done, k);
+        got = vt_fed(w->t);
+        done += got;
+        if (got < k)
+            break; /* RIP stopped the feed: the caller hands the rest back later */
+    }
+    return done;
+}
+
 long vtwin_write(vtwin *w, const vt_u8 *b, long n)
 {
     long fed;
@@ -1334,8 +1361,13 @@ long vtwin_write(vtwin *w, const vt_u8 *b, long n)
         vt_u32 sync = vt_modes(w->t) & VT_MODE_SYNC;
         w->wrote = 1; /* output since the last frame: no settling yet */
         PROF_IN(w);
-        vt_feed(w->t, b, n);
-        fed = vt_fed(w->t);
+        if (w->scroll_pages || sync) {
+            /* scroll-mode = pages: a flood past a window's height is composed off screen and shown at once */
+            vt_feed(w->t, b, n);
+            fed = vt_fed(w->t);
+        } else {
+            fed = feed_lines(w, b, n);
+        }
         PROF_OUT(w, 3);
         w->render_pending = 1;
         if (sync && !(vt_modes(w->t) & VT_MODE_SYNC))

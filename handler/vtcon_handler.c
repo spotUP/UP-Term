@@ -1839,6 +1839,8 @@ static void apply_profile(con *c)
         c->w.blend_dest = strcmp(upconf_str(c->conf, p, "outline-blend-dest", "on"), "off") != 0;
     if (upconf_get(c->conf, p, "padding-color"))
         c->w.pad_extend = sd_conf_key_index("padding-color", c->conf, p); /* the strips beside the grid: background or extend */
+    if (upconf_get(c->conf, p, "scroll-mode"))
+        c->w.scroll_pages = sd_conf_key_index("scroll-mode", c->conf, p); /* a flood: every line scrolls through, or page jumps */
     if (upconf_get(c->conf, p, "scrollbar"))
         c->sbar_on = sd_conf_key_index("scrollbar", c->conf, p);
     if (upconf_get(c->conf, p, "window-border"))
@@ -2196,6 +2198,9 @@ static const struct NewMenu menu_set[MENU_SET_ITEMS] = {
     { NM_ITEM, (STRPTR)"Padding colour", 0, 0, 0, 0 },
     { NM_SUB, (STRPTR)"Background", 0, CHECKIT, 2, (APTR)MENU_SET_PAD_BG },
     { NM_SUB, (STRPTR)"Extend the edge cells", 0, CHECKIT, 1, (APTR)MENU_SET_PAD_EXTEND },
+    { NM_ITEM, (STRPTR)"Scroll mode", 0, 0, 0, 0 },
+    { NM_SUB, (STRPTR)"Line by line", 0, CHECKIT, 2, (APTR)MENU_SET_SCROLL_LINES },
+    { NM_SUB, (STRPTR)"Page jumps", 0, CHECKIT, 1, (APTR)MENU_SET_SCROLL_PAGES },
     { NM_ITEM, (STRPTR)"Programs may", 0, 0, 0, 0 },
     { NM_SUB, (STRPTR)"Set the clipboard", 0, CHECKIT, 6, (APTR)MENU_SET_CLIP_WRITE },
     { NM_SUB, (STRPTR)"Set and read the clipboard", 0, CHECKIT, 5, (APTR)MENU_SET_CLIP_READ_WRITE },
@@ -2256,6 +2261,8 @@ static int menu_checked(const con *c, LONG id)
     case MENU_SET_OUTLINE_AA: return c->w.outline_aa;
     case MENU_SET_PAD_BG: return !c->w.pad_extend;
     case MENU_SET_PAD_EXTEND: return c->w.pad_extend;
+    case MENU_SET_SCROLL_LINES: return !c->w.scroll_pages;
+    case MENU_SET_SCROLL_PAGES: return c->w.scroll_pages;
     case MENU_SET_CLIP_WRITE: return c->w.clip_access == VT_CLIP_WRITE;
     case MENU_SET_CLIP_READ_WRITE: return c->w.clip_access == (VT_CLIP_WRITE | VT_CLIP_READ);
     case MENU_SET_CLIP_OFF: return c->w.clip_access == 0;
@@ -2488,6 +2495,7 @@ static void window_fields(con *c, prefs_fields *f)
     f->outline_aa = c->w.outline_aa != 0;
     f->blend_dest = c->w.blend_dest != 0;
     f->pad_extend = c->w.pad_extend != 0;
+    f->scroll_pages = c->w.scroll_pages != 0;
     f->split_restore = c->split_restore;
     f->rip = rip_mode_of(c);
     f->clipboard = c->w.clip_access == 0 ? PREFS_CLIP_OFF
@@ -3023,6 +3031,8 @@ static int menu_setting(con *c, LONG id, int on)
     case MENU_SET_OUTLINE_AA: c->w.outline_aa = on; restyle = 1; break;
     case MENU_SET_PAD_BG: c->w.pad_extend = 0; restyle = 1; break;
     case MENU_SET_PAD_EXTEND: c->w.pad_extend = 1; restyle = 1; break;
+    case MENU_SET_SCROLL_LINES: c->w.scroll_pages = 0; break;
+    case MENU_SET_SCROLL_PAGES: c->w.scroll_pages = 1; break;
     case MENU_SET_CLIP_WRITE: c->w.clip_access = VT_CLIP_WRITE; restyle = 1; break;
     case MENU_SET_CLIP_READ_WRITE: c->w.clip_access = VT_CLIP_WRITE | VT_CLIP_READ; restyle = 1; break;
     case MENU_SET_CLIP_OFF: c->w.clip_access = 0; restyle = 1; break;
@@ -5541,7 +5551,7 @@ static void setup_text(con *c, char *ans, int cap)
 {
     const char *p = c->conf && profile_exists(c->conf, c->profile) ? c->profile : 0;
     const char *base = upconf_window_profile(c->conf, c->profile);
-    slash_row rows[10];
+    slash_row rows[11];
     const char *pv;
     char font[UC_MAX_VALUE], cop[64];
     int n = 0;
@@ -5600,6 +5610,11 @@ static void setup_text(con *c, char *ans, int cap)
     rows[n].value = c->w.pad_extend ? "extend" : "background";
     pv = base ? upconf_str(c->conf, base, "padding-color", 0) : 0;
     rows[n].source = slash_source(rows[n].value, pv, "background");
+    n++;
+    rows[n].name = "scroll-mode";
+    rows[n].value = c->w.scroll_pages ? "pages" : "lines";
+    pv = base ? upconf_str(c->conf, base, "scroll-mode", 0) : 0;
+    rows[n].source = slash_source(rows[n].value, pv, "lines");
     n++;
     slash_setup_text(rows, n, ans, cap);
 }

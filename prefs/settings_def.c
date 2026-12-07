@@ -20,6 +20,7 @@ static const sd_value v_copper[] = { { "off", "Off" }, { "rows", "Rows" }, { "ro
 static const sd_value v_copper_pens[] = { { "2", "2" }, { "4", "4" }, { "8", "8" } };
 static const sd_value v_ignore_scroll[] = { { "ignore", "Off" }, { "scroll", "On" } };
 static const sd_value v_hide_show[] = { { "hide", "Off" }, { "show", "On" } };
+static const sd_value v_scroll_mode[] = { { "lines", "Line by line" }, { "pages", "Page jumps" } };
 static const sd_value v_background_extend[] = { { "background", "Off" }, { "extend", "On" } };
 static const sd_value v_kc_common[] = { { "", "Off" }, { "C", "On" } };
 static const sd_value v_kc_silent[] = { { "", "Off" }, { "S", "On" } };
@@ -211,6 +212,9 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_BLEND_DEST, "outline-blend-dest", 0, PG_PAGE_ADVANCED, SD_CHECK, "_Blend edges",
       "Outline glyph edges blend with the dithered background behind them.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(blend_dest), 0, NORANGE, PG_BLEND_DEST, 0, 0, 1, 0 },
+    { SDI_SCROLL_MODE, "scroll-mode", 0, PG_PAGE_KEYBOARD, SD_CYCLE, "Sc_roll mode",
+      "Line by line scrolls every line of long output. Page jumps is faster.",
+      VALS(v_scroll_mode), "lines", SD_UPTERM, SDF_INT, FO(scroll_pages), 0, NORANGE, PG_SCROLL_MODE, 0, 0, 1, 0 },
     /* Patina: the keys of ENVARC:Patina/prefs, in am_keys[] order of the Prefs page */
     { SDI_AM_MUSIC, "patina-music-drawers", 0, PG_PAGE_PATINA, SD_STRING, "_Music drawers",
       "More drawers, comma separated, listed under Music in the Patina menu.",
@@ -404,7 +408,7 @@ int sd_conf_key_index(const char *key, const upconf *c, const char *p)
 
 const int sd_write_order[] = {
     SDI_FALLBACK, SDI_SCREEN, SDI_SCREEN_MODE, SDI_SCROLLBACK, SDI_ASPECT, SDI_BACKSPACE, SDI_AMIGAKEYS,
-    SDI_DITHER, SDI_COPPER, SDI_COPPER_PENS, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
+    SDI_DITHER, SDI_COPPER, SDI_COPPER_PENS, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_SCROLL_MODE, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
     SDI_CURSOR, SDI_BLINK, SDI_BELL, SDI_BOLD, SDI_META, SDI_COPY, SDI_WHEEL, SDI_REFLOW, SDI_MUSIC, SDI_SCROLLBAR, SDI_WINBORDER, SDI_WINTITLE,
     SDI_COMPLETE, SDI_KC_MATCH, SDI_KC_INFO, SDI_KC_CACHE,
     /* the look */

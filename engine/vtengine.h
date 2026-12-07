@@ -319,6 +319,10 @@ long     vt_sync_frames(const vt_term *t);
  * last flush: nothing left on screen to move, pend_scroll). A host that draws that in place shows the new page
  * sweeping down the window from the top, frame after frame of a listing; composed, it appears at once. */
 int vt_full_pending(const vt_term *t);
+/* Rows the next flush still has to scroll and the height of the region they move in (0 and 0: none
+ * pending). A host that wants every line to scroll through (scroll-mode = lines) flushes before the
+ * pending scroll reaches the region's height: past it pend_scroll gives up the blit and redraws. */
+int vt_scroll_pending(const vt_term *t, int *height);
 void     vt_cursor(const vt_term *t, int *x, int *y);
 /* 1 while the cursor waits on the last column for the next character to
  * wrap it (xterm's deferred wrap): logically it stands one cell further. */

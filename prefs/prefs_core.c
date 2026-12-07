@@ -595,7 +595,7 @@ int prefs_equal(const prefs_fields *a, const prefs_fields *b)
            a->completion == b->completion && a->screen == b->screen && a->aspect == b->aspect &&
            a->backspace_bs == b->backspace_bs && a->clipboard == b->clipboard && a->rip == b->rip &&
            a->kcinfo == b->kcinfo && a->kccache == b->kccache && a->amiga_keys == b->amiga_keys &&
-           a->dither == b->dither && a->copper == b->copper && a->copper_pens == b->copper_pens && a->outline_aa == b->outline_aa && a->blend_dest == b->blend_dest && a->pad_extend == b->pad_extend && a->hlcat == b->hlcat &&
+           a->dither == b->dither && a->copper == b->copper && a->copper_pens == b->copper_pens && a->outline_aa == b->outline_aa && a->blend_dest == b->blend_dest && a->pad_extend == b->pad_extend && a->scroll_pages == b->scroll_pages && a->hlcat == b->hlcat &&
            a->split_restore == b->split_restore;
 }
 

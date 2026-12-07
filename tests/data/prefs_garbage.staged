@@ -25,6 +25,7 @@ outline-antialias = on
 copper-colours = rows
 copper-pens = 4
 outline-blend-dest = on
+scroll-mode = lines
 split-restore = off
 rip = auto
 ansi-music = on

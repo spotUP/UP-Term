@@ -151,6 +151,7 @@ typedef struct vtwin {
     int blend_dest;              /* profile outline-blend-dest: antialiased edges blend with the pen under the pixel on a dithered cell (1, default) */
     int outline_aa;              /* profile outline-antialias: outline glyphs drawn smoothed (1, default) */
     int dither;                  /* profile dither (W-T9): few-pen screens dither colours no pen shows closely (1, default) */
+    int scroll_pages;            /* profile scroll-mode = pages: a flood past the window's height jumps a page (0: every line scrolls through, default) */
     int pad_extend;              /* profile padding-color = extend (W-T14): the strips beside the grid take the edge cells' colour */
     int amiga_keys;              /* profile amiga-keys: Shift+Left / Right send Home / End (vt_set_amiga_keys) */
     int backspace_bs;            /* profile backspace = bs: Backspace sends ^H (vt_set_backspace_bs) */          /* PROF=1: of the drawing, damaged rows / scrolls / cursor and mask */

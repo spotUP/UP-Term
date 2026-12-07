@@ -226,6 +226,9 @@ CONFIGURATION (profiles)
                                grid (the part of the window that is not a whole cell)
                                are the background, or take the colour of the cell next
                                to them
+     scroll-mode = lines       lines | pages: long output scrolls through line by
+                               line (slower on a flood), or output past the window's
+                               height appears a page at a time
      split-restore = off       off | layout | programs: what a tab split into
                                panes keeps when the window opens again -- nothing,
                                its panes and their directories, or also the
@@ -333,6 +336,7 @@ COMMANDS (/cursor bar)
      /amiga-keys off    /dither off
      /outline-antialias off
      /padding-color extend   /split-restore layout
+     /scroll-mode pages
      /split right       /split down       /pane zoom         /pane close
      /link-open Run >NIL: OpenURL %s
    They change the window you type in; /save writes them to its profile.

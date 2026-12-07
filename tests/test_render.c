@@ -725,6 +725,73 @@ static void a_burst_past_a_full_window_appears_at_once_not_drawn_from_the_top(vo
     planar_depth = 0;
 }
 
+/* SCROLL-MODE-SETTING (owner 2026-12-07: "can we make it user selectable with line by line as default?"):
+ * scroll-mode = lines (the default) feeds a burst a line at a time and draws before the pending scroll reaches
+ * the window's height, so the engine never gives up the blit for a full redraw: every line the burst moves the
+ * screen arrives through the scroll callback, a step smaller than the window, and the newest line ends on the
+ * bottom row. scroll-mode = pages keeps the page jump: the same burst skips the blit. */
+static int sm_scrolled, sm_max, sm_calls;
+static void sm_scroll(void *u, int top, int bot, int n)
+{
+    sm_scrolled += n;
+    sm_calls++;
+    if (n > sm_max)
+        sm_max = n;
+    vr_scroll((vr_render *)u, top, bot, n);
+}
+
+static void scroll_mode_lines_scrolls_every_line_of_a_burst_and_pages_jumps(void)
+{
+    int k, pages, y;
+    char b[32], burst[40 * 2 * ROWS];
+    for (pages = 0; pages < 2; pages++) {
+        vt_callbacks cb;
+        const char *scr;
+        memset(&dw, 0, sizeof dw);
+        memset(&cb, 0, sizeof(cb));
+        cb.damage = cb_damage;
+        cb.scroll = sm_scroll;
+        gf_open(COLS * CW, ROWS * CH, CW, CH, 6);
+        vtwin_init(&dw, &dhost, 0);
+        term = vt_new(COLS, ROWS, 100, &cb, &dw.r);
+        dw.t = term;
+        dw.win = gf_window();
+        dw.scroll_pages = pages;
+        vr_init(&dw.r, gf_window(), gf_font(), term, VT_ENC_LATIN1);
+        vtwin_write(&dw, (const vt_u8 *)"\x1b[?25l", 6);
+        for (k = 0; k < ROWS; k++) { /* the window full */
+            snprintf(b, sizeof b, "%sL%02d", k ? "\r\n" : "", k);
+            vtwin_write(&dw, (const vt_u8 *)b, (long)strlen(b));
+        }
+        dw.render_pending = 1;
+        vtwin_render(&dw);
+        sm_scrolled = sm_max = sm_calls = 0;
+        burst[0] = 0;
+        for (k = 0; k < 2 * ROWS; k++) {
+            snprintf(b, sizeof b, "\r\nB%02d", k);
+            strcat(burst, b);
+        }
+        CHECK_INT(vtwin_write(&dw, (const vt_u8 *)burst, (long)strlen(burst)), (long)strlen(burst)); /* nothing dropped */
+        vtwin_render(&dw); /* the frame tick */
+        scr = gf_screen();
+        snprintf(b, sizeof b, "B%02d ", 2 * ROWS - 1);
+        y = strstr(scr, b) ? (int)(strstr(scr, b) - scr) / 21 : -1;
+        CHECK_INT(y, ROWS - 1); /* the newest line on the bottom row */
+        snprintf(b, sizeof b, "B%02d ", ROWS);
+        CHECK(strncmp(scr, b, 4) == 0); /* the top row: the line ROWS - 1 before it */
+        if (!pages) {
+            CHECK_INT(sm_scrolled, 2 * ROWS); /* every line moved the screen by a blit: no full redraw */
+            CHECK(sm_max < ROWS);
+            CHECK(sm_calls >= 2);
+        } else {
+            CHECK(sm_scrolled < 2 * ROWS); /* page jumps: the burst past a window's height skips the blit */
+        }
+        vr_free(&dw.r);
+        vt_free(term);
+        gf_close();
+    }
+}
+
 /* SCROLL-WRAPS-TOP / SCROLL-ROOTCAUSE (owner 2026-12-07: "when the term is filled with text and more text comes so
  * it needs to scroll, instead of scrolling it draws from the top again"; rig 8 still failed with the step capped at a
  * quarter screen): output one line a pass, the way a listing reaches a window on the frame clock. The jump scroll
@@ -3888,6 +3955,7 @@ int main(void)
     a_synchronized_frame_that_scrolls_is_not_left_for_settle();
     output_past_the_last_row_scrolls_and_never_draws_from_the_top();
     a_burst_past_a_full_window_appears_at_once_not_drawn_from_the_top();
+    scroll_mode_lines_scrolls_every_line_of_a_burst_and_pages_jumps();
     a_planar_synchronized_frame_reaches_the_window_in_one_copy_with_the_in_place_pixels();
     a_planar_frame_is_copied_once_the_beam_has_left_its_rows();
     a_planar_frame_with_lines_or_a_covered_window_is_drawn_in_place();

@@ -152,6 +152,12 @@ static void settings_name_their_menu_items(void)
     CHECK_INT(cmd.id, MENU_SET_PAD_BG);
     CHECK_INT(parse("/padding-color"), SLASH_ERROR);
     CHECK_INT(parse("/padding-color edge"), SLASH_ERROR);
+    CHECK_INT(parse("/scroll-mode pages"), SLASH_OK);
+    CHECK_INT(cmd.id, MENU_SET_SCROLL_PAGES);
+    CHECK_INT(parse("/scroll-mode lines"), SLASH_OK);
+    CHECK_INT(cmd.id, MENU_SET_SCROLL_LINES);
+    CHECK_INT(parse("/scroll-mode"), SLASH_ERROR);
+    CHECK_INT(parse("/scroll-mode fast"), SLASH_ERROR);
     /* NS5.5 */
     CHECK_INT(parse("/split-restore off"), SLASH_OK);
     CHECK_INT(cmd.id, MENU_SET_SPLIT_OFF);
