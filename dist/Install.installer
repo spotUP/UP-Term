@@ -242,6 +242,9 @@
 (set #solidwin "")
 (set #cpu060 (if (= (database "cpu") "68060") "CPU060" ""))
 (set #cpu040 (if (= (database "cpu") "68040") "CPU040" ""))
+; a 68000 or 68010: install.dos puts vtcon-handler.000 in L: (the same variable the DOpus add-on reads)
+(if (or (= (database "cpu") "68000") (= (database "cpu") "68010"))
+    (textfile (dest "ENV:UPTOPTCPU68000") (append "68000")))
 (set #nofpu (if (= (database "fpu") "NOFPU") "NOFPU" ""))
 ; @include dist/common/amissl.installer
 ; @include dist/common/tcpstack.installer

@@ -37,7 +37,7 @@ CPU      ?= 68020
 # headers), so unpack NDK3.2R4 there once, or point this at your own copy:
 #   make amiga VTCON_NDK=<path>/Include_H
 VTCON_NDK ?= $(VENDOR)/ndk-3.2r4-Include_H
-VC       := vc +$(VBCC_CFG) -I$(VTCON_NDK) -cpu=$(CPU) -O2 -warn=-1 -dontwarn=163,166,167,168,170,306,307,81 -warnings-as-errors
+VC       := vc +$(VBCC_CFG) -I$(VTCON_NDK) -I$(PATINA_MOVED) -I$(CURDIR) -cpu=$(CPU) -O2 -warn=-1 -dontwarn=163,166,167,168,170,306,307,81 -warnings-as-errors
 # Roadshow's bsdsocket headers (NDK3.2R4 SANA+RoadshowTCP-IP/netinclude), in the tree and freely distributable;
 # C:Claude, C:uptelnet and Patina compile against them (see the C:Claude block of the Makefile)
 VTCON_NETINCLUDE ?= $(VTCON)/third_party/roadshow-netinclude
@@ -54,13 +54,21 @@ GITREV  := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git diff --qui
 # S92-STALE-STAGE2). The mtime moves only when the text does, so a build and a query agree.
 UPTERM_VERSION_WRITE := $(shell mkdir -p $(dir $(UPTERM_VERSION_H)) && printf '\#define UPTERM_VERSION "%s"\n\#define UPTERM_DATE "%s"\n\#define UPCLAUDE_VERSION "%s"\n' "$$(python3 $(VTCON)/tools/pkgs.py get base version)" "$$(date +%d.%m.%y)" "$$(python3 $(VTCON)/tools/pkgs.py get claude version)" > $(UPTERM_VERSION_H).new && if cmp -s $(UPTERM_VERSION_H).new $(UPTERM_VERSION_H); then rm $(UPTERM_VERSION_H).new; else mv $(UPTERM_VERSION_H).new $(UPTERM_VERSION_H); fi)
 
-# libupkgui (patina-menu) from a PINNED upterm-ports commit; the upkgui target and the why are in the Makefile.
-UPKGUI_REV := $(strip $(shell cat $(VTCON)/tools/upkgui.rev))
-# The sysroot is built ONCE per pinned commit into the MAIN checkout's build/upkgui/<rev>, shared by every worktree (a
-# worktree used to build its own copy: minutes lost per agent, and the documented sibling path did not exist). One drawer
-# per rev, so a worktree on another rev never deletes the one a peer links against.
-UPKGUI_HOME ?= $(MAIN_CHECKOUT)/$(BUILD)/upkgui/$(UPKGUI_REV)
-UPKGUI_SYS ?= $(UPKGUI_HOME)/src/build/sysroot/UP-Term
+
+# Owner 2026-12-02: flat theme on again, so release and dev builds are one form (flat look on, Flat page shown), as in
+# Patina a1d0814. UP_FLAT_RELEASE=1 on the make line still builds the old release form (prefs/prefs_ui.h: flat look off,
+# Flat page hidden). UP_FLAT_H records the form, rewritten only when it changes (the version header
+# pattern above), so the programs that compile prefs/settings_def.c rebuild when the form switches.
+# A dist make exports UP_FLAT_RELEASE=1, so its recursive $(MAKE) calls (dist-base, dist-dopus, dist-boot) keep the
+# release form instead of rewriting UP_FLAT_H to the dev form mid-cut. dist-full and dist-boot pack no prefs program:
+# dist-full repacks build/up-term.lha from `make dist` (dist-base depends on amiga), dist-boot builds only tcpprobe.
+UP_FLAT_RELEASE ?= 0
+UP_FLAT_H := $(BUILD)/amiga/up_flat.h
+UP_FLAT_WRITE := $(shell mkdir -p $(dir $(UP_FLAT_H)) && printf '\#define UP_FLAT_FORM %s\n' $(UP_FLAT_RELEASE) > $(UP_FLAT_H).new && if cmp -s $(UP_FLAT_H).new $(UP_FLAT_H); then rm $(UP_FLAT_H).new; else mv $(UP_FLAT_H).new $(UP_FLAT_H); fi)
+ifeq ($(UP_FLAT_RELEASE),1)
+VC += -DUP_FLAT_RELEASE
+export UP_FLAT_RELEASE
+endif
 
 KEYMAP_DEFAULT_INC := $(BUILD)/amiga/keymap_default.inc
 # the shipped keymap, compiled into the handler (the table when no keymap file exists)
@@ -70,30 +78,6 @@ $(KEYMAP_DEFAULT_INC): $(VTCON)/tools/gen_keymap_default.py $(VTCON)/dist/keymap
 
 # the empty _chkabort the programs that handle Ctrl-C in their own Wait link (CHKABORT_PROGRAMS in the Makefile)
 NOBREAK := $(VTCON)/handler/nobreak.c
-
-# The vtcon files the Patina programs compile in (PATINA_VTCON_SRC) and include (PATINA_VTCON_HDR), paths below
-# $(VTCON). They stay in vtcon after the split (decision D2); a change here is a change to Patina's build surface.
-PATINA_VTCON_SRC := claude/util.c \
-	config/amconf_core.c config/amconf_dos.c config/amconf_keys.c config/cxdesc.c config/keymap_load.c config/keymap.c \
-	config/upconf_rows.c config/upconf.c config/win_core.c \
-	handler/be32.c handler/clip.c handler/clipfmt.c handler/frontscr.c handler/kcmode.c handler/keymap_act.c \
-	handler/pubscr_core.c handler/pubscr.c handler/slash.c handler/upactive.c handler/upmru.c handler/upreq.c \
-	install/hardvol.c \
-	prefs/prefs_asl.c prefs/prefs_core.c prefs/prefs_dos.c prefs/settings_def.c \
-	render/aa_ink.c render/desk_core.c render/emoji.c render/flat_core.c render/fontpair.c render/gthemes_core.c \
-	render/gthemes_scan_dos.c render/iconpen_core.c render/otag.c render/outline.c render/pens_amiga.c render/ttf.c \
-	render/unifont.c
-PATINA_VTCON_HDR := claude/util.h \
-	config/amconf_core.h config/amconf_dos.h config/cmdpath.h config/cxdesc.h config/keymap_load.h config/keymap.h \
-	config/segstack.h config/upassign.h config/upconf_lex.h config/upconf.h config/win_core.h \
-	handler/clip.h handler/frontscr.h handler/keymap_act.h handler/menu_ids.h handler/pubscr.h handler/tabprog.h \
-	handler/upactive.h handler/upreq.h \
-	install/hardvol.h \
-	prefs/prefs_asl.h prefs/prefs_core.h prefs/prefs_dos.h prefs/settings_def.h \
-	render/aa_ink_rule.h render/aa_ink.h render/amiga_render.h render/desk_core.h render/emoji.h render/flat_core.h \
-	render/flat_glyph.h render/flat_shared.h render/fontpair.h render/gthemes_core.h render/gthemes_scan_dos.h \
-	render/iconpen_core.h render/outline.h render/pen_match.h render/pen_rule.h render/pens_amiga.h render/ttf.h \
-	tty/qmark.h
 
 # an empty value lets the includer's next target be the default, as if this file had no rules
 .DEFAULT_GOAL := $(VTCON_MK_GOAL)

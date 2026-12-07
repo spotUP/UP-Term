@@ -30,7 +30,9 @@ class TabSwitchBackground(unittest.TestCase):
 
     def test_vr_redraw_fills_the_text_area_with_the_theme_background(self):
         b = body(R, "void vr_redraw(vr_render *r)")
-        self.assertRegex(b, r"fill\(r, w->BorderLeft, top, [^;]*r->bg_ink\);")
+        # the text area is vr_rect's (8d7bb42d), the whole inner window unless a pane narrows it
+        self.assertIn("vr_rect(r, &left, &top, &ax1, &ay1);", b)
+        self.assertRegex(b, r"fill\(r, left, top, ax1, ay1, r->bg_ink\);")
 
 
 if __name__ == "__main__":

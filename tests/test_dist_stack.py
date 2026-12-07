@@ -11,6 +11,8 @@ rule, so a new program cannot slip into the kit without a stack."""
 import os, re, shutil, sys, tempfile, unittest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = os.path.join(ROOT, 'build/patina', [l.split()[1] for l in open(os.path.join(ROOT, 'tools/patina.rev')) if l.startswith('commit')][0], 'src')
 
 # Mounted by the system (mountlist / DosNode stack), never started as a command.
 MOUNTED = {'vtcon-handler', 'pty-handler', 'ixpipe-handler', 'up-console.device'}
@@ -85,7 +87,8 @@ def dist_stack_problems(kit, is_base):
 def makefile():
     """The Makefile with its backslash continuations joined."""
     text = ''
-    for name in ('Makefile', 'sources.mk'):      # sources.mk holds the source-list variables the rules expand
+    # sources.mk holds the source-list variables the rules expand (patina.mk left with Patina, patina split S9)
+    for name in ('Makefile', 'sources.mk'):
         with open(os.path.join(ROOT, name)) as f:
             text += f.read() + '\n'
     text = re.sub(r'\$\(call cl_src,([^)]*)\)', r'\1', text)   # cl_src only prefixes CL_DIR, empty here
@@ -126,7 +129,21 @@ def target_sources(mk, target):
     m = re.search(r'^\$\(BUILD\)/amiga/%s:([^\n]*)' % re.escape(target), mk, re.M)
     if not m:
         return []
-    return [w for w in expand(mk, m.group(1).split()) if w.endswith('.c')]
+    return [patina_moved(mk, w) for w in expand(mk, m.group(1).split()) if w.endswith('.c')]
+
+
+def patina_moved(mk, src):
+    """src as a repo path: $(PATINA)/ and $(UPCORE)/ dropped; a $(PATINA_MOVED)/<path> source (patina split S8): the pinned copy `make patina-src` extracts to
+    build/patina/<commit>/moved, or, before that has run, the repo's own copy at the same path."""
+    for root in ('$(PATINA)/', '$(UPCORE)/'):   # both are $(CURDIR) when vtcon includes patina.mk
+        if src.startswith(root):
+            return src[len(root):]
+    if not src.startswith('$(PATINA_MOVED)/'):
+        return src
+    rel = src[len('$(PATINA_MOVED)/'):]
+    commit = re.search(r'^commit\s+(\S+)', open(os.path.join(ROOT, 'tools/patina.rev')).read(), re.M).group(1)
+    pinned = os.path.join('build/patina', commit, 'moved', rel)
+    return pinned if os.path.exists(os.path.join(ROOT, pinned)) else rel
 
 
 def sources():
@@ -153,7 +170,7 @@ def launches(text):
 class Stack(unittest.TestCase):
     def test_the_kit_list_is_read_from_the_makefile(self):
         progs = kit_programs(makefile())
-        for name in ('upgetty', 'vsh', 'patina-menu', 'upprefs'):
+        for name in ('upgetty', 'vsh', 'pty-handler', 'upprefs'):
             self.assertIn(name, progs)
 
     def test_the_source_rule_reads_every_cookie_spelling(self):
@@ -169,7 +186,7 @@ class Stack(unittest.TestCase):
 
     def test_the_cookie_macro_builds_the_cookie_string(self):
         # STK_COOKIE counts as a cookie only while patina/stkprobe.h makes it one
-        with open(os.path.join(ROOT, 'patina', 'stkprobe.h'), encoding='latin-1') as f:
+        with open(os.path.join(PATINA_SRC, 'patina', 'stkprobe.h'), encoding='latin-1') as f:
             self.assertRegex(f.read(), r'#define STK_COOKIE\(n\) "\$STACK: " STK_STR\(STK_BYTES\(n\)\)')
 
     def test_every_kit_program_sets_its_own_stack(self):

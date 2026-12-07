@@ -12,7 +12,8 @@ Workbench node that is listed but still private (LoadWB is opening it), so the h
 import pathlib, re, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PATINA = ROOT / "patina"
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src/patina"
 HANDLER = ROOT / "handler"
 PUBSCR = HANDLER / "pubscr.c"
 # patina/: every LockPubScreen( call counts, the default-screen form LockPubScreen(0) / LockPubScreen(NULL) included
@@ -29,7 +30,7 @@ class WbLockGuard(unittest.TestCase):
             if f.name in ALLOWED:
                 continue
             for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
-                if CALL.search(line):
+                if CALL.search(line) and not line.lstrip().startswith(("*", "/*", "//")):  # prose in a comment is no call
                     bad.append(f"{f.parent.name}/{f.name}:{n}")
         self.assertEqual(bad, [], "use ipd_lock_pub_screen(name); a bare LockPubScreen reopens a closed Workbench")
 

@@ -1,0 +1,293 @@
+/* ca_amiga.c -- copper ANSI colours, the Amiga part: see ca_amiga.h. One worker process (16 KB stack) owns every
+ * window's piccopper slot; window tasks only write the per-row tables and set dirty. Pattern: SuperType follower.c
+ * (quiet rule fRun, fOff, geometry fShow). Design: thoughts/spot/copper-ansi-design.md sections 2, 4 and 6.
+ */
+#include <exec/types.h>
+#include <exec/memory.h>
+#include <exec/semaphores.h>
+#include <dos/dostags.h>
+#include <graphics/gfxbase.h>
+#include <graphics/view.h>
+#include <graphics/copper.h>
+#include <graphics/layers.h>
+#include <intuition/intuitionbase.h>
+#include <proto/exec.h>
+#include <proto/dos.h>
+#include <proto/graphics.h>
+#include <proto/intuition.h>
+#include <string.h>
+#include "piccopper.h"
+#include "ca_amiga.h"
+#include "../render/pen_rule.h"
+#include "../render/pens_amiga.h"
+
+extern struct GfxBase *GfxBase;
+extern struct IntuitionBase *IntuitionBase;
+
+#include "copgeo.h"
+#define OVGEO_HW
+#include "ovgeo.h"
+
+#define CA_ROWS 128     /* text rows tracked; rows past it keep stock pens */
+#define CA_QUIET 3      /* quiet looks before the colours come back (follower.c) */
+#define CA_LOOK 5       /* a quiet-rule look every 5th pass of Delay(2) */
+
+struct ca_win {
+    struct ca_win *next;
+    struct Window *w;
+    WORD k, slot, quiet;
+    UBYTE pen[CA_MAXK];          /* the copper pens, ascending, not contiguous (ca_pick) */
+    UBYTE held;                  /* bit i: pen[i] is ours (ObtainPen); the others are borrowed */
+    WORD ox, oy, cw, ch, cols, rows;
+    WORD lx, ly, lsy;            /* the last look's window and screen place */
+    struct Screen *lfront;
+    struct ColorMap *cm;         /* the map pen[0..k-1] were obtained from (ObtainPen, exclusive) */
+    volatile UBYTE dirty, on, flip, dead, gone;
+    struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k entries */
+    LONG ecap;
+    UWORD stock[256];            /* the screen's stock colours, 12 bits */
+    UWORD rgb[256];              /* each colour index's 12-bit RGB as the renderer last gave it */
+    struct CaRow row[CA_ROWS];
+};
+
+static struct SignalSemaphore lock;
+static UBYTE lock_ready;
+static ca_win *wins;
+static struct Process *worker;
+
+/* the colours off: pcpClose while the list is ours, pcpDrop when it was lost (follower fOff) */
+static void off(ca_win *c, WORD lost)
+{
+    if (c->slot >= 0) {
+        if (lost) pcpDrop(c->slot); else pcpClose(c->slot);
+    }
+    c->slot = -1;
+    if (c->on) c->flip = 1;
+    c->on = 0;
+    c->quiet = 0;
+}
+
+/* the quiet rule: off at once on a window move, a screen drag, a front screen change, a covering layer or a lost
+   list; on after CA_QUIET quiet looks */
+static void look(ca_win *c)
+{
+    struct Window *w = c->w;
+    struct Screen *s = w->WScreen;
+    struct Layer *l;
+    WORD x0 = w->LeftEdge + c->ox, y0 = w->TopEdge + c->oy;
+    WORD x1 = x0 + c->cols * c->cw - 1, y1 = y0 + c->rows * c->ch - 1;
+    WORD busy, cover = 0, lost = c->slot >= 0 && pcpLost();
+    ULONG lk = LockIBase(0);
+
+    for (l = w->WLayer->front; l && !cover; l = l->front)
+        cover = l->bounds.MinX <= x1 && l->bounds.MaxX >= x0 && l->bounds.MinY <= y1 && l->bounds.MaxY >= y0;
+    busy = w->LeftEdge != c->lx || w->TopEdge != c->ly || s->TopEdge != 0 || s->TopEdge != c->lsy
+        || IntuitionBase->FirstScreen != c->lfront || cover || lost;
+    c->lx = w->LeftEdge; c->ly = w->TopEdge; c->lsy = s->TopEdge; c->lfront = IntuitionBase->FirstScreen;
+    UnlockIBase(lk);
+
+    if (busy) { off(c, lost); return; }
+    if (c->on || ++c->quiet < CA_QUIET || c->rows <= 0) return;
+    c->slot = pcpOpen(&s->ViewPort);
+    if (c->slot < 0) { c->quiet = 0; return; }   /* registry full or another program's list: tried again later */
+    pcpClass(c->slot, PCP_CLS_CONSOLE);   /* the picture wins inside its rectangle, console rows elsewhere */
+    c->on = 1; c->flip = 1; c->dirty = 1;
+}
+
+/* the window's fragment to the copper (follower fShow geometry) */
+static void send(ca_win *c)
+{
+    struct Window *w = c->w;
+    struct ViewPort *vp = &w->WScreen->ViewPort;
+    WORD diw, res = pcpRes(vp, &diw), x = w->LeftEdge + c->ox, rows = c->rows > CA_ROWS ? CA_ROWS : c->rows;
+    WORD hb = PCP_WAITH(diw, x, res) - (c->k - 1) * PCP_MOVE;
+    WORD lw = ((PCP_BEAMX(diw, w->LeftEdge, res) - PCP_LEAD + 3) >> 2) << 1;
+    WORD he = ((PCP_BEAMX(diw, x + c->cols * c->cw, res) - PCP_LEAD + 3) >> 2) << 1;
+    LONG n;
+
+    c->dirty = 0;
+    if (hb < lw) hb = lw;
+    if (he <= hb) he = hb + 2;
+    if ((LONG)rows * c->ch * 2 * c->k > c->ecap) return;
+    n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, (UWORD)hb, (UWORD)he, c->pen, c->k, c->rgb,
+                c->stock, (WORD)((vp->Modes & LACE) != 0), c->held, c->e);
+    if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c, 0);
+}
+
+/* shortcut: the worker reads a row while its task may be writing it; a torn row shows one look and the
+   row's next dirty mark sends it again. A per-row copy under the lock if that is ever seen */
+static void __saveds worker_main(void)
+{
+    UWORD pass = 0;
+    for (;;) {
+        ca_win *c, **pp;
+        ObtainSemaphore(&lock);
+        if (!wins) { worker = NULL; ReleaseSemaphore(&lock); return; }
+        for (pp = &wins; (c = *pp) != NULL;) {
+            if (c->dead) { off(c, c->slot >= 0 && pcpLost()); *pp = c->next; c->gone = 1; continue; }
+            if (pass % CA_LOOK == 0) look(c);
+            if (c->on && c->dirty) send(c);
+            pp = &c->next;
+        }
+        ReleaseSemaphore(&lock);
+        pass++;
+        Delay(2);
+    }
+}
+
+/* the copper pens back to the screen's map */
+static void pens_free(struct ColorMap *cm, const UBYTE *pen, WORD k, UBYTE held)
+{
+    while (k-- > 0) if (held & (1 << k)) ReleasePen(cm, (ULONG)pen[k]);
+}
+
+/* vr_reserve_rule's best step for one pen number (rgb carries it): that pen for this window alone, or -1 */
+static long own_pen(void *u, unsigned long pen, int exact)
+{
+    (void)exact; /* vr_reserve_rule's signature: a pen number is always taken as is */
+    ULONG p = ObtainPen((struct ColorMap *)u, (ULONG)pen, 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR);
+    return p == (ULONG)-1 ? -1 : (long)p;
+}
+
+static void drop_pen(void *u, long pen) { ReleasePen((struct ColorMap *)u, (ULONG)pen); }
+
+/* ca_pick's take: the pen unless a 16-colour-or-fewer screen is down to SuperType's VR_PEN_RESERVE free entries */
+struct pick { struct ColorMap *cm; struct DrawInfo *dri; };
+static long take_pen(void *u, WORD pen)
+{
+    return vr_reserve_rule(own_pen, vr_pen_free, drop_pen, ((struct pick *)u)->cm, (unsigned long)pen, 1);
+}
+
+/* ca_pick's lend: a pen another program holds, unless it is a DrawInfo pen. The copper span starts at hb clamped to
+   the window's left edge, so on its rows it covers our left border and any frame drawn there; the title bar, menus
+   and default text use those pens too. Pen 0 is never asked (ca_pick) */
+static long lend_pen(void *u, WORD pen)
+{
+    struct DrawInfo *d = ((struct pick *)u)->dri;
+    WORD i;
+    for (i = 0; d && i < (WORD)d->dri_NumPens; i++)
+        if (d->dri_Pens[i] == (UWORD)pen) return -1;
+    return pen;
+}
+
+ca_win *ca_open(struct Window *w, WORD k, WORD *why)
+{
+    struct Screen *s = w->WScreen;
+    struct ViewPort *vp = &s->ViewPort;
+    WORD depth = s->RastPort.BitMap->Depth, i, n;
+    ca_win *c;
+
+    *why = CA_OK;
+    if (!(GetBitMapAttr(s->RastPort.BitMap, BMA_FLAGS) & BMF_STANDARD) || depth > 8) { *why = CA_RTG; return NULL; }
+    *why = ca_mode_why(depth, (vp->Modes & HIRES) != 0, (vp->Modes & SUPERHIRES) != 0,
+                       (vp->Modes & (HAM | EXTRA_HALFBRITE)) != 0, isAGA() && (ovgHwfmode() & 3));
+    if (*why) return NULL;
+    n = 1 << depth;
+    if (k > n - 2) k = n - 2;
+    if (k > CA_MAXK) k = CA_MAXK;
+    if (k < 1) { *why = CA_DEPTH; return NULL; }
+    c = (ca_win *)AllocMem(sizeof(*c), MEMF_PUBLIC | MEMF_CLEAR);
+    if (!c) { *why = CA_NOMEM; return NULL; }
+    /* the copper rewrites these pens per row, so they must be ours: any free pens (exclusive), fewer pens per row
+       when others hold them, refused when none is free */
+    {
+        struct pick pk;
+        unsigned held;
+        pk.cm = vp->ColorMap;
+        pk.dri = GetScreenDrawInfo(s);
+        k = ca_pick(take_pen, lend_pen, &pk, n, k, c->pen, &held);
+        if (pk.dri) FreeScreenDrawInfo(s, pk.dri);
+        c->held = (UBYTE)held;
+    }
+    if (k < 1) { FreeMem(c, sizeof(*c)); *why = CA_NOPENS; return NULL; }
+    c->w = w; c->k = k; c->slot = -1; c->cm = vp->ColorMap;
+    c->ecap = (LONG)CA_ROWS * 16 * 2 * k;   /* rows of up to 16 lines; taller fonts get stock pens (send) */
+    c->e = (struct PcpEnt *)AllocMem(c->ecap * sizeof(struct PcpEnt), MEMF_PUBLIC);
+    if (!c->e) { pens_free(c->cm, c->pen, k, c->held); FreeMem(c, sizeof(*c)); *why = CA_NOMEM; return NULL; }
+    for (i = 0; i < n; i++) c->stock[i] = (UWORD)GetRGB4(vp->ColorMap, i);
+    c->lsy = -1;   /* the first look counts as a move: CA_QUIET quiet looks before the first show */
+
+    Forbid();
+    if (!lock_ready) { InitSemaphore(&lock); lock_ready = 1; }
+    Permit();
+    ObtainSemaphore(&lock);
+    if (!worker)
+        worker = CreateNewProcTags(NP_Entry, (ULONG)worker_main, NP_StackSize, 16384, NP_Name, (ULONG)"vtcon copper",
+                                   NP_Priority, 1, TAG_DONE);
+    if (worker) { c->next = wins; wins = c; }
+    ReleaseSemaphore(&lock);
+    if (!worker) { pens_free(c->cm, c->pen, k, c->held); FreeMem(c->e, c->ecap * sizeof(struct PcpEnt)); FreeMem(c, sizeof(*c)); *why = CA_NOWORKER; return NULL; }
+    return c;
+}
+
+void ca_geometry(ca_win *c, WORD ox, WORD oy, WORD cw, WORD ch, WORD cols, WORD rows)
+{
+    WORD y;
+    if (c->ox == ox && c->oy == oy && c->cw == cw && c->ch == ch && c->cols == cols && c->rows == rows) return;
+    for (y = c->rows < 0 ? 0 : c->rows; y < rows && y < CA_ROWS; y++) c->row[y].n = 0;
+    c->ox = ox; c->oy = oy; c->cw = cw; c->ch = ch > 16 ? 0 : ch; c->cols = cols; c->rows = c->ch ? rows : 0;
+    c->dirty = 1;
+}
+
+const UBYTE *ca_pens(const ca_win *c) { return c->pen; }
+WORD ca_k(const ca_win *c) { return c->k; }
+
+WORD ca_spare(const ca_win *c, WORD pen)
+{
+    WORD i, n = (WORD)(1 << c->w->WScreen->RastPort.BitMap->Depth);
+    for (i = 0; i < c->k && c->pen[i] != pen; i++) ;
+    if (i == c->k || pen < 0 || pen >= n) return pen;
+    i = ca_nearest(c->stock, n, c->pen, c->k, c->stock[pen]);
+    return i < 0 ? pen : i;
+}
+
+WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12)
+{
+    struct CaRow *r;
+    WORD p, ch = 0;
+    if (y < 0 || y >= CA_ROWS) return 0;
+    r = &c->row[y];
+    for (p = 0; p < a->n; p++)
+        if (c->rgb[a->col[p]] != (rgb12[a->col[p]] & 0xfff)) { c->rgb[a->col[p]] = rgb12[a->col[p]] & 0xfff; ch = 1; }
+    if (!ch && r->n == a->n && !memcmp(r->col, a->col, a->n)) return 0;
+    *r = *a;
+    c->dirty = 1;
+    return 1;
+}
+
+WORD ca_pen(const ca_win *c, WORD y, WORD col)
+{
+    const struct CaRow *r;
+    WORD p;
+    if (!c->on || y < 0 || y >= CA_ROWS) return -1;
+    r = &c->row[y];
+    for (p = 0; p < r->n; p++)
+        if (r->col[p] == col) return (WORD)c->pen[p];
+    return -1;
+}
+
+void ca_scroll(ca_win *c, WORD top, WORD bottom, WORD n)
+{
+    if (top < 0 || bottom > CA_ROWS || bottom <= top) return;
+    ca_shift(c->row + top, (WORD)(bottom - top), n);
+    c->dirty = 1;
+}
+
+WORD ca_active(const ca_win *c) { return c->on; }
+
+WORD ca_flipped(ca_win *c)
+{
+    if (!c->flip) return 0;
+    c->flip = 0;
+    return 1;
+}
+
+void ca_close(ca_win *c)
+{
+    if (!c) return;
+    c->dead = 1;
+    while (!c->gone) Delay(1);
+    pens_free(c->cm, c->pen, c->k, c->held);
+    FreeMem(c->e, c->ecap * sizeof(struct PcpEnt));
+    FreeMem(c, sizeof(*c));
+}

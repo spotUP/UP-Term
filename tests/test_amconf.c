@@ -39,7 +39,7 @@ static void test_amconf_parse_defaults(void)
     CHECK_INT(amconf_icons(&p), UC_ICONS_GENERIC);
     CHECK_INT(amconf_style(&p), UC_MENU_GRAPHICAL);
     /* the table lists twenty-five keys, each named once */
-    CHECK_INT(AM_NKEYS, 31);
+    CHECK_INT(AM_NKEYS, 32);
     CHECK_STR(am_keys[AM_SCREENTHEMES].name, "screen-themes");   /* hidden: no Prefs gadget, default on */
     CHECK_STR(am_keys[AM_SCREENTHEMES].def, "on");
     CHECK_STR(am_keys[AM_WELCOME].name, "welcome-shown");   /* hidden: no Prefs gadget, default off */
@@ -672,6 +672,12 @@ static void test_amconf_flatpriv_key(void)
     CHECK_INT(amconf_flat_index(&p, AM_FLATPRIV), 1);
     amconf_parse(off, (long)strlen(off), &q);
     CHECK_INT(amconf_flat_index(&q, AM_FLATPRIV), 0);
+    CHECK_STR(am_keys[AM_COPPER].name, "copper-colours");
+    CHECK_STR(am_keys[AM_COPPER].def, "off");
+    CHECK(sd_find_gadget(PG_AM_COPPER) != 0 && pg_find(PG_AM_COPPER) != 0);
+    CHECK_INT(amconf_copper(&q), 0);
+    strcpy(q.val[AM_COPPER], "bar-title");
+    CHECK_INT(amconf_copper(&q), 2);
     memset(&f, 0, sizeof f);
     amconf_to_fields(&q, &f);
     CHECK_INT(f.am_flatpriv, 0);

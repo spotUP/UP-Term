@@ -57,7 +57,8 @@ class RigSolidWin(unittest.TestCase):
 
     def test_start_writes_the_script(self):
         body = pathlib.Path(rig.__file__).read_text()
-        self.assertIn('(RIG / "boot/solidwin-up").write_text(SOLIDWIN_UP_SCRIPT)', body)
+        # --no-solidwin (a8e44d73) writes a log-only script instead; every other start writes SOLIDWIN_UP_SCRIPT
+        self.assertRegex(body, r'\(RIG / "boot/solidwin-up"\)\.write_text\(\s*.*\bif NOSOLIDWIN else SOLIDWIN_UP_SCRIPT\)')
 
 
 if __name__ == "__main__":

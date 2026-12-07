@@ -21,7 +21,7 @@
 #include <proto/intuition.h>
 #include <proto/graphics.h>
 #include <proto/datatypes.h>
-#include "../../patina/shot_core.h"
+#include "patina/shot_core.h"
 
 long __stack = 65536;
 const char *shotprobe_cookie = "$STACK:65536";

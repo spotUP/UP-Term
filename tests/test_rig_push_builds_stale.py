@@ -27,7 +27,7 @@ class Push(unittest.TestCase):
     def fake(self, stale=True, build_rc=0):
         def run(cmd, **kw):
             self.calls.append(cmd)
-            if cmd[1] == "-n":   # the one dry-run pass of paths.stale_targets
+            if cmd[:2] == ["make", "-n"]:   # the one dry-run pass of paths.stale_targets
                 return subprocess.CompletedProcess(cmd, 0, "Must remake target `build/amiga/foo'.\n" if stale else "", "")
             if build_rc == 0:
                 self.bin.write_bytes(b"NEW")
@@ -38,12 +38,13 @@ class Push(unittest.TestCase):
         with mock.patch.object(rig.subprocess, "run", self.fake()):
             rig.refresh_programs(self.vtc, self.t / "build/amiga")
         self.assertEqual((self.vtc / "foo").read_bytes(), b"NEW")
-        self.assertEqual([c[-3:] for c in self.calls if c[1] != "-n"], [["--", "make", "build/amiga/foo"]])   # via buildq
+        self.assertEqual([c for c in self.calls if c[:2] != ["make", "-n"]],
+                         [["nice", "-n", "19", "make", "-j3", "build/amiga/foo"]])   # direct, never buildq (251097af)
 
     def test_current_program_runs_no_build(self):
         with mock.patch.object(rig.subprocess, "run", self.fake(stale=False)):
             rig.refresh_programs(self.vtc, self.t / "build/amiga")
-        self.assertEqual([c for c in self.calls if c[1] != "-n"], [])
+        self.assertEqual([c for c in self.calls if c[:2] != ["make", "-n"]], [])
         self.assertEqual((self.vtc / "foo").read_bytes(), b"OLD")
 
     def test_failed_build_refuses_naming_the_program(self):

@@ -50,7 +50,7 @@ def flatwin(n):
     return (m.group(1) if m else None), out
 
 
-PAL = paths.VTCON / 'tests/data/desk/palette-flat-pen8.prefs'
+PAL = paths.PATINA_PIN / 'src/tests/data/desk/palette-flat-pen8.prefs'
 RX = 'SYS:Rexxc/rx'
 D4_SUMS = '780fd46b,ba2cf172'          # flat_core.c dopus_table[73.8], measured on rig 5 (OS 3.2)
 

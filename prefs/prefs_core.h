@@ -65,6 +65,7 @@ typedef struct prefs_fields {
     int am_icontext;                /* icon-text: index of plain, outline, shadow */
     int am_uiaa;                    /* ui-antialias: index of off, on */
     int am_flatpriv;                /* flat-private-screens: index of off, on */
+    int am_copper;                  /* copper-colours: index of off, bar, bar-title, bar-title-backdrop */
     int am_borderblank;             /* border-blank: index of off, on */
     int am_mode;                    /* menu-style: UC_MENU_* (graphical = drawn, text, minimal) */
     char kcmode[UC_MAX_VALUE]; /* KingCON's FNCMODE letters (W L B C S); blank: W */
@@ -74,6 +75,8 @@ typedef struct prefs_fields {
     int outline_aa; /* outline-antialias: outline glyphs drawn smoothed (on by default) */
     int blend_dest; /* outline-blend-dest: smoothed outline edges blend with the dithered background behind them (on by default) */
     int dither;     /* dither: few-pen screens dither colours no pen shows closely (W-T9; on by default) */
+    int copper;     /* copper-colours: 0 off (default), 1 rows, 2 rows+plane (copper ANSI colours, thoughts/spot/copper-ansi-design.md) */
+    int copper_pens; /* copper-pens: index into 2, 4, 8 copper pens per text row (1 = 4, default) */
     int pad_extend; /* padding-color: extend (W-T14) -- the strips beside the grid take the edge cells' colour; background is the default */
     int hlcat;      /* highlight-cat: vsh's cat is hl -p (on by default; see prefs_hlcat_text) */
     int split_restore; /* split-restore: PREFS_SPLIT_*, what a split tab keeps over a restart (off by default) */

@@ -27,7 +27,7 @@ MD5 = "UP-Term:bin/md5sum"
 # puts C:SolidWin in every rig's kit set (kitset.derive, RIG-SOLIDWIN) and in the A1200 drift check.
 DIST_SOURCES = ("keymap", "solidwin/SolidWin")
 # Data the kit lays down, by install.dos source name -> file in dist/. lucide.dat and outline.dat are built into dist/Patina
-# (make lucide-dat); bar.conf is the user's once it exists (install.dos copies it only when absent), so it is
+# (Patina's make lucide-dat, in the pinned build); bar.conf is the user's once it exists (install.dos copies it only when absent), so it is
 # checked for existence only (USER_OWNED); the theme drawer (`Copy patina-themes <dir> ALL`) is DATA_DRAWERS.
 DATA_FILES = {"lucide/lucide.dat": "Patina/Icons/lucide.dat", "lucide/outline.dat": "Patina/Icons/outline.dat", "bar.conf": "bar.conf"}
 DATA_DRAWERS = {"patina-themes": "patina-themes"}
@@ -148,13 +148,16 @@ def media_entries(dist=None):
 
 def main(argv):
     bdir = pathlib.Path(argv[argv.index("--build") + 1]) if "--build" in argv else ROOT / "build/amiga"
-    names = [f.name for f in bdir.iterdir() if f.is_file()]
+    files = {f.name: f for f in bdir.iterdir() if f.is_file()}
+    if "--build" not in argv:   # the Patina programs the kit ships come from the pinned Patina build (patina split S8-c)
+        files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    names = list(files)
     install = (ROOT / "dist/install.dos").read_text(errors="replace")
     entries = install_map(install, names + list(DIST_SOURCES))
     libs = lib_entries("--nofpu" in argv)
     have = [(n, p, src) for n, p, src in libs if src.is_file()]
     skipped = unchecked(install, program_names((ROOT / "Makefile").read_text(errors="replace")), names)
-    build = {n: md5_file(ROOT / "dist" / n if n in DIST_SOURCES else bdir / n) for n, _ in entries}
+    build = {n: md5_file(ROOT / "dist" / n if n in DIST_SOURCES else files[n]) for n, _ in entries}
     build.update({n: md5_file(src) for n, _, src in have})
     entries = entries + [(n, p) for n, p, _ in have]
     data = data_entries(install)

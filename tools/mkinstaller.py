@@ -31,7 +31,7 @@ def assemble(path, values, stack=()):
     if path in stack:
         raise SystemExit('mkinstaller: %s includes itself' % path)
     text = sub(path.read_text(encoding='latin-1'), values)
-    text = INC.sub(lambda m: assemble(ROOT / m.group(1), values, stack + (path,)), text)
+    text = INC.sub(lambda m: assemble(kitsize.source(m.group(1)), values, stack + (path,)), text)
     left = sorted(set(re.findall(r'@[A-Z0-9]+@', text)))
     if left:
         raise SystemExit('mkinstaller: %s: no value for %s' % (path, ' '.join(left)))

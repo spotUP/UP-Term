@@ -3,13 +3,36 @@
 HOSTCC  ?= cc
 HOSTCFLAGS := -std=c89 -pedantic -Wno-long-long -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -DVT_CHECK_USED
 BUILD   := build
+# Patina pin (patina split S8, thoughts/shared/patina-split-plan-v2.md): tools/patina.rev names the Patina release
+# commit. `make patina-src` archives it into build/patina/<commit>/src and copies the 14 moved files (tools/patina-move-set.txt)
+# into build/patina/<commit>/moved at their own relative paths; upprefs, vttest_host and the
+# tests/amiga probes compile them from there (-I$(PATINA_MOVED) first). PATINA_GIT=<patina checkout> skips the clone.
+PATINA_COMMIT := $(strip $(shell awk '$$1=="commit"{print $$2}' tools/patina.rev))
+PATINA_PIN    := $(BUILD)/patina/$(PATINA_COMMIT)
+PATINA_MOVED  := $(PATINA_PIN)/moved
+PATINA_GIT    ?= $(BUILD)/patina/repo
+PATINA_URL    ?= https://github.com/spotUP/patina.git
+PATINA_MOVED_FILES := $(addprefix $(PATINA_MOVED)/,$(shell grep -v '^\#' tools/patina-move-set.txt))
+.PHONY: patina-src patina-assets
+patina-src: $(PATINA_PIN)/src/.stamp
+$(PATINA_PIN)/src/.stamp: tools/patina.rev tools/patina-move-set.txt
+	rm -rf $(PATINA_PIN)
+	mkdir -p $(PATINA_PIN)/src $(PATINA_MOVED)
+	[ -d $(PATINA_GIT)/.git ] || git clone -q --no-checkout $(PATINA_URL) $(PATINA_GIT)
+	git -C $(PATINA_GIT) cat-file -e $(PATINA_COMMIT) 2>/dev/null || git -C $(PATINA_GIT) fetch -q origin
+	git -C $(PATINA_GIT) archive $(PATINA_COMMIT) | tar -x -C $(PATINA_PIN)/src
+	for f in $(shell grep -v '^\#' tools/patina-move-set.txt); do mkdir -p $(PATINA_MOVED)/$$(dirname $$f) && cp -p $(PATINA_PIN)/src/$$f $(PATINA_MOVED)/$$f || exit 1; done
+	touch $@
+$(PATINA_MOVED_FILES): $(PATINA_PIN)/src/.stamp ;
+# the release lha and ipk named by tools/patina.rev, fetched by tag and checked by sha256 (S10 publishes the first tag)
+patina-assets:
+	python3 tools/patina_assets.py $(BUILD)/patina/assets
 LHA     := $(CURDIR)/$(BUILD)/host/lha
 export LHA
 # the toolchain, sibling paths, generated headers and the vtcon files Patina links: shared with Patina's build
 include vtcon.mk
 # the generated menu icon page and the font it is drawn from, named here for the same reason: vttest_host
 # lists the page, whose rule lists the font, both above their own rules (a prerequisite expands when read)
-MENU_ICONS_INC := $(BUILD)/amiga/menu_icons.inc
 SYMBOLS_TTF := $(BUILD)/symbolsnerd/SymbolsNerdFontMono-Regular.ttf
 
 # a recipe that fails must not leave its target behind: a 0-byte build/amiga/wbrun once counted as up to date (M2)
@@ -53,43 +76,14 @@ HOST_HDR := $(ENGINE_INC) $(wildcard engine/*.h engine/*.inc render/*.h render/*
 TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.c \
            tests/test_amiga.c tests/test_reflow.c tests/test_sixel.c tests/test_rip.c tests/test_kitty.c tests/test_kittyout.c pic/kittyout.c tests/test_iterm2.c tests/test_pcansi.c tests/test_ansimusic.c tests/test_glyph.c tests/test_mirror.c tests/test_lineedit.c \
            tests/test_sh_parse.c tests/test_sh_expand.c tests/test_sh_exec.c tests/test_ldisc.c \
-           tests/test_desk.c tests/test_upcon.c tests/test_upconf.c tests/test_keymap.c tests/test_prefs.c tests/test_amconf.c tests/test_settings_def.c tests/test_iconspec.c tests/test_updiff.c tests/test_zmodem.c tests/test_ripxfer.c tests/test_ripglue.c tests/test_dlsave.c tests/test_otag.c tests/test_ttf.c tests/test_slash.c tests/test_winspec.c tests/test_screenreq.c tests/test_wbpark.c tests/test_cmdline.c tests/test_fontpair.c tests/test_updemo.c tests/test_tabprog.c tests/test_pace.c tests/test_painter.c tests/test_text.c tests/test_clip.c tests/test_gthemes.c tests/test_flat_core.c tests/test_iconpen.c \
+           tests/test_upcon.c tests/test_upconf.c tests/test_keymap.c tests/test_prefs.c tests/test_amconf.c tests/test_settings_def.c tests/test_iconspec.c tests/test_updiff.c tests/test_zmodem.c tests/test_ripxfer.c tests/test_ripglue.c tests/test_dlsave.c tests/test_otag.c tests/test_ttf.c tests/test_slash.c tests/test_winspec.c tests/test_screenreq.c tests/test_wbpark.c tests/test_cmdline.c tests/test_fontpair.c tests/test_updemo.c tests/test_tabprog.c tests/test_pace.c tests/test_painter.c tests/test_text.c tests/test_clip.c \
            tests/test_input.c tests/test_protocol.c tests/test_sbar.c tests/test_layout.c tests/test_splits_state.c tests/test_tabslot.c tests/test_menudef.c tests/test_telnet.c tests/test_upagent.c tests/test_complete.c tests/test_winmem.c tests/test_sbpack.c tests/test_hl.c tests/test_md.c \
            tests/claude_load.c tests/claude_vol.c tests/claude_screen.c tests/pi_stub.c tests/test_claude_http.c tests/test_claude_json.c tests/test_claude_stream.c tests/test_claude_tools.c tests/test_claude_match.c tests/test_claude_config.c tests/test_pi_llm.c tests/test_claude_repl.c tests/test_claude_cli.c tests/test_claude_tui.c tests/test_unifont.c tests/test_emoji.c tests/test_waitset.c tests/test_brk.c tests/test_sh_pipe.c tests/test_sh_ixargv.c tests/test_sh_own.c tests/test_sh_jobgone.c tests/test_histfile.c tests/test_pens.c tests/test_proc.c tests/test_pty_name.c tests/test_bmsg.c tests/test_qmark.c tests/test_ttyown.c tests/test_closeeof.c tests/test_upassign.c tests/test_bigvol.c tests/test_fssm.c tests/test_win.c
-# the Patina host suites (patina_host, tests/test_main_patina.c): the tests of patina/ code, and the *_patina.c halves of
-# vtcon tests that also check Patina (D15 of the split plan)
-PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c tests/test_shot_core.c tests/test_pkgs.c tests/test_job.c tests/test_bar.c tests/test_tick.c tests/test_demo_core.c tests/test_wbmode.c tests/test_status_core.c tests/test_barconf.c tests/test_note_core.c tests/test_flat_role_core.c tests/test_iclabel.c tests/test_richaa.c tests/test_iconfile.c tests/test_iconapply.c tests/test_dopusenv.c tests/test_dopustb_bank.c tests/test_dopustb.c tests/test_menu_fontspec.c tests/test_wbreset.c tests/test_borderblank.c tests/test_inst.c tests/test_help_core.c tests/test_themeprev.c tests/test_menusrv.c tests/test_menu_text.c tests/test_tile.c patina/menu_fontspec_core.c tests/test_amconf_patina.c tests/test_settings_def_patina.c tests/test_gthemes_patina.c tests/test_keymap_patina.c tests/test_flat_core_patina.c
 
-.PHONY: symbolsnerd phosphor lucide lucide-dat screennotify jbmono wasabi wasabi-clean nas-deploy nas-deploy-dry bebbossh bebbossh-clean bashdiff ratchet-sort unifont emoji claude-tls-check widths demo-host view-host test test-ref te-diff test-terminfo test-rig dist dist-check dist-check-ports golden vttest venv capture quirks amiga clean
+.PHONY: symbolsnerd phosphor lucide screennotify jbmono wasabi wasabi-clean nas-deploy nas-deploy-dry bebbossh bebbossh-clean bashdiff ratchet-sort unifont emoji claude-tls-check widths demo-host view-host test test-ref te-diff test-terminfo test-rig dist dist-check dist-check-ports golden vttest venv capture quirks amiga clean
 
 # ONLY=iterm2 iTerm2 inline images (OSC 1337 File=): arg parser, units, BEL/ST ends, inline=0 saved through the host writer, name sanitising, 4 MB cap, ReportCellSize, cap, placement and cursor through the engine input (tests/test_iterm2.c)
-# ONLY=desk the native desktop theme core: palette/pointer/font/wbpattern prefs bytes, darker tone, readability guard, targets and marker (tests/test_desk.c)
-# ONLY=desk_start_apply Patina's start writes the icon border, volume gauge and backdrop the prefs ask for, and nothing when ENV: matches (tests/test_desk.c)
-# ONLY=themeprev the Theme Editor preview pane: layout boxes, colours from gt_resolve, placement, drawn through the editor (tests/test_themeprev.c)
-# ONLY=help_core the welcome window and Help view core: placeholder expansion from the live keymap, sections, welcome-shown key, checkbox keys (tests/test_help_core.c)
-# ONLY=uterm_wiring Patina opens UP-Term windows through patina/uterm_dos.c (vsh FROM script, program first), no bare NewShell (tests/test_uterm_wiring.py)
-# ONLY=help_man_sync man/patina.1 GETTING STARTED equals what tools/gen_patina_help.py makes from dist/patina.help (tests/test_help_man_sync.py)
 # ONLY=fssm a device node's startup is read as a FileSysStartupMsg only when it is one (tests/test_fssm.c)
-# ONLY=clips the clipboard history: ring prepend, dedupe, cap 20, labels, file round trip, the menu level (tests/test_clips.c)
-# ONLY=iconapply patina-icons APPLY / RESTORE: manifest, backup, idempotence, atomic-write recovery, restore byte for byte (tests/test_iconapply.c)
-# ONLY=tick the commodity tick hook list (tests/test_tick.c)
-# ONLY=demo_core the Patina demo tour core: 10 scenes, total time, advance and wrap, verb parse, STATUS text, STOP (tests/test_demo_core.c)
-# ONLY=wbmode the ScreenMode prefs parser and the wait-for-final-Workbench-mode decision (tests/test_wbmode.c)
-# ONLY=status_core the PATINA STATUS and BAR STATUS replies fit REXX_HOST_OUT at the largest counters; BAR verb parse (tests/test_status_core.c)
-# ONLY=barconf bar.conf parse, defaults, bad rows counted (tests/test_barconf.c)
-# ONLY=note_core the notice queue: parse with \| escape, expiry at t0+timeout, sticky, overflow drops oldest, corner slots, hit-test (tests/test_note_core.c)
-# ONLY=iconfile the .info rewrite: parse, splice, NewIcon and FORM ICON strip, restore byte for byte, variant pick, backup path, lucide.dat reader, every .info of the rig trees (tests/test_iconfile.c)
-# ONLY=menu_fontspec the drawn menu's font spec: the theme's Menu Font, else AM_FONT, else built-in (tests/test_menu_fontspec.c)
-# ONLY=inst     A5 Installer 43.3 margin patch: byte signatures, subq #1 -> #4 rows, window grow 159 -> 165 / 210 -> 216 (tests/test_inst.c)
-# ONLY=dopusenv the DOpus environment file's TBAR chunk: get, set (padding, FORM size, identical rest), policy (tests/test_dopusenv.c)
-# ONLY=dopustb_bank flatten a user button bank by function: command -> flat brush path, sizes, rejects, table vs dist/dopus-toolbar.txt (tests/test_dopustb_bank.c)
-# ONLY=dopustb  the Directory Opus toolbar set pick and brush CMAP: dt_pick_set, dt_cmap vs ip_colours, dt_cmap_patch (tests/test_dopustb.c)
-# ONLY=iconpen  the icon pens, pure half: ip_colours, ip_fold, desk_pen_plan_for no-overlap, the pen holder model (tests/test_iconpen.c)
-# ONLY=iclabel RL21 antialiased icon labels: call filter, glyph mask, corner coverage, RGB and pen blends, pen cache (tests/test_iclabel.c)
-# ONLY=richaa RL20 rich menu box corners: reachability sentinel, per-pixel mix, depth and size fallbacks (tests/test_richaa.c)
-# ONLY=flat_role_core the role pens of a themed foreign screen: held, ColorMap, nearest, DrawInfo rows, Workbench parity (tests/test_flat_role_core.c)
-# ONLY=flat_core the patina-flat state block: offsets pinned, version and size mismatch refused, STATUS word (tests/test_flat_core.c)
-# ONLY=shot_core the screenshot ILBM writer: ByteRun1 edges, planes, golden bytes, round trip through tools/ilbm_decode.py (tests/test_shot_core.c)
 # ONLY=winspec the XCON: spec's size fields and the default ground (a CON:/RAW: window looks like an XCON: one) (tests/test_winspec.c)
 # ONLY=screenreq a zeroed screen move request asks for no move, so a new XCON: process does not flash the screen (tests/test_screenreq.c)
 # ONLY=wbpark   a closing Workbench parks a plain Workbench window once and its reopen brings it back; a failed reopen retries (tests/test_wbpark.c)
@@ -106,32 +100,16 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # ONLY=menu_rig_dopus_screen dopus_present checks that Open UP-Term here and the drawn menu open on DOpus's own screen (tests/test_menu_rig_dopus_screen.py)
 # ONLY=claude_fixture the fake Messages API's routes (tools/test_claude_fixture.py)
 # ONLY=worktree_ready make worktree-ready dates a source that differs from main newer than the seeded binaries (tools/test_worktree_ready.py)
-# ONLY=menu_stamp the Patina hotkey press path reaches ms_binary_changed (act_menu_open -> ms_open, stamp and quit hooks set) (tests/test_patina_menu_stamp.py)
 # ONLY=wb_lock_guard no patina/*.c calls LockPubScreen with any argument, the default screen (0) included (it reopens a closed Workbench on OS 3.1: BOOT-31-WB-DEADLOCK); ipd_lock_pub_screen only (tests/test_wb_lock_guard.py)
-# ONLY=screens_page_name_guard the Screens page samples public screen names at full length (GT_SCR_PAT), not 32 bytes (TE-10.8b)
-# ONLY=win_refresh win_refresh_frames refreshes only the caller's windows and an idle Workbench's, never a window another task can close in the unlocked gap (fake Intuition; tests/test_win_refresh.py)
-# ONLY=ibase_lock_guard no patina/*.c calls DOS or a blocking Intuition call between LockIBase and UnlockIBase (PATINA-WIN-IBASE-DOS; tests/test_ibase_lock_guard.py)
-# ONLY=ipatch_guard the intuition patch gate counts callers itself, hooks leave through it, gates are never freed (tests/test_ipatch_guard.py)
 # ONLY=gui_rig_setup_breaks the rig's --setup Breaks every running Patina program copy from any path (RAM:patina-flat a pixel helper left), so its fresh copy is the one tested (tests/test_gui_rig_setup_breaks_any_copy.py)
 # ONLY=gui_rig_flat_default the rig helper reads the flat prefs with both keys default on (a header-only prefs file is flat on), off only when both say off (tests/test_gui_rig_flat_prefs_default.py)
-# ONLY=gui_chip_pens the Patina colour chips and theme preview hold their pens until the next full redraw, so no chip releases the pen it just drew with (tests/test_gui_chip_pens.py)
 # ONLY=gui_rig_open_menu the rig's open_menu() closes a menu an earlier step left open before the toggle hotkey, so it never closes it instead (tests/test_patina_gui_rig_open_menu.py)
 # ONLY=desk_rig_pick_waits the rig's desk pick() returns only after Patina wrote PATINA_WBCLOSES again, so pen reads see the applied theme (tests/test_patina_desk_rig_pick_waits.py)
-# ONLY=one_select_level the rig's one_select accepts Style level after a theme pick and checks "(current)" on the reopened theme list (tests/test_patina_one_select_level.py)
 # ONLY=rig_installer_free installer_rig sys_free_bytes reads SYS: free space from Info with DH0: (3.1) and DH0 (3.2) (tests/test_installer_rig_free.py)
 # ONLY=icat_stderr icat prints its error lines (no datatype reads, cannot read) on the error stream and returns 10 (tests/test_icat_stderr.py)
 # ONLY=rig_real_drawer installer_rig judges the drawer the Installer recorded (ENVARC:up-term/Dir), not UPBigVol's prediction; check 10 only off the SYS: volume (tests/test_installer_rig_real_drawer.py)
-# ONLY=flat_icl_pens patina-flat keeps icon-label shade pens across Text calls per screen identity, releases them only on the live map at unload (tests/test_flat_icl_pens_persist.py, behaviour in test_iclabel.c)
-# ONLY=flat_single_instance patina-flat reads its prefs before the single-instance guard, so two boot starters cannot both patch (KS31-BOOT-CRASH; tests/test_flat_single_instance.py)
-# ONLY=flat_on_hang patina-flat passes the library base in a6 on every saved Text/RectFill/DrawBox/FieldBox call, so flat-ON no longer jumps into DOS device data (tests/test_flat_on_hang_wild_call.py)
 # ONLY=rig_install_no_vsh rig.py install without build/amiga/vsh exits with one message naming the file and the make target (tests/test_rig_install_no_vsh.py)
 # ONLY=rig_themes_live rig.py install/start stage the Patina themes into the live drawer UP-Term: points at, no boot needed (tests/test_rig_themes_live.py)
-# ONLY=editor_stack dk_editor gives the prefs editors a pl_stack stack, floor 32768 (tests/test_patina_editor_stack.py)
-# ONLY=put_skips dk_put feeds no editor when the bytes equal ENV:Sys, IPrefs resets on any USE (tests/test_patina_put_skips_unchanged.py)
-# ONLY=palette_closes every palette.prefs write in desk_dos.c (dk_flat_pens too) closes Patina's windows around a pen reset, so IPrefs raises no System Request (tests/test_palette_write_closes_windows.py)
-# ONLY=revert_live_pens the timeout Revert sets the live pens 4-7 after Patina's windows are back, the way apply does, and dk_live_pens holds no Workbench lock across ipd_role_write (KS 3.2 freeze, tests/test_revert_live_pens_deferred.py)
-# ONLY=wb_absent flat off / revert to no Workbench.prefs USEs the stock file and keeps it in ENV: for IPrefs, so the icon border returns (tests/test_wb_absent_restore.py)
-# ONLY=gui_rebind patina-gui takes and drops every screen resource in screen_bind/screen_unbind, so a Workbench reset between gui_hide and gui_show leaves nothing on the freed screen (tests/test_patina_gui_rebind.py)
 # ONLY=dist_stack every kit program sets its stack ($STACK: cookie), no launcher gives a loaded program a fixed stack (tests/test_dist_stack.py)
 # ONLY=ami_screen_text the rig's screen reader asks the focused window and clicks nothing first: a menu opening during the read stays (tests/test_ami_screen_text.py)
 # ONLY=rig_keys a rig's Right Option is Left Amiga (Patina), the Cmd keys stay Right Amiga (tests/test_rig_keys.py)
@@ -182,6 +160,7 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # ONLY=rig_wasabid_block KIT-WASABI-DOUBLE (tests/test_rig_wasabid_block.py)
 # ONLY=rig_wasabid_stack The rig boot gives wasabid a real stack before it Runs it (RIG-AGA-WASABID-STACK, 2026-11-02) (tests/test_rig_wasabid_stack.py)
 # ONLY=rig_watchdog_reset_loop The rig watchdog recovers a rig from the Kickstart reset loop (RIG-RESET-LOOP, 2026-10-29) (tests/test_rig_watchdog_reset_loop.py)
+# ONLY=rig_idle_owner_input The rig idle watchdog counts the owner's input to the rig window as activity (RIG-IDLE-OWNER-INPUT, 2026-11-27) (tests/test_rig_idle_owner_input.py)
 # ONLY=rig_wire_prompt The rigs that log in over the serial wire wait for vsh's prompt with one pattern (tests/test_rig_wire_prompt.py)
 # ONLY=rig_xcon_single_mount RIG-XCON-DOUBLE-MOUNT (tests/test_rig_xcon_single_mount.py)
 # ONLY=rig_zmodem_handshake zmodem_rig check 4 (host lsz -> Amiga rz) (tests/test_rig_zmodem_handshake.py)
@@ -204,7 +183,6 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # ONLY=rig_stdin amiga-pi in a rig window script gets <NIL: (tools/test_rig_stdin.py)
 # ONLY=pkg_rows tools/pkg_rows.py emit bitchx against the committed rows, through main(argv); needs upterm-ports (the workspace's upterm-ports, UPTERM_PORTS= to move it; skips when absent) (tests/test_pkg_rows.py)
 # ONLY=win the win: verbs' parse and window geometry: step, clamp, size limits, full width/screen, save ring, direction search (tests/test_win.c)
-# ONLY=tile AmTile's pure layout: what tiles, window order, the master-stack boxes (tests/test_tile.c)
 # ONLY=rig_libs the rig's boot keeps AmiSSL's drawer in LIBS: (tools/test_rig_libs.py)
 # ONLY=rig_booted_ixemul a rig probe stops when the rig booted another ixemul (tools/test_rig_booted_ixemul.py)
 # ONLY=rig_libs_rig_only the rig helpers that replace LIBS: refuse a real Amiga (AMI_HOST) (tools/test_rig_libs_rig_only.py)
@@ -219,6 +197,8 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # ONLY=pi_recordings amiga-pi's OpenAI recordings against OpenAI's schema (tools/test_pi_recordings.py)
 # ONLY=layers amiga-pi's layering rule over llm/, claude/http.c and UPTERM_ROOT/amiga-pi (tools/check_layers.py)
 # ONLY=render render/amiga_render.c on the host against a fake RastPort (tests/test_render.c, tests/render_host/)
+# ONLY=cband copper colour bands, the pure part: Patina bar/title bands, backdrop ramp, join, pen pick (tests/test_cband.c, copper/cband.c)
+# ONLY=ca copper ANSI colours, the pure part: ranking, scroll, piccopper-valid fragments (tests/test_ca.c, copper/ca.c)
 # ONLY=uptelnetd runs the Mac end's tests alone (tools/test_uptelnetd.py); ONLY=ixemul the patched
 # ixemul's host tests (IXEMUL_SRC/tests/host: its argument line parser)
 # ONLY=ixemul_startfile an ixemul link takes ixemul/lib's crt0.o for every CPU flag, not newlib's
@@ -227,269 +207,248 @@ PATINA_TESTS := tests/harness.c tests/test_main_patina.c tests/test_clips.c test
 # (tests/test_gcc_mul_overflow_cc.py, the installed $(AGCC); runs the result under vamos if present)
 # ONLY=gcc_move2_overlap the 68080 move2.l load pair skips a load whose base the first load overwrites,
 # and volatile loads (tests/test_gcc_move2_overlap.py, the installed $(AGCC), -m68080 -mexperimental)
-# The ONLY= names of the recipe lines below; the C suites are tests/test_main.c's (vttest_host --has) and
-# tests/test_main_patina.c's (patina_host --has)
+# The ONLY= names of the recipe lines below; the C suites are tests/test_main.c's (vttest_host --has)
 TEST_ONLY_NAMES := $(shell grep -o '"$$(ONLY)" = [a-z_0-9]*' $(firstword $(MAKEFILE_LIST)) | sed 's/.* //' | sort -u)
+# Test rows run python3.14: test_unorm needs Unicode 16 data (node 24, as pi); system python3 3.15 has 17 and no PIL.
+TEST_PY ?= python3.14
 # ONLY= rows that run python3 on files alone: no C binary below is built or run for them (a worktree without the vendor NDK
 # cannot build render_host, and pkg_rows needs none). Add a name only after checking its script starts no $(BUILD) binary.
-TEST_PY_ONLY := put_skips lha_prestart dist_name_len win_refresh gui_chip_pens gen_lucide_icons icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits one_select_level rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar flat_on_hang icat_stderr help_man_sync ipd_no_dos_under_list patina_rows_buffer flat_single_instance flat_clone_stack flat_hook_locks flat_unload_inflight uterm_wiring rig_warn_stale_build rig_softreset
-TEST_BINS := $(BUILD)/vttest_host $(BUILD)/patina_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host
+TEST_PY_ONLY := patina_upcore lha_prestart dist_name_len icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr rig_warn_stale_build rig_softreset
+TEST_BINS := $(BUILD)/vttest_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host $(BUILD)/ca_host $(BUILD)/cband_host
 # the icon rows import fontTools: they run in the repo .venv like the icon generators (VENV_PY, below)
 test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
-	@if [ -n "$(ONLY)" ] && [ -z "$(filter $(ONLY),$(TEST_ONLY_NAMES))" ] && ! ./$(BUILD)/vttest_host --has $(ONLY) && ! ./$(BUILD)/patina_host --has $(ONLY); then echo "[ERROR] make test: no suite named $(ONLY)"; exit 2; fi
+	@if [ -n "$(ONLY)" ] && [ -z "$(filter $(ONLY),$(TEST_ONLY_NAMES))" ] && ! ./$(BUILD)/vttest_host --has $(ONLY); then echo "[ERROR] make test: no suite named $(ONLY)"; exit 2; fi
 	@if [ -z "$(filter $(ONLY),$(TEST_PY_ONLY))" ] && { [ -z "$(ONLY)" ] || ./$(BUILD)/vttest_host --has $(ONLY); }; then ./$(BUILD)/vttest_host $(ONLY); fi
-	@if [ -z "$(filter $(ONLY),$(TEST_PY_ONLY))" ] && { [ -z "$(ONLY)" ] || ./$(BUILD)/patina_host --has $(ONLY); }; then ./$(BUILD)/patina_host $(ONLY); fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = uptelnetd ]; then python3 tools/test_uptelnetd.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = claude_fixture ]; then python3 tools/test_claude_fixture.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = build_stamp ]; then python3 -I tools/test_build_stamp.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = worktree_ready ]; then python3 -I tools/test_worktree_ready.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_paths ]; then python3 -I tools/test_rig_paths.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabimcp ]; then python3 -I tools/test_rig_wasabimcp.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_muforce ]; then python3 -I tools/test_rig_muforce.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_patina_conf ]; then python3 -I tools/test_rig_patina_conf.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_screenmode ]; then python3 -I tools/test_rig_screenmode.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_os_default ]; then python3 -I tools/test_rig_dopus_os_default.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabi ]; then python3 -I tools/test_rig_wasabi.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_fsuae_log ]; then python3 -I tools/test_rig_fsuae_log.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_iprefs_sysreq ]; then python3 tests/test_rig_iprefs_sysreq.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_boot_console ]; then python3 tests/test_rig_boot_console_blind.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stale_base ]; then python3 tests/test_rig_stale_base.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_reports_not_in_rig_dir ]; then python3 tests/test_rig_reports_not_in_rig_dir.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_screennotify ]; then python3 tests/test_rig_screennotify.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_clone_new ]; then python3 -I tools/test_rig_clone_new.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = lha_prestart ]; then $(MAKE) -s $(LHA) && python3 -I tests/test_lha_prestart.py $(LHA); fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_crashed ]; then python3 -I tools/test_rig_crashed.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = userland_expected ]; then python3 -I tests/test_userland_rig_expected.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_stamp ]; then python3 -I tests/test_patina_menu_stamp.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wb_lock_guard ]; then python3 -I tests/test_wb_lock_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = screens_page_name_guard ]; then python3 -I tests/test_screens_page_name_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ibase_lock_guard ]; then python3 -I tests/test_ibase_lock_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = win_refresh ]; then python3 -I tests/test_win_refresh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ipatch_guard ]; then python3 -I tests/test_ipatch_guard.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_wbr_drop ]; then python3 -I tests/test_gui_wbr_drop.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ipd_no_dos_under_list ]; then python3 -I tests/test_ipd_no_dos_under_list.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = patina_rows_buffer ]; then python3 -I tests/test_patina_rows_buffer.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_wbr_drop ]; then python3 -I tests/test_menu_wbr_drop.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_install_no_vsh ]; then python3 -I tests/test_rig_install_no_vsh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_themes_live ]; then python3 -I tests/test_rig_themes_live.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_installer_free ]; then python3 -I tests/test_installer_rig_free.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = icat_stderr ]; then python3 -I tests/test_icat_stderr.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = help_man_sync ]; then python3 -I tests/test_help_man_sync.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = uterm_wiring ]; then python3 -I tests/test_uterm_wiring.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_warn_stale_build ]; then python3 -I tests/test_rig_warn_stale_build.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_softreset ]; then python3 -I tests/test_rig_softreset.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_real_drawer ]; then python3 -I tests/test_installer_rig_real_drawer.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_on_hang ]; then python3 -I tests/test_flat_on_hang_wild_call.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_single_instance ]; then python3 -I tests/test_flat_single_instance.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_clone_stack ]; then python3 -I tests/test_flat_clone_stack.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_hook_locks ]; then python3 -I tests/test_flat_hook_locks.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_unload_inflight ]; then python3 -I tests/test_flat_unload_inflight.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_icl_pens ]; then python3 -I tests/test_flat_icl_pens_persist.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rebind ]; then python3 -I tests/test_patina_gui_rebind.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = editor_stack ]; then python3 -I tests/test_patina_editor_stack.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = put_skips ]; then python3 -I tests/test_patina_put_skips_unchanged.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wb_absent ]; then python3 -I tests/test_wb_absent_restore.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = palette_closes ]; then python3 -I tests/test_palette_write_closes_windows.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = revert_live_pens ]; then python3 -I tests/test_revert_live_pens_deferred.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = boot_dopus_after_pens ]; then python3 -I tests/test_boot_dopus_after_pens.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_open_menu ]; then python3 -I tests/test_patina_gui_rig_open_menu.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_chip_pens ]; then python3 -I tests/test_gui_chip_pens.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_setup_breaks ]; then python3 -I tests/test_gui_rig_setup_breaks_any_copy.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_flat_default ]; then python3 -I tests/test_gui_rig_flat_prefs_default.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = desk_rig_pick_waits ]; then python3 -I tests/test_patina_desk_rig_pick_waits.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = one_select_level ]; then python3 -I tests/test_patina_one_select_level.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = keep_wait ]; then python3 -I tests/test_patina_keep_wait.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ami ]; then if [ -f "$(BUILD)/wasabi/src/tests/mock-wasabid.py" ] || [ -f "$(CURDIR)/../../$(BUILD)/wasabi/src/tests/mock-wasabid.py" ] || [ -n "$(ONLY)" ]; then python3 -I tools/test_rig_ami.py; else echo "[SKIP] rig_ami: wasabi is not built (make wasabi)"; fi; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_claude_import ]; then python3 -I tools/test_rig_claude_import.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stdin ]; then python3 -I tools/test_rig_stdin.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_libs ]; then python3 -I tools/test_rig_libs.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_booted_ixemul ]; then python3 -I tools/test_rig_booted_ixemul.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_libs_rig_only ]; then python3 -I tools/test_rig_libs_rig_only.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_helpers ]; then python3 -I tools/test_rig_helpers.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_all_case ]; then python3 -I tools/test_rig_all_case.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_browse_base ]; then python3 -I tools/test_rig_browse_base.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_browse_free ]; then python3 -I tools/test_rig_browse_free.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_help ]; then python3 -I tools/test_rig_help.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_handler_fallback ]; then python3 -I tools/test_rig_handler_fallback.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ans2utf8 ]; then python3 -I tools/test_ans2utf8.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_upterm ]; then python3 -I tools/test_rig_upterm.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit ]; then python3 -I tools/test_rig_kit.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pi_recordings ]; then python3 -I tools/test_pi_recordings.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = layers ]; then python3 -I tools/test_check_layers.py && python3 -I tools/check_layers.py --strict; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pi_llm ]; then python3 -I tools/gen_models_builtin.py --check || { echo "[ERROR] llm/models_builtin.json or .h is out of date: python3 tools/gen_models_builtin.py --from-pi && python3 tools/gen_models_builtin.py"; exit 1; }; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = unifont ]; then python3 tests/test_gen_unifont.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = unorm ]; then python3 -I tests/test_unorm.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pi_search ]; then python3 -I tests/test_pi_search.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = patina_upcore ]; then $(TEST_PY) -I tests/test_patina_upcore.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = uptelnetd ]; then $(TEST_PY) tools/test_uptelnetd.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = claude_fixture ]; then $(TEST_PY) tools/test_claude_fixture.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = build_stamp ]; then $(TEST_PY) -I tools/test_build_stamp.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = worktree_ready ]; then $(TEST_PY) -I tools/test_worktree_ready.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_paths ]; then $(TEST_PY) -I tools/test_rig_paths.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabimcp ]; then $(TEST_PY) -I tools/test_rig_wasabimcp.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_muforce ]; then $(TEST_PY) -I tools/test_rig_muforce.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_patina_conf ]; then $(TEST_PY) -I tools/test_rig_patina_conf.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_screenmode ]; then $(TEST_PY) -I tools/test_rig_screenmode.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_os_default ]; then $(TEST_PY) -I tools/test_rig_dopus_os_default.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabi ]; then $(TEST_PY) -I tools/test_rig_wasabi.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_fsuae_log ]; then $(TEST_PY) -I tools/test_rig_fsuae_log.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_iprefs_sysreq ]; then $(TEST_PY) tests/test_rig_iprefs_sysreq.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_boot_console ]; then $(TEST_PY) tests/test_rig_boot_console_blind.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stale_base ]; then $(TEST_PY) tests/test_rig_stale_base.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_reports_not_in_rig_dir ]; then $(TEST_PY) tests/test_rig_reports_not_in_rig_dir.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_screennotify ]; then $(TEST_PY) tests/test_rig_screennotify.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_clone_new ]; then $(TEST_PY) -I tools/test_rig_clone_new.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = lha_prestart ]; then $(MAKE) -s $(LHA) && $(TEST_PY) -I tests/test_lha_prestart.py $(LHA); fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_crashed ]; then $(TEST_PY) -I tools/test_rig_crashed.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = userland_expected ]; then $(TEST_PY) -I tests/test_userland_rig_expected.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wb_lock_guard ]; then $(TEST_PY) -I tests/test_wb_lock_guard.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_install_no_vsh ]; then $(TEST_PY) -I tests/test_rig_install_no_vsh.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_themes_live ]; then $(TEST_PY) -I tests/test_rig_themes_live.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_installer_free ]; then $(TEST_PY) -I tests/test_installer_rig_free.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = icat_stderr ]; then $(TEST_PY) -I tests/test_icat_stderr.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_warn_stale_build ]; then $(TEST_PY) -I tests/test_rig_warn_stale_build.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_softreset ]; then $(TEST_PY) -I tests/test_rig_softreset.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_real_drawer ]; then $(TEST_PY) -I tests/test_installer_rig_real_drawer.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = boot_dopus_after_pens ]; then $(TEST_PY) -I tests/test_boot_dopus_after_pens.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_open_menu ]; then $(TEST_PY) -I tests/test_patina_gui_rig_open_menu.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_setup_breaks ]; then $(TEST_PY) -I tests/test_gui_rig_setup_breaks_any_copy.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_flat_default ]; then $(TEST_PY) -I tests/test_gui_rig_flat_prefs_default.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = desk_rig_pick_waits ]; then $(TEST_PY) -I tests/test_patina_desk_rig_pick_waits.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ami ]; then if [ -f "$(BUILD)/wasabi/src/tests/mock-wasabid.py" ] || [ -f "$(CURDIR)/../../$(BUILD)/wasabi/src/tests/mock-wasabid.py" ] || [ -n "$(ONLY)" ]; then $(TEST_PY) -I tools/test_rig_ami.py; else echo "[SKIP] rig_ami: wasabi is not built (make wasabi)"; fi; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_claude_import ]; then $(TEST_PY) -I tools/test_rig_claude_import.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stdin ]; then $(TEST_PY) -I tools/test_rig_stdin.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_libs ]; then $(TEST_PY) -I tools/test_rig_libs.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_booted_ixemul ]; then $(TEST_PY) -I tools/test_rig_booted_ixemul.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_libs_rig_only ]; then $(TEST_PY) -I tools/test_rig_libs_rig_only.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_helpers ]; then $(TEST_PY) -I tools/test_rig_helpers.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_all_case ]; then $(TEST_PY) -I tools/test_rig_all_case.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_browse_base ]; then $(TEST_PY) -I tools/test_rig_browse_base.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_browse_free ]; then $(TEST_PY) -I tools/test_rig_browse_free.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_help ]; then $(TEST_PY) -I tools/test_rig_help.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_handler_fallback ]; then $(TEST_PY) -I tools/test_rig_handler_fallback.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ans2utf8 ]; then $(TEST_PY) -I tools/test_ans2utf8.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_upterm ]; then $(TEST_PY) -I tools/test_rig_upterm.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit ]; then $(TEST_PY) -I tools/test_rig_kit.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pi_recordings ]; then $(TEST_PY) -I tools/test_pi_recordings.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = layers ]; then $(TEST_PY) -I tools/test_check_layers.py && python3 -I tools/check_layers.py --strict; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pi_llm ]; then $(TEST_PY) -I tools/gen_models_builtin.py --check || { echo "[ERROR] llm/models_builtin.json or .h is out of date: python3 tools/gen_models_builtin.py --from-pi && python3 tools/gen_models_builtin.py"; exit 1; }; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = unifont ]; then $(TEST_PY) tests/test_gen_unifont.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = unorm ]; then $(TEST_PY) -I tests/test_unorm.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pi_search ]; then $(TEST_PY) -I tests/test_pi_search.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = updiff ]; then ./$(BUILD)/updiff_stack_drv; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = render ]; then ./$(BUILD)/render_host; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ca ]; then ./$(BUILD)/ca_host; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = cband ]; then ./$(BUILD)/cband_host; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = upgetty ]; then ./$(BUILD)/upgetty_host; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = fonts ]; then $(MAKE) --no-print-directory jbmono && python3 tests/test_dist_fonts.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = dopus_filetype ]; then python3 tests/test_dopus_filetype.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = dopus_iprefs_patch ]; then python3 tests/test_dopus_iprefs_patch.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_absent ]; then python3 tests/test_menu_rig_dopus_absent_commodity.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_quit ]; then python3 tests/test_menu_rig_dopus_quit_restore.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_only_list ]; then python3 tests/test_rig_only_list.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_screen ]; then python3 tests/test_menu_rig_dopus_screen.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_own_screen ]; then python3 tests/test_rig_dopus_own_screen.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_script_os32 ]; then python3 tests/test_rig_dopus_script_os32.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_startup_page ]; then python3 tests/test_rig_dopus_startup_page.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_purpose ]; then python3 tests/test_rig_dopus_purpose.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_installer.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_solidwin ]; then python3 tests/test_dist_solidwin.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = rig_solidwin ]; then python3 tests/test_rig_solidwin.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_manifest.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_iconlib ]; then python3 tests/test_dist_iconlib.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_safeoff.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_kitsize.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_install_dos_room.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_uninstall_keeps_old_drawer.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_install_rig_sys_upterm.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_installer_rig_startup_block.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_flat_startup_block.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = flat_prefs_notify ]; then python3 -I tests/test_flat_prefs_notify.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_install_dos_amissl.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_bebbossh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_stack ]; then python3 tests/test_dist_stack.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pkg_rows ]; then python3 -I tests/test_pkg_rows.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_patina_themes.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_name_len ]; then python3 -I tests/test_dist_name_len.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_name_len ]; then python3 -I tests/test_theme_aliases.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_ports_fresh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_ports_path.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = addons ]; then python3 tests/test_dist_addons.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = addons ]; then python3 tests/test_dist_userdata.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then python3 tests/test_dist_packages.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then python3 tests/test_dist_assemble.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then python3 tests/test_dist_ipk.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then python3 tests/test_dist_slim.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then python3 tests/test_upkg_ask.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_dist_modes.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = docs_setenv ]; then python3 -I tests/test_doc_setenv_save.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_rig_fixtures.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_rig_verdicts.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_stage_rig.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then python3 tests/test_cube_check.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_keys ]; then python3 tests/test_rig_keys.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ami_screen_text ]; then python3 tests/test_ami_screen_text.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = keymap_rig_font_keys ]; then python3 tests/test_keymap_rig_font_keys.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer_drive ]; then python3 tests/test_installer_drive_loop.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_tty_mask ]; then python3 -I tools/test_rig_tty_mask.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_a500_user_startup ]; then python3 tests/test_rig_a500_user_startup.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_addon_stage ]; then python3 tests/test_rig_addon_stage.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_amiberry_config ]; then python3 tests/test_rig_amiberry_config.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_bare_number ]; then python3 tests/test_rig_bare_number.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_boot_device_check ]; then python3 tests/test_rig_boot_device_check.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_boot_getty ]; then python3 tests/test_rig_boot_getty.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_bootlog_truncate ]; then python3 tests/test_rig_bootlog_truncate.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_cpulib ]; then python3 tests/test_rig_cpulib.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_debugger ]; then python3 tests/test_rig_debugger.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_os_tree ]; then python3 tests/test_rig_dopus_os_tree.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_early ]; then python3 tests/test_rig_early.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ensure_current ]; then python3 tests/test_rig_ensure_current.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_env_wait ]; then python3 tests/test_rig_env_wait.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_flags ]; then python3 tests/test_rig_flags.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_gc ]; then python3 tests/test_rig_gc.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_gc_user_files_survive ]; then python3 tests/test_rig_gc_user_files_survive.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_gc_save_sys_hdf ]; then python3 tests/test_rig_gc_save_sys_hdf.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stop_clear_save ]; then python3 tests/test_rig_stop_clear_save.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_go_early ]; then python3 tests/test_rig_go_early.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_guru_host_capture ]; then python3 tests/test_rig_guru_host_capture.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_help_tests ]; then python3 tests/test_rig_help.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_hold ]; then python3 tests/test_rig_hold.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ixp6 ]; then python3 tests/test_rig_ixp6.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit_shadow_keymap ]; then python3 tests/test_rig_kit_shadow_keymap.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit_stamp ]; then python3 tests/test_rig_kit_stamp.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_media_drift ]; then python3 tests/test_rig_media_drift.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_no_060lib ]; then python3 tests/test_rig_no_060lib.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ports_path ]; then python3 tests/test_rig_ports_path.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_push_builds_stale ]; then python3 tests/test_rig_push_builds_stale.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_reboot ]; then python3 tests/test_rig_reboot.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_refresh_missing_dist ]; then python3 tests/test_rig_refresh_missing_dist.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_seed_vtc ]; then python3 tests/test_rig_seed_vtc.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_shell_path ]; then python3 tests/test_rig_shell_path.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_slow_boot ]; then python3 tests/test_rig_slow_boot.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_assign_race ]; then python3 tests/test_rig_start_assign_race.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_lost ]; then python3 tests/test_rig_start_lost.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_exit ]; then python3 tests/test_rig_start_exit.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_race ]; then python3 tests/test_rig_start_race.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_sys_hdf_wasabid ]; then python3 tests/test_rig_sys_hdf_wasabid.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_vtc_drift_refresh ]; then python3 tests/test_rig_vtc_drift_refresh.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wait_window ]; then python3 tests/test_rig_wait_window.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabid_block ]; then python3 tests/test_rig_wasabid_block.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabid_stack ]; then python3 tests/test_rig_wasabid_stack.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_watchdog_reset_loop ]; then python3 tests/test_rig_watchdog_reset_loop.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wire_prompt ]; then python3 tests/test_rig_wire_prompt.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_xcon_single_mount ]; then python3 tests/test_rig_xcon_single_mount.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_zmodem_handshake ]; then python3 tests/test_rig_zmodem_handshake.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = terminfo_amiga ]; then python3 tests/test_terminfo_amiga.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = emoji ]; then python3 tests/test_gen_emoji.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gen_lucide_icons ]; then $(VENV_PY) -I tests/test_gen_lucide_icons.py && $(VENV_PY) -I tests/test_preview_lucide_icons.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = fonts ]; then $(MAKE) --no-print-directory jbmono && $(TEST_PY) tests/test_dist_fonts.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = dopus_filetype ]; then $(TEST_PY) tests/test_dopus_filetype.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = dopus_iprefs_patch ]; then $(TEST_PY) tests/test_dopus_iprefs_patch.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_absent ]; then $(TEST_PY) tests/test_menu_rig_dopus_absent_commodity.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_quit ]; then $(TEST_PY) tests/test_menu_rig_dopus_quit_restore.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_only_list ]; then $(TEST_PY) tests/test_rig_only_list.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_screen ]; then $(TEST_PY) tests/test_menu_rig_dopus_screen.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_own_screen ]; then $(TEST_PY) tests/test_rig_dopus_own_screen.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_script_os32 ]; then $(TEST_PY) tests/test_rig_dopus_script_os32.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_startup_page ]; then $(TEST_PY) tests/test_rig_dopus_startup_page.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_purpose ]; then $(TEST_PY) tests/test_rig_dopus_purpose.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_installer.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_solidwin ]; then $(TEST_PY) tests/test_dist_solidwin.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = rig_solidwin ]; then $(TEST_PY) tests/test_rig_solidwin.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_manifest.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_iconlib ]; then $(TEST_PY) tests/test_dist_iconlib.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_safeoff.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_kitsize.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_install_dos_room.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_uninstall_keeps_old_drawer.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_install_rig_sys_upterm.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_installer_rig_startup_block.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_flat_startup_block.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_install_dos_amissl.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_bebbossh.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_stack ]; then $(TEST_PY) tests/test_dist_stack.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = pkg_rows ]; then $(TEST_PY) -I tests/test_pkg_rows.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_name_len ]; then $(TEST_PY) -I tests/test_dist_name_len.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = dist_name_len ]; then $(TEST_PY) -I tests/test_theme_aliases.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_ports_fresh.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = addons ]; then $(TEST_PY) tests/test_dist_addons.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = addons ]; then $(TEST_PY) tests/test_dist_userdata.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then $(TEST_PY) tests/test_dist_packages.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then $(TEST_PY) tests/test_dist_assemble.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then $(TEST_PY) tests/test_dist_ipk.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then $(TEST_PY) tests/test_dist_slim.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = packages ]; then $(TEST_PY) tests/test_upkg_ask.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_dist_modes.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ] || [ "$(ONLY)" = docs_setenv ]; then $(TEST_PY) -I tests/test_doc_setenv_save.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_rig_fixtures.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_rig_verdicts.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_stage_rig.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_cube_check.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_keys ]; then $(TEST_PY) tests/test_rig_keys.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ami_screen_text ]; then $(TEST_PY) tests/test_ami_screen_text.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = keymap_rig_font_keys ]; then $(TEST_PY) tests/test_keymap_rig_font_keys.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer_drive ]; then $(TEST_PY) tests/test_installer_drive_loop.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_tty_mask ]; then $(TEST_PY) -I tools/test_rig_tty_mask.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_a500_user_startup ]; then $(TEST_PY) tests/test_rig_a500_user_startup.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_addon_stage ]; then $(TEST_PY) tests/test_rig_addon_stage.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_amiberry_config ]; then $(TEST_PY) tests/test_rig_amiberry_config.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_bare_number ]; then $(TEST_PY) tests/test_rig_bare_number.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_boot_device_check ]; then $(TEST_PY) tests/test_rig_boot_device_check.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_boot_getty ]; then $(TEST_PY) tests/test_rig_boot_getty.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_bootlog_truncate ]; then $(TEST_PY) tests/test_rig_bootlog_truncate.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_cpulib ]; then $(TEST_PY) tests/test_rig_cpulib.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_debugger ]; then $(TEST_PY) tests/test_rig_debugger.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_os_tree ]; then $(TEST_PY) tests/test_rig_dopus_os_tree.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_early ]; then $(TEST_PY) tests/test_rig_early.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ensure_current ]; then $(TEST_PY) tests/test_rig_ensure_current.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_env_wait ]; then $(TEST_PY) tests/test_rig_env_wait.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_flags ]; then $(TEST_PY) tests/test_rig_flags.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_gc ]; then $(TEST_PY) tests/test_rig_gc.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_gc_user_files_survive ]; then $(TEST_PY) tests/test_rig_gc_user_files_survive.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_gc_save_sys_hdf ]; then $(TEST_PY) tests/test_rig_gc_save_sys_hdf.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stop_clear_save ]; then $(TEST_PY) tests/test_rig_stop_clear_save.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_go_early ]; then $(TEST_PY) tests/test_rig_go_early.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_guru_host_capture ]; then $(TEST_PY) tests/test_rig_guru_host_capture.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_help_tests ]; then $(TEST_PY) tests/test_rig_help.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_hold ]; then $(TEST_PY) tests/test_rig_hold.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ixp6 ]; then $(TEST_PY) tests/test_rig_ixp6.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit_shadow_keymap ]; then $(TEST_PY) tests/test_rig_kit_shadow_keymap.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit_stamp ]; then $(TEST_PY) tests/test_rig_kit_stamp.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_media_drift ]; then $(TEST_PY) tests/test_rig_media_drift.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_no_060lib ]; then $(TEST_PY) tests/test_rig_no_060lib.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ports_path ]; then $(TEST_PY) tests/test_rig_ports_path.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_push_builds_stale ]; then $(TEST_PY) tests/test_rig_push_builds_stale.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_reboot ]; then $(TEST_PY) tests/test_rig_reboot.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_refresh_missing_dist ]; then $(TEST_PY) tests/test_rig_refresh_missing_dist.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_seed_vtc ]; then $(TEST_PY) tests/test_rig_seed_vtc.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_shell_path ]; then $(TEST_PY) tests/test_rig_shell_path.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_slow_boot ]; then $(TEST_PY) tests/test_rig_slow_boot.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_assign_race ]; then $(TEST_PY) tests/test_rig_start_assign_race.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_lost ]; then $(TEST_PY) tests/test_rig_start_lost.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_exit ]; then $(TEST_PY) tests/test_rig_start_exit.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_start_race ]; then $(TEST_PY) tests/test_rig_start_race.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_sys_hdf_wasabid ]; then $(TEST_PY) tests/test_rig_sys_hdf_wasabid.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_vtc_drift_refresh ]; then $(TEST_PY) tests/test_rig_vtc_drift_refresh.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wait_window ]; then $(TEST_PY) tests/test_rig_wait_window.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabid_block ]; then $(TEST_PY) tests/test_rig_wasabid_block.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wasabid_stack ]; then $(TEST_PY) tests/test_rig_wasabid_stack.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_watchdog_reset_loop ]; then $(TEST_PY) tests/test_rig_watchdog_reset_loop.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_idle_owner_input ]; then $(TEST_PY) tests/test_rig_idle_owner_input.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_wire_prompt ]; then $(TEST_PY) tests/test_rig_wire_prompt.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_xcon_single_mount ]; then $(TEST_PY) tests/test_rig_xcon_single_mount.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_zmodem_handshake ]; then $(TEST_PY) tests/test_rig_zmodem_handshake.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = terminfo_amiga ]; then $(TEST_PY) tests/test_terminfo_amiga.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = emoji ]; then $(TEST_PY) tests/test_gen_emoji.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = dopus_toolbar ]; then $(VENV_PY) -I tests/test_dopus_toolbar.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = icon_grid_fit ]; then $(VENV_PY) -I tests/test_icon_grid_fit.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then python3 -I tests/test_make_delete_on_error.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then python3 -I tests/test_make_only.py && python3 -I tests/test_make_link_lists.py && python3 -I tests/test_handler_deps.py && python3 -I tests/test_handler_rows.py && python3 -I tests/test_handler_fallback_order.py && python3 -I tests/test_handler_no_dos_on_handler.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then python3 -I tests/test_netinclude_in_tree.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then python3 -I tests/test_dist_builds_wasabi.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = hl ]; then python3 tests/test_hl_plain.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = vshrc_net ]; then python3 tests/test_vshrc_net.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = vshrc_editor ]; then python3 tests/test_vshrc_editor.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = vshrc_complete ]; then python3 tests/test_vshrc_complete.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tutorial ]; then python3 tests/test_tutorial.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tutorial ]; then python3 tests/test_tutorial_lessons.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tutorial ]; then python3 tests/test_tutorial_wiring.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wbtext ]; then python3 -I tests/test_wbtext.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = entry ]; then python3 tests/test_entry_stub.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tab_bg ]; then python3 tests/test_tab_switch_bg.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tab_bar ]; then python3 tests/test_tab_bar_redraw.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = bar ] || [ "$(ONLY)" = bar_font ]; then python3 tests/test_bar_font.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = qmark ]; then python3 -I tests/test_qmark_commands.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = deps ]; then python3 tests/test_host_deps.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul_startfile ]; then python3 -I tests/test_ixemul_startfile.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul_sincos ]; then python3 -I tests/test_ixemul_sincos.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = icons_skip ]; then python3 -I tests/test_icons_skip_glue.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gcc_mul_overflow_cc ]; then python3 -I tests/test_gcc_mul_overflow_cc.py; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gcc_move2_overlap ]; then python3 -I tests/test_gcc_move2_overlap.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then $(TEST_PY) -I tests/test_make_delete_on_error.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then $(TEST_PY) -I tests/test_make_only.py && python3 -I tests/test_make_link_lists.py && python3 -I tests/test_handler_deps.py && python3 -I tests/test_handler_rows.py && python3 -I tests/test_handler_fallback_order.py && python3 -I tests/test_handler_no_dos_on_handler.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then $(TEST_PY) -I tests/test_netinclude_in_tree.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = make_hygiene ]; then $(TEST_PY) -I tests/test_dist_builds_wasabi.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = hl ]; then $(TEST_PY) tests/test_hl_plain.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = vshrc_net ]; then $(TEST_PY) tests/test_vshrc_net.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = vshrc_editor ]; then $(TEST_PY) tests/test_vshrc_editor.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = vshrc_complete ]; then $(TEST_PY) tests/test_vshrc_complete.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tutorial ]; then $(TEST_PY) tests/test_tutorial.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tutorial ]; then $(TEST_PY) tests/test_tutorial_lessons.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tutorial ]; then $(TEST_PY) tests/test_tutorial_wiring.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = wbtext ]; then $(TEST_PY) -I tests/test_wbtext.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = entry ]; then $(TEST_PY) tests/test_entry_stub.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tab_bg ]; then $(TEST_PY) tests/test_tab_switch_bg.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = tab_bar ]; then $(TEST_PY) tests/test_tab_bar_redraw.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = qmark ]; then $(TEST_PY) -I tests/test_qmark_commands.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = deps ]; then $(TEST_PY) tests/test_host_deps.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul_startfile ]; then $(TEST_PY) -I tests/test_ixemul_startfile.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul_sincos ]; then $(TEST_PY) -I tests/test_ixemul_sincos.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gcc_mul_overflow_cc ]; then $(TEST_PY) -I tests/test_gcc_mul_overflow_cc.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gcc_move2_overlap ]; then $(TEST_PY) -I tests/test_gcc_move2_overlap.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ixemul ]; then $(MAKE) -s -C $(IXEMUL_SRC)/tests/host test; fi
 	@# UP-Term's own manual pages (man/*.1, mdoc): no mandoc warning (macOS has mandoc)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = man ]; then for f in man/*.1; do mandoc -T lint -W warning $$f || exit 1; done; echo "[OK] man/*.1 lint clean"; fi
-	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = bashdiff ]; then python3 tools/bashdiff.py --gate && python3 tools/bashdiff.py --leak; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = bashdiff ]; then $(TEST_PY) tools/bashdiff.py --gate && python3 tools/bashdiff.py --leak; fi
 
 # vttest_host: one object per source under $(BUILD)/host-obj/ (the source path mirrored, so two files of one basename
 # never clash), -MMD/-MP dependency files so a header change rebuilds only the objects that include it, and a link step.
-# Editing one file recompiles one object (HOST-TEST-INCREMENTAL). The generated menu icon page is order-only: it must
-# exist before the first compile, and from then on the .d file names it as an ordinary prerequisite.
-# patina/ sources the Patina host suites link (patina_host); vttest_host links none (the split plan, S4)
-PATINA_HOST_CORE := patina/menu_core.c patina/leaf_core.c patina/leaf_pkg.c patina/menu_tree.c patina/index_core.c patina/index_load.c patina/clips_core.c patina/shot_core.c patina/icon_core.c patina/menu_geom.c patina/menu_icon.c patina/menu_theme.c patina/dopustb_core.c patina/dopusenv_core.c patina/dopustb_bank_core.c patina/tile_core.c patina/menu_text_core.c patina/menusrv_core.c patina/pkgs_core.c patina/job_core.c patina/bar_core.c patina/tick_core.c patina/demo_core.c patina/wbmode_core.c patina/status_core.c patina/barconf_core.c patina/note_core.c patina/flat_role_core.c patina/iclabel_core.c patina/iconfile_core.c patina/iconapply_core.c patina/flat_glyph.c patina/roundaa_core.c patina/richaa_core.c patina/wbreset_core.c patina/borderblank_core.c patina/inst_core.c patina/help_core.c patina/themeprev_core.c
-VTTEST_HOST_SRC := handler/brk.c $(ENGINE) $(RENDER) $(SHELL_CORE) $(TTY) $(DEVICE_CORE) $(PROC_CORE) $(CONF) $(SPLITS) config/keymap.c config/cxdesc.c config/amconf_core.c config/amconf_keys.c config/win_core.c handler/keymap_act.c handler/upmru.c $(TERMURL) $(PREFS_CORE) $(ICONSPEC) $(ZMODEM) $(TELNET) demo/updemo.c $(VIEW_CORE) $(CLAUDE_CORE) $(TESTS) render/gthemes_core.c render/desk_core.c render/flat_core.c render/iconpen_core.c handler/pubscr_core.c
-# test_brk.c stays: it holds the exec stubs (Forbid, Signal, SysBase) handler/brk.c links against.
-PATINA_HOST_SRC := $(filter-out $(filter-out tests/test_brk.c,$(TESTS)),$(VTTEST_HOST_SRC)) $(PATINA_HOST_CORE) $(PATINA_TESTS)
+# Editing one file recompiles one object (HOST-TEST-INCREMENTAL).
+VTTEST_HOST_SRC := handler/brk.c $(ENGINE) $(RENDER) $(SHELL_CORE) $(TTY) $(DEVICE_CORE) $(PROC_CORE) $(CONF) $(SPLITS) config/keymap.c $(PATINA_MOVED)/config/cxdesc.c config/amconf_core.c config/amconf_keys.c config/win_core.c handler/keymap_act.c handler/upmru.c $(TERMURL) $(PREFS_CORE) $(ICONSPEC) $(ZMODEM) $(TELNET) demo/updemo.c $(VIEW_CORE) $(CLAUDE_CORE) $(TESTS) $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/desk_core.c $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c
 VTTEST_HOST_OBJ := $(patsubst %.c,$(BUILD)/host-obj/%.o,$(VTTEST_HOST_SRC))
-PATINA_HOST_OBJ := $(patsubst %.c,$(BUILD)/host-obj/%.o,$(PATINA_HOST_SRC))
 
-$(sort $(VTTEST_HOST_OBJ) $(PATINA_HOST_OBJ)): $(BUILD)/host-obj/%.o: %.c | $(MENU_ICONS_INC)
+# order-only on the patina stamp: in-tree sources include moved headers, and a fresh tree has no .d files yet to say so
+$(VTTEST_HOST_OBJ): $(BUILD)/host-obj/%.o: %.c | $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(dir $@)
-	$(HOSTCC) $(HOSTCFLAGS) -DVT_COUNT_ALLOC -I$(CURDIR) -Itests/exec_host -I$(BUILD)/amiga -MMD -MP -c -o $@ $<
+	$(HOSTCC) $(HOSTCFLAGS) -DVT_COUNT_ALLOC -I$(PATINA_MOVED) -I$(CURDIR) -Itests/exec_host -I$(BUILD)/amiga -MMD -MP -c -o $@ $<
 
 $(BUILD)/vttest_host: $(VTTEST_HOST_OBJ)
 	@mkdir -p $(BUILD)
 	$(HOSTCC) $(HOSTCFLAGS) -o $@ $^
 
-$(BUILD)/patina_host: $(PATINA_HOST_OBJ)
-	@mkdir -p $(BUILD)
-	$(HOSTCC) $(HOSTCFLAGS) -o $@ $^
 
--include $(sort $(VTTEST_HOST_OBJ:.o=.d) $(PATINA_HOST_OBJ:.o=.d))
+-include $(VTTEST_HOST_OBJ:.o=.d)
 
 # render/amiga_render.c itself on the host (ledger R8): the NDK's structs and a fake graphics.library
 # (tests/render_host/gfx_fake.c) that logs the calls and draws into a pixel canvas. Its own binary: the
 # NDK headers and the engine's strict host build cannot share a translation unit (struct timeval).
 # Needs the NDK of `make amiga` (VTCON_NDK); the sanitizers stay on.
 # render/vtwin.c is the Amiga 32-bit code: its ULONG <-> pointer casts get the two -Wno flags below
-RENDER_HOST_SRC := tests/test_render.c tests/render_host/gfx_fake.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c tests/harness.c $(ENGINE) render/glyphmap.c render/unifont.c render/emoji.c render/painter.c render/vtinput.c render/ttf.c render/vtwin.c render/fontpair.c render/sbar.c handler/clipfmt.c handler/be32.c tests/render_host/vtwin_stubs.c
+RENDER_HOST_SRC := tests/test_render.c tests/render_host/gfx_fake.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c tests/harness.c $(ENGINE) render/glyphmap.c render/unifont.c render/emoji.c render/painter.c render/vtinput.c render/ttf.c render/vtwin.c render/fontpair.c render/sbar.c handler/clipfmt.c handler/be32.c tests/render_host/vtwin_stubs.c copper/ca.c tests/render_host/ca_stubs.c
 $(BUILD)/render_host: $(HOST_HDR) render/aa_ink.h render/pic_pens.h render/pen_match.h render/aa_ink_rule.h tests/render_host/gfx_fake.h tests/render_host/proto/*.h $(RENDER_HOST_SRC)
 	@mkdir -p $(BUILD)
 	@test -d $(VTCON_NDK) || { echo "[ERROR] the NDK headers are missing: unpack NDK3.2R4 to $(VTCON_NDK) (see make amiga)"; exit 1; }
 	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-pointer-to-int-cast -Wno-int-to-void-pointer-cast -O1 -g -fsanitize=address,undefined -Itests -Itests/render_host -I$(VTCON_NDK) -DAMIGA_STDC_C99 -DVR_HOST_TEST -o $@ $(RENDER_HOST_SRC)
+
+# copper/ca.c with the copied piccopper.c (pcpValid) for ONLY=ca
+$(BUILD)/ca_host: tests/test_ca.c copper/ca.c copper/ca.h copper/piccopper.c copper/piccopper.h render/pen_rule.h
+	@mkdir -p $(BUILD)
+	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_ca.c
+
+# copper/cband.c with the copied piccopper.c (pcpValid) for ONLY=cband
+$(BUILD)/cband_host: tests/test_cband.c copper/cband.c copper/cband.h copper/piccopper.c copper/piccopper.h
+	@mkdir -p $(BUILD)
+	$(HOSTCC) -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -O1 -g -fsanitize=address,undefined -o $@ tests/test_cband.c
+
+# the copies in copper/ match their sources at the recorded commits (tools/check_copies.sh)
+.PHONY: check-copies
+check-copies:
+	@tools/check_copies.sh
 
 # amiga-pi's NFKC (claude/unorm.c) for tests/test_unorm.py
 $(BUILD)/unorm_drv: tests/unorm_drv.c claude/unorm.c claude/unorm.h claude/unorm_tab.h claude/json.c claude/util.c
@@ -552,22 +511,11 @@ $(BUILD)/mdv: $(HOST_HDR) $(UPTERM_VERSION_H) view/md_main.c $(VIEW_MD) $(VIEW_C
 render/glyph_tables.inc: tools/gen_glyph_tables.py engine/vtengine.c
 	python3 tools/gen_glyph_tables.py
 
-AMHELP_INC := $(BUILD)/amiga/amhelp.inc
-# the welcome window and Help view text for patina-gui, from dist/patina.help (also the man page's GETTING STARTED)
-$(AMHELP_INC): tools/gen_patina_help.py dist/patina.help dist/keymap
-	@mkdir -p $(dir $@)
-	python3 tools/gen_patina_help.py dist/patina.help dist/keymap $@
-
-# The drawn Patina menu's icons (plan 2026-10-23-patina-drawn-menu.md, G3): dist/menu-icons names Symbols
-# Nerd Font glyphs; tools/gen_menu_icons.py (on tools/gen_emoji.py) makes one emoji page of them for patina/menu_icon.c.
 # The icon generators import fontTools, which a stock host python3 lacks: they run in the repo .venv, which these
 # rules create on demand (a kit build on a clean machine died in gen_dopus_toolbar.py with "No module named 'fontTools'")
 VENV_PY := .venv/bin/python
 VENV_FONTTOOLS := .venv/.fonttools-installed
 VENV_PILLOW := .venv/.pillow-installed
-$(MENU_ICONS_INC): tools/gen_menu_icons.py tools/gen_emoji.py dist/menu-icons $(SYMBOLS_TTF) | $(VENV_FONTTOOLS)
-	@mkdir -p $(dir $@)
-	$(VENV_PY) tools/gen_menu_icons.py dist/menu-icons $(SYMBOLS_TTF) $@
 
 # the themes the UPDemo tour switches between, from themes/ (committed)
 demo/tour_themes.inc: tools/gen_tour_themes.py $(addprefix themes/,$(addsuffix .conf,dracula-default solarized-dark gruvbox-dark nord-default tokyo-night-default one-dark tomorrow-night-eighties kanagawa-wave everforest-dark solarized-light github-light one-light))
@@ -620,8 +568,7 @@ symbolsnerd: $(SYMBOLS_TTF)
 # 2026-11-01-patina-filled-icon-set.md F1): the package tarball fetched once into build/phosphor/, SHA-256 checked, the
 # Phosphor-Fill.ttf and style.css extracted (both checked); tools/phosphor_codepoints.py turns the style.css rules
 # `.ph-fill.ph-NAME:before { content: "\eXXX" }` into codepoints.json (name -> code point, sorted, deterministic).
-# tools/gen_lucide_icons.py renders dist/lucide-icons to the planar images of dist/Patina/Icons/lucide.dat (built into
-# the kit by dist-base; the file name stays, no on-disk migration). PHOSPHOR_VER= another release (with the three SHA-256).
+# PHOSPHOR_VER= another release (with the three SHA-256).
 PHOSPHOR_VER ?= 2.1.2
 PHOSPHOR_SHA256 ?= 40e3096099ca818c047979cece6a3764944d5200c67b64092f7bcd8bcd1d2b08
 PHOSPHOR_TTF_SHA256 ?= a53f5d2630cab5e3b7536ecb9d69d71519a2190298c22b1f8d770dd37bc2940a
@@ -629,8 +576,6 @@ PHOSPHOR_CSS_SHA256 ?= 555980683a582c1910a954648b4ae38f58d76e797f02bfdc2c5e81790
 PHOSPHOR_TGZ := $(BUILD)/phosphor/web-$(PHOSPHOR_VER).tgz
 PHOSPHOR_TTF := $(BUILD)/phosphor/Phosphor-Fill.ttf
 PHOSPHOR_CP := $(BUILD)/phosphor/codepoints.json
-LUCIDE_DAT := dist/Patina/Icons/lucide.dat
-OUTLINE_DAT := dist/Patina/Icons/outline.dat
 # Outline icon style (the second set, pref icon-style = outline): lucide-static 1.66.0 from the npm registry, ISC; tarball
 # fetched once into build/lucide/, all SHA-256 checked, lucide.ttf + codepoints.json extracted. LUCIDE_VER= another release
 # (with LUCIDE_SHA256, LUCIDE_TTF_SHA256, LUCIDE_CODEPOINTS_SHA256).
@@ -652,13 +597,6 @@ $(PHOSPHOR_TTF): $(PHOSPHOR_TGZ)
 $(PHOSPHOR_CP): $(PHOSPHOR_TTF) tools/phosphor_codepoints.py
 	python3 -I tools/phosphor_codepoints.py $(BUILD)/phosphor/style.css $@
 phosphor: $(PHOSPHOR_TTF) $(PHOSPHOR_CP)
-# one generator run emits both files: the Filled set (default) and the Outline set (make 3.81 has no grouped targets:
-# the Outline file hangs off the Filled one, and a missing Outline file forces the generator again)
-$(LUCIDE_DAT): tools/gen_lucide_icons.py tools/gen_menu_icons.py tools/gen_emoji.py tools/mkicon.py dist/lucide-icons dist/lucide-icons-outline $(PHOSPHOR_TTF) $(PHOSPHOR_CP) $(LUCIDE_TTF) | $(VENV_FONTTOOLS)
-	$(VENV_PY) tools/gen_lucide_icons.py dist/lucide-icons $(PHOSPHOR_TTF) $(LUCIDE_DAT) dist/lucide-icons-outline $(LUCIDE_TTF) $(OUTLINE_DAT)
-$(OUTLINE_DAT): $(LUCIDE_DAT)
-	@test -f $@ || { rm -f $(LUCIDE_DAT); $(MAKE) $(LUCIDE_DAT); }
-lucide-dat: $(LUCIDE_DAT) $(OUTLINE_DAT)
 $(LUCIDE_TGZ):
 	@mkdir -p $(BUILD)/lucide
 	curl -sSfL -o $@.tmp https://registry.npmjs.org/lucide-static/-/lucide-static-$(LUCIDE_VER).tgz
@@ -934,7 +872,7 @@ HANDLER_HDR := $(KEYMAP_DEFAULT_INC) handler/keymap_act.h config/keymap.h config
                handler/clip.h handler/clipfmt.h handler/lineedit.h handler/le_fns.h handler/complete.h handler/complete_core.h handler/histfile.h claude/histline.h claude/json.h claude/datadir.h claude/sys.h claude/datadir_amiga.h handler/brk.h handler/ttyown.h handler/closeeof.h handler/slash.h handler/winspec.h handler/screenreq.h handler/wbpark.h handler/screennotify.h handler/menu_ids.h handler/vtcon_packets.h tty/ldisc.h device/upc_public.h config/upconf.h config/termurl.h config/upassign.h \
                handler/tabprog.h handler/waitset.h demo/updemo.h prefs/prefs_core.h shell/sh_path.h config/amconf_core.h config/amconf_dos.h handler/tabslot.h handler/menu_def.h render/layout.h
 
-amiga: $(BUILD)/amiga/vtengine-$(CPU).o $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/up-console.device $(BUILD)/amiga/UPConsole $(BUILD)/amiga/pty-handler $(BUILD)/amiga/reach $(BUILD)/amiga/vtshow $(BUILD)/amiga/winbox $(BUILD)/amiga/sizewatch $(BUILD)/amiga/breakport $(BUILD)/amiga/ttyprobe $(BUILD)/amiga/dsrtime $(BUILD)/amiga/dripens $(BUILD)/amiga/wasabikey $(BUILD)/amiga/tcpprobe $(BUILD)/amiga/Reboot $(BUILD)/amiga/WBPath $(BUILD)/amiga/UPBigVol $(BUILD)/amiga/UPDemo $(BUILD)/amiga/cellbench $(BUILD)/amiga/wprobe $(BUILD)/amiga/phaseprobe $(BUILD)/amiga/engbench $(BUILD)/amiga/ptytest $(BUILD)/amiga/ixkill $(BUILD)/amiga/vsh $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/upprefs $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-index $(BUILD)/amiga/patina-flat $(BUILD)/amiga/patina-icons $(BUILD)/amiga/amnotify $(BUILD)/amiga/AmTile $(BUILD)/amiga/upicon $(BUILD)/amiga/upupdate $(BUILD)/amiga/upsame $(BUILD)/amiga/sz $(BUILD)/amiga/rz $(BUILD)/amiga/upgetty $(BUILD)/amiga/UPTerm $(BUILD)/amiga/Agent $(BUILD)/amiga/uptelnet $(BUILD)/amiga/hl $(BUILD)/amiga/mdv $(BUILD)/amiga/icat $(BUILD)/amiga/ps $(BUILD)/amiga/top $(BUILD)/amiga/Claude $(BUILD)/amiga/scrprobe
+amiga: $(BUILD)/amiga/vtengine-$(CPU).o $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/vtcon-handler.000 $(BUILD)/amiga/up-console.device $(BUILD)/amiga/UPConsole $(BUILD)/amiga/pty-handler $(BUILD)/amiga/reach $(BUILD)/amiga/vtshow $(BUILD)/amiga/winbox $(BUILD)/amiga/sizewatch $(BUILD)/amiga/breakport $(BUILD)/amiga/ttyprobe $(BUILD)/amiga/dsrtime $(BUILD)/amiga/dripens $(BUILD)/amiga/wasabikey $(BUILD)/amiga/tcpprobe $(BUILD)/amiga/Reboot $(BUILD)/amiga/WBPath $(BUILD)/amiga/UPBigVol $(BUILD)/amiga/UPDemo $(BUILD)/amiga/cellbench $(BUILD)/amiga/wprobe $(BUILD)/amiga/phaseprobe $(BUILD)/amiga/engbench $(BUILD)/amiga/ptytest $(BUILD)/amiga/ixkill $(BUILD)/amiga/vsh $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/upprefs $(BUILD)/amiga/upicon $(BUILD)/amiga/upupdate $(BUILD)/amiga/upsame $(BUILD)/amiga/sz $(BUILD)/amiga/rz $(BUILD)/amiga/upgetty $(BUILD)/amiga/UPTerm $(BUILD)/amiga/Agent $(BUILD)/amiga/uptelnet $(BUILD)/amiga/hl $(BUILD)/amiga/mdv $(BUILD)/amiga/icat $(BUILD)/amiga/ps $(BUILD)/amiga/top $(BUILD)/amiga/Claude $(BUILD)/amiga/scrprobe
 
 # hl and mdv: the portable view/ core and the AmigaDOS side (no ixemul).
 # vbcc warns (153, 65) on the (void) parameter casts, as for vsh.
@@ -946,9 +884,9 @@ $(BUILD)/amiga/top: proc/top_amiga.c proc/tasks_amiga.c proc/tasks_amiga.h proc/
 	@mkdir -p $(BUILD)/amiga/obj
 	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/vbsample.o proc/vbsample.s
 	$(VC) -Dmain=up_main -dontwarn=153,65 -o $@ $(NOBREAK) proc/top_amiga.c proc/tasks_amiga.c $(PROC_CORE) $(BUILD)/amiga/obj/vbsample.o $(BUILD)/amiga/obj/cpuchk-top.o
-$(BUILD)/amiga/shotprobe: tests/amiga/shotprobe.c patina/shot_core.c patina/shot_core.h
+$(BUILD)/amiga/shotprobe: tests/amiga/shotprobe.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(CURDIR) -dontwarn=153,65 -o $@ tests/amiga/shotprobe.c patina/shot_core.c
+	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(PATINA_PIN)/src -o $@ tests/amiga/shotprobe.c $(PATINA_PIN)/src/patina/shot_core.c
 $(BUILD)/amiga/shotscreen: tests/amiga/shotscreen.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -dontwarn=153,65 -o $@ tests/amiga/shotscreen.c
@@ -1104,20 +1042,13 @@ $(BUILD)/amiga/breakport: tests/amiga/breakport.c
 # program (its own window), so vc links it. vbcc warns (153, 65) on the
 # (void) parameter casts of the file callbacks, as for vsh.
 # The kit ships it as Files/upprefs; Install copies it to C:UP-Term-Prefs.
-$(BUILD)/amiga/upprefs: prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_merge.h prefs/prefs_core.c prefs/settings_def.c prefs/settings_def.h prefs/prefs_core.h prefs/prefs_dos.c prefs/prefs_dos.h prefs/prefs_asl.c prefs/prefs_asl.h prefs/prefs_ui.c prefs/prefs_ui.h prefs/pick_list.c prefs/pick_list.h prefs/pick_list_gt.c handler/kcmode.c handler/kcmode.h handler/slash.c handler/slash.h config/upconf.c config/upconf_rows.c config/upconf.h config/amconf_core.c config/amconf_core.h config/amconf_dos.c config/amconf_dos.h config/amconf_keys.c render/gthemes_core.c render/gthemes_core.h render/gthemes_scan_dos.c render/gthemes_scan_dos.h render/flat_core.c render/iconpen_core.c handler/pubscr_core.c render/desk_core.c handler/be32.c render/flat_core.h render/flat_shared.h device/romspan.h $(BUILD)/amiga/obj/cpuchk-upprefs.o
+$(BUILD)/amiga/upprefs: prefs/upprefs.c $(UP_FLAT_H) prefs/prefs_merge.c prefs/prefs_merge.h prefs/prefs_core.c prefs/settings_def.c prefs/settings_def.h prefs/prefs_core.h prefs/prefs_dos.c prefs/prefs_dos.h prefs/prefs_asl.c prefs/prefs_asl.h prefs/prefs_ui.c prefs/prefs_ui.h prefs/pick_list.c prefs/pick_list.h prefs/pick_list_gt.c handler/kcmode.c handler/kcmode.h handler/slash.c handler/slash.h config/upconf.c config/upconf_rows.c config/upconf.h config/amconf_core.c config/amconf_core.h config/amconf_dos.c config/amconf_dos.h config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_core.h $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/gthemes_scan_dos.h $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(PATINA_MOVED)/render/flat_core.h $(PATINA_MOVED)/render/flat_shared.h device/romspan.h $(BUILD)/amiga/obj/cpuchk-upprefs.o
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -Dmain=up_main -dontwarn=153,65 -o $@ $(NOBREAK) prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c prefs/prefs_asl.c prefs/prefs_ui.c prefs/pick_list.c prefs/pick_list_gt.c handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_dos.c config/amconf_keys.c render/gthemes_core.c render/gthemes_scan_dos.c render/flat_core.c render/iconpen_core.c handler/pubscr_core.c render/desk_core.c handler/be32.c $(BUILD)/amiga/obj/cpuchk-upprefs.o
+	$(VC) -Dmain=up_main -dontwarn=153,65 -I$(PATINA_MOVED) -I$(CURDIR) -o $@ $(NOBREAK) prefs/upprefs.c prefs/prefs_merge.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c prefs/prefs_asl.c prefs/prefs_ui.c prefs/pick_list.c prefs/pick_list_gt.c handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_dos.c config/amconf_keys.c $(PATINA_MOVED)/render/gthemes_core.c $(PATINA_MOVED)/render/gthemes_scan_dos.c $(PATINA_MOVED)/render/flat_core.c $(PATINA_MOVED)/render/iconpen_core.c handler/pubscr_core.c $(PATINA_MOVED)/render/desk_core.c handler/be32.c $(BUILD)/amiga/obj/cpuchk-upprefs.o
 
-# The Patina programs (Patina, patina-menu, patina-gui, patina-index, patina-flat, patina-icons, amnotify, AmTile,
-# jobprobe, flat-budget) live in patina.mk, already shaped for the stand-alone patina repo (patina split S5):
-# PATINA is where the Patina-owned files sit, UPCORE where the shared UP-Term sources sit; both are this tree here.
-PATINA := $(CURDIR)
-UPCORE := $(CURDIR)
-PATINA_NETINCLUDE := $(VTCON_NETINCLUDE)
-include patina.mk
 # CHKABORT_PROGRAMS: the Patina-family programs that handle Ctrl-C in their own Wait and hold system state; each links
 # $(NOBREAK) (empty _chkabort) and tests/test_nobreak.py checks exactly these (make chkabort-check)
-CHKABORT_PROGRAMS := Patina patina-gui patina-flat patina-icons upprefs upgetty top allocwatch patchcon lvoprobe frameprobe sizewatch gadprobe
+CHKABORT_PROGRAMS := upprefs upgetty top allocwatch patchcon lvoprobe frameprobe sizewatch gadprobe
 # each one depends on nobreak.c: binaries linked before their rule named it (top, allocwatch, patchcon, sizewatch, built
 # 2026-10-26) were never rebuilt and failed make dist-check's chkabort row with the library _chkabort
 $(addprefix $(BUILD)/amiga/,$(CHKABORT_PROGRAMS)): $(NOBREAK)
@@ -1143,38 +1074,17 @@ $(BUILD)/amiga/keymap.o: config/keymap.c config/keymap.h config/upconf.h config/
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -c -o $@ config/keymap.c
 
-# patina-menu: the quick menu and key viewer (Phase D). A gcc/ixemul program linked with
-# libupkgui.a straight from upterm-ports' sysroot (decision D4), so it is NOT part of `make amiga`
-# (that needs no ports build). `make dist-check` builds it (a link error such as GfxBase in
-# pv_get landed unnoticed once, 9e04c45d fixed by 2e900ae1), so the build check covers it.
-# libupkgui and its headers come from a PINNED upterm-ports commit (tools/upkgui.rev), not from the peer checkout's
-# working tree: `git archive` of that commit is unpacked into build/upkgui/src and `make upkg-ui` there builds the
-# sysroot (libupkgui.a, libncursesw.a, libixcompat.a, headers). The peer checkout is only read, never built in.
-# Bump tools/upkgui.rev to relink against a new libupkgui. Idempotent: the stamp holds the pinned commit.
-# Uninstall: make upkgui-clean.
-.PHONY: upkgui upkgui-clean worktree-ready
-upkgui: $(UPKGUI_HOME)/.stamp
-	@echo "[OK] libupkgui $(UPKGUI_REV) built: $(UPKGUI_SYS)/lib/libupkgui.a"
-$(UPKGUI_HOME)/.stamp:
-	rm -rf $(UPKGUI_HOME)
-	mkdir -p $(UPKGUI_HOME)/src
-	git -C $(UPTERM_PORTS) archive $(UPKGUI_REV) | tar -x -C $(UPKGUI_HOME)/src
-	$(MAKE) -C $(UPKGUI_HOME)/src UPTERM_ROOT=$(UPTERM_ROOT) upkg-ui
-	touch $@
-$(UPKGUI_SYS)/lib/libupkgui.a: $(UPKGUI_HOME)/.stamp
-upkgui-clean:
-	rm -rf $(MAIN_CHECKOUT)/$(BUILD)/upkgui
+.PHONY: worktree-ready
 # A fresh git worktree rig-ready in about a minute: build/ seeded from the main checkout, source mtimes matched so make
-# rebuilds only what this branch changed, the shared libupkgui present (tools/worktree_ready.py).
+# rebuilds only what this branch changed (tools/worktree_ready.py).
 worktree-ready:
 	python3 -I tools/worktree_ready.py
-	$(MAKE) upkgui
 # One suite, fast: only the host test binary, at the lowest priority (make test ONLY= rebuilds every test binary).
-# SUITE= a tests/test_main.c or tests/test_main_patina.c suite (vttest_host / patina_host --has); python-only suites: make test ONLY=<name>.
+# SUITE= a tests/test_main.c suite (vttest_host --has); python-only suites: make test ONLY=<name>.
 .PHONY: test-one
-test-one: $(BUILD)/vttest_host $(BUILD)/patina_host
+test-one: $(BUILD)/vttest_host
 	@if [ -z "$(SUITE)" ]; then echo "[ERROR] make test-one SUITE=<name>"; exit 2; fi
-	if ./$(BUILD)/patina_host --has $(SUITE); then nice -n 19 ./$(BUILD)/patina_host $(SUITE); else nice -n 19 ./$(BUILD)/vttest_host $(SUITE); fi
+	nice -n 19 ./$(BUILD)/vttest_host $(SUITE)
 
 
 # A Break during file work must not end Patina behind its cleanup: no CHKABORT_PROGRAMS binary may hold vc.lib's _chkabort.
@@ -1183,9 +1093,9 @@ chkabort-check: $(CHKABORT_PROGRAMS:%=$(BUILD)/amiga/%)
 	python3 tests/test_nobreak.py $(CHKABORT_PROGRAMS:%=$(BUILD)/amiga/%)
 	python3 tests/test_chkabort_suite.py
 # rexxbound + deafport: the bound of rexx_send (tools/rig/rexxbound_rig.py; REXX-DEAD-AFTER-THEME)
-$(BUILD)/amiga/rexxbound: tests/amiga/rexxbound.c patina/rexx_host.c patina/poll_timer.c patina/rexx_host.h patina/poll_timer.h
+$(BUILD)/amiga/rexxbound: tests/amiga/rexxbound.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(CURDIR) -dontwarn=153,65 -o $@ tests/amiga/rexxbound.c patina/rexx_host.c patina/poll_timer.c
+	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(PATINA_PIN)/src -o $@ tests/amiga/rexxbound.c $(PATINA_PIN)/src/patina/rexx_host.c $(PATINA_PIN)/src/patina/poll_timer.c
 $(BUILD)/amiga/deafport: tests/amiga/deafport.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ tests/amiga/deafport.c
@@ -1363,9 +1273,10 @@ $(BUILD)/amiga/iconprobe: tests/amiga/iconprobe.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ tests/amiga/iconprobe.c
 
-$(BUILD)/amiga/wbrun: tests/amiga/wbrun.c patina/wblaunch.c patina/leaf_core.c render/gthemes_core.c $(PATINA_LEAF_DEPS) patina/wblaunch.h patina/leaf.h handler/tabprog.h handler/menu_ids.h demo/updemo.h shell/vsh_quote.h
+WBRUN_LEAF_DEPS := handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_keys.c config/amconf_dos.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c
+$(BUILD)/amiga/wbrun: tests/amiga/wbrun.c $(PATINA_PIN)/src/.stamp $(WBRUN_LEAF_DEPS) handler/tabprog.h handler/menu_ids.h demo/updemo.h shell/vsh_quote.h
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(BUILD)/amiga -o $@ tests/amiga/wbrun.c patina/wblaunch.c patina/leaf_core.c render/gthemes_core.c $(PATINA_LEAF_DEPS)
+	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(PATINA_MOVED) -I$(PATINA_PIN)/src -I$(BUILD)/amiga -o $@ tests/amiga/wbrun.c $(PATINA_PIN)/src/patina/wblaunch.c $(PATINA_PIN)/src/patina/leaf_core.c $(PATINA_MOVED)/render/gthemes_core.c $(WBRUN_LEAF_DEPS)
 
 $(BUILD)/amiga/wbfake: tests/amiga/wbfake.c
 	@mkdir -p $(BUILD)/amiga
@@ -1432,19 +1343,20 @@ $(BUILD)/updemo: demo/updemo.c demo/updemo_posix.c demo/updemo.h demo/tour_theme
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -O2 -Wall -Wextra -o $@ demo/updemo.c demo/updemo_posix.c
 
-# The kit's wasabid key maker (Install, wasabi ticked)
-$(BUILD)/amiga/wasabikey: install/wasabikey.c
+# The kit's wasabid key maker (Install, wasabi ticked); built for the 68000: install.dos runs it on any CPU, no cpuchk
+$(BUILD)/amiga/wasabikey: install/wasabikey.c Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/wasabikey.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/wasabikey.c
 
-# The Install's TCP/IP stack probe (OpenLibrary of bsdsocket.library; the AmiNetXDuo part)
-$(BUILD)/amiga/tcpprobe: install/tcpprobe.c
+# The Install's TCP/IP stack probe (OpenLibrary of bsdsocket.library; the AmiNetXDuo part); built for the 68000:
+# the Installer runs it on any CPU, no cpuchk
+$(BUILD)/amiga/tcpprobe: install/tcpprobe.c Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/tcpprobe.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/tcpprobe.c
 
 # C:Reboot: flushes every volume, then ColdReboot (the Install's last page); built for the 68000
 # because ami.reboot runs it on the A500 rig too (a 68020 build traps there: tst.l a2, 0x4a8a)
-$(BUILD)/amiga/Reboot: install/reboot.c
+$(BUILD)/amiga/Reboot: install/reboot.c Makefile
 	@mkdir -p $(BUILD)/amiga
 	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/reboot.c
 
@@ -1458,10 +1370,11 @@ $(BUILD)/amiga/Agent: install/agent.c tty/qmark.h handler/upcmd.h handler/vtcon_
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -I$(BUILD)/amiga -Dmain=up_main -o $@ install/agent.c $(BUILD)/amiga/obj/cpuchk-Agent.o
 
-# UPBigVol: the Install's helper that picks the drawer's default disk (the local one with the most room; ENV:UPTBIGVOL)
-$(BUILD)/amiga/UPBigVol: install/bigvol.c install/hardvol.c install/bigvol.h install/hardvol.h install/fssm.h tty/qmark.h
+# UPBigVol: the Install's helper that picks the drawer's default disk (the local one with the most room; ENV:UPTBIGVOL);
+# built for the 68000: the Installer runs it first on any CPU (a 68020 build died #80000004 on the A500)
+$(BUILD)/amiga/UPBigVol: install/bigvol.c install/hardvol.c install/bigvol.h install/hardvol.h install/fssm.h tty/qmark.h Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ install/bigvol.c install/hardvol.c
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/bigvol.c install/hardvol.c
 
 # The engine alone on the 68k: bytes a second per workload (S1)
 $(BUILD)/amiga/engbench: tests/amiga/engbench.c $(ENGINE) $(ENGINE_68K) render/amiga_render_68k.s render/painter.c render/painter_68k.s render/painter.h engine/vtengine.h
@@ -1522,9 +1435,9 @@ $(BUILD)/amiga/wpaprobe: tests/amiga/wpaprobe.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ tests/amiga/wpaprobe.c
 
-$(BUILD)/amiga/iconpens: tests/amiga/iconpens.c render/iconpen_core.h
+$(BUILD)/amiga/iconpens: tests/amiga/iconpens.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ tests/amiga/iconpens.c
+	$(VC) -I$(PATINA_MOVED) -I$(PATINA_PIN)/src -o $@ tests/amiga/iconpens.c
 
 $(BUILD)/amiga/wbpenprobe: tests/amiga/wbpenprobe.c
 	@mkdir -p $(BUILD)/amiga
@@ -1546,9 +1459,9 @@ $(BUILD)/amiga/gadprobe: tests/amiga/gadprobe.c
 	$(VC) -o $@ $(NOBREAK) tests/amiga/gadprobe.c
 
 # dopus5.library jump-table entries and the flat enable switch (FLAT-D4 rig)
-$(BUILD)/amiga/dopusprobe: tests/amiga/dopusprobe.c render/flat_core.h
+$(BUILD)/amiga/dopusprobe: tests/amiga/dopusprobe.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ tests/amiga/dopusprobe.c
+	$(VC) -I$(PATINA_MOVED) -o $@ tests/amiga/dopusprobe.c
 
 # MUI group-button fixture (wasabid "list clicked MUI groups as buttons" proof). Needs MUI 3.8's
 # libraries/mui.h from Aminet dev/mui/mui38dev.lha unpacked at MUI_INC (not vendored).
@@ -1558,22 +1471,22 @@ $(BUILD)/amiga/muigroupbtn: tools/rig/fixtures/mui-group-button/muigroupbtn.c
 	$(VC) -I$(MUI_INC) -o $@ tools/rig/fixtures/mui-group-button/muigroupbtn.c -lamiga
 
 # MUI-REDIRECT-SPIKE: Cycle.mui -> UP-Cycle.mcc while flat is on (muiredir) and its stock-app fixture (muicycle)
-$(BUILD)/amiga/muiredir: tests/amiga/muiredir.c render/flat_shared.h render/flat_core.h
+$(BUILD)/amiga/muiredir: tests/amiga/muiredir.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(MUI_INC) -o $@ tests/amiga/muiredir.c -lamiga
+	$(VC) -I$(PATINA_MOVED) -I$(MUI_INC) -o $@ tests/amiga/muiredir.c -lamiga
 $(BUILD)/amiga/muicycle: tests/amiga/muicycle.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -I$(MUI_INC) -o $@ tests/amiga/muicycle.c -lamiga
 
 # Windows with sysiclass gadgets opened in a loop, and a hash of their frame pixels (FLAT-C1 rig, tools/rig/patina_flat_rig.py)
-$(BUILD)/amiga/flatwin: tests/amiga/flatwin.c render/flat_core.h
+$(BUILD)/amiga/flatwin: tests/amiga/flatwin.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ tests/amiga/flatwin.c
+	$(VC) -I$(PATINA_MOVED) -o $@ tests/amiga/flatwin.c
 
 # A public or a private screen to hold in front, and the font numbers of a public screen (patina_gui_rig, G7)
-$(BUILD)/amiga/scrprobe: tests/amiga/scrprobe.c patina/menu_font.c patina/menu_font.h render/fontpair.c render/fontpair.h
+$(BUILD)/amiga/scrprobe: tests/amiga/scrprobe.c $(PATINA_PIN)/src/.stamp render/fontpair.c render/fontpair.h
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(CURDIR) -o $@ tests/amiga/scrprobe.c patina/menu_font.c render/fontpair.c
+	$(VC) -I$(CURDIR) -I$(PATINA_PIN)/src -o $@ tests/amiga/scrprobe.c $(PATINA_PIN)/src/patina/menu_font.c render/fontpair.c
 
 # The front-to-back windows of the Workbench screen with Flags and borders (BAR-ZOOMED-DRAWER)
 $(BUILD)/amiga/winprobe: tests/amiga/winprobe.c
@@ -1623,6 +1536,9 @@ $(BUILD)/amiga/up-console.device: device/upcon_rom.s $(DEVICE_SRC) $(DEVICE_HDR)
 	$(VC) -c -o $(BUILD)/amiga/devobj/vtinput.o render/vtinput.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/sbar.o render/sbar.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/amiga_render.o render/amiga_render.c
+	$(VC) -c -o $(BUILD)/amiga/devobj/ca.o copper/ca.c
+	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/devobj/ca_amiga.o copper/ca_amiga.c
+	$(VC) -c -o $(BUILD)/amiga/devobj/piccopper.o copper/piccopper.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/painter.o render/painter.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/pens_amiga.o render/pens_amiga.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/aa_ink.o render/aa_ink.c
@@ -1639,7 +1555,7 @@ $(BUILD)/amiga/up-console.device: device/upcon_rom.s $(DEVICE_SRC) $(DEVICE_HDR)
 	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/devobj/vtengine.o $(ENGINE)
 	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(BUILD)/amiga/devobj/upcon_rom.o \
 	  $(BUILD)/amiga/devobj/upcon_device.o $(BUILD)/amiga/devobj/upcon_unit.o $(BUILD)/amiga/devobj/upcon_input.o \
-	  $(BUILD)/amiga/devobj/upc_core.o $(BUILD)/amiga/devobj/vtwin.o $(BUILD)/amiga/devobj/vtmusic.o $(BUILD)/amiga/devobj/vtinput.o $(BUILD)/amiga/devobj/sbar.o $(BUILD)/amiga/devobj/amiga_render.o \
+	  $(BUILD)/amiga/devobj/upc_core.o $(BUILD)/amiga/devobj/vtwin.o $(BUILD)/amiga/devobj/vtmusic.o $(BUILD)/amiga/devobj/vtinput.o $(BUILD)/amiga/devobj/sbar.o $(BUILD)/amiga/devobj/amiga_render.o $(BUILD)/amiga/devobj/ca.o $(BUILD)/amiga/devobj/ca_amiga.o $(BUILD)/amiga/devobj/piccopper.o \
 	  $(BUILD)/amiga/devobj/glyphmap.o $(BUILD)/amiga/devobj/unifont.o $(BUILD)/amiga/devobj/emoji.o $(BUILD)/amiga/devobj/outline.o $(BUILD)/amiga/devobj/otag.o $(BUILD)/amiga/devobj/ttf.o \
 	  $(BUILD)/amiga/devobj/fontpair.o $(BUILD)/amiga/devobj/painter.o $(BUILD)/amiga/devobj/pens_amiga.o $(BUILD)/amiga/devobj/aa_ink.o \
 	  $(BUILD)/amiga/devobj/clip.o $(BUILD)/amiga/devobj/clipfmt.o $(BUILD)/amiga/devobj/be32.o $(BUILD)/amiga/devobj/vtengine.o \
@@ -1714,9 +1630,9 @@ $(BUILD)/amiga/snipprobe: tests/amiga/snipprobe.c handler/clip.c handler/clip.h 
 	$(VC) -o $@ tests/amiga/snipprobe.c handler/clip.c handler/clipfmt.c handler/be32.c
 
 # P1A R1.1f: the Workbench screen's live colours and DrawInfo pens as text (tests/amiga/wbpens.c)
-$(BUILD)/amiga/wbpens: tests/amiga/wbpens.c
+$(BUILD)/amiga/wbpens: tests/amiga/wbpens.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -o $@ tests/amiga/wbpens.c
+	$(VC) -I$(PATINA_MOVED) -o $@ tests/amiga/wbpens.c
 
 # leafprobe <variant> <command>: leaf.c's run: start in one-variable forms (tests/amiga/leafprobe.c)
 $(BUILD)/amiga/leafprobe: tests/amiga/leafprobe.c
@@ -1734,7 +1650,7 @@ $(BUILD)/amiga/cudump: tests/amiga/cudump.c
 	$(VC) -o $@ tests/amiga/cudump.c
 
 # D2.3's probe (tools/rig/rkc_rig.py); also ami.py's keymap probe on every rig, A500 68000 too
-$(BUILD)/amiga/rkcprobe: tests/amiga/rkcprobe.c
+$(BUILD)/amiga/rkcprobe: tests/amiga/rkcprobe.c Makefile
 	@mkdir -p $(BUILD)/amiga
 	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ tests/amiga/rkcprobe.c
 
@@ -1784,93 +1700,111 @@ $(BUILD)/amiga/vtengine-$(CPU).o: $(ENGINE) $(ENGINE_INC) engine/vtengine.h engi
 # "UP-Term build" in $VER, tools/test_build_stamp.py): the last
 # flags are read while make parses, and a difference forces the link (a
 # stamp file's mtime could equal the binary's to the second and be ignored).
+# Where this handler build goes: the 68020 one by default; vtcon-handler.000 (below) runs this make again
+# with CPU=68000 and its own object directory (H000: no BFINS painter, the C one; handler_start.s without
+# the 68020 guard).
+HOBJ ?= $(BUILD)/amiga/obj
+HOUT ?= $(BUILD)/amiga/vtcon-handler
+HFLAGS_FILE ?= $(BUILD)/amiga/handler.flags
+H000 := $(filter 68000,$(CPU))
 HANDLER_FLAGS := DEBUG=$(DEBUG) SERIAL=$(SERIAL) PROF=$(PROF) CPU=$(CPU) DIRECT=$(DIRECT) BUILD=$(GITREV)
-HANDLER_FLAGS_OLD := $(shell cat $(BUILD)/amiga/handler.flags 2>/dev/null)
+HANDLER_FLAGS_OLD := $(shell cat $(HFLAGS_FILE) 2>/dev/null)
 ifneq ($(HANDLER_FLAGS),$(HANDLER_FLAGS_OLD))
 HANDLER_FORCE := FORCE
 endif
 FORCE:
 
-$(BUILD)/amiga/vtcon-handler: $(HANDLER_SRC) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(HANDLER_FORCE)
-	@mkdir -p $(BUILD)/amiga/obj
-	@echo '$(HANDLER_FLAGS)' > $(BUILD)/amiga/handler.flags
-	$(VC) $(if $(DEBUG),-DVTCON_DEBUG) $(if $(SERIAL),-DVTCON_SERIAL) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -DVTCON_BUILD=$(subst -,_,$(GITREV)) -I$(BUILD)/amiga -c -o $(BUILD)/amiga/obj/handler.o handler/vtcon_handler.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -DVT_ASM -c -o $(BUILD)/amiga/obj/vtengine.o $(ENGINE)
-	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/vtengine_68k.o $(ENGINE_68K)
-	$(VC) $(if $(DIRECT),-DVTCON_DIRECT) $(if $(PROF),-DVTCON_PROF) -DVR_ASM -c -o $(BUILD)/amiga/obj/amiga_render.o render/amiga_render.c
-	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/amiga_render_68k.o render/amiga_render_68k.s
-	$(VC) -DVP_ASM -c -o $(BUILD)/amiga/obj/painter.o render/painter.c
-	$(VC) -c -o $(BUILD)/amiga/obj/pens_amiga.o render/pens_amiga.c
-	$(VC) -c -o $(BUILD)/amiga/obj/aa_ink.o render/aa_ink.c
-	vasmm68k_mot -quiet -Fhunk -m68020 -o $(BUILD)/amiga/obj/painter_68k.o render/painter_68k.s
-	$(VC) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/vtwin.o render/vtwin.c
-	$(VC) -c -o $(BUILD)/amiga/obj/vtmusic.o render/vtmusic.c
-	$(VC) -c -o $(BUILD)/amiga/obj/vtinput.o render/vtinput.c
-	$(VC) -c -o $(BUILD)/amiga/obj/sbar.o render/sbar.c
-	$(VC) -c -o $(BUILD)/amiga/obj/layout.o render/layout.c
-	$(VC) -c -o $(BUILD)/amiga/obj/splits_state.o $(SPLITS)
-	$(VC) -c -o $(BUILD)/amiga/obj/sbar_gad.o handler/sbar_gad.c
-	$(VC) -c -o $(BUILD)/amiga/obj/glyphmap.o render/glyphmap.c
-	$(VC) -c -o $(BUILD)/amiga/obj/unifont.o render/unifont.c
-	$(VC) -c -o $(BUILD)/amiga/obj/emoji.o render/emoji.c
-	$(VC) -c -o $(BUILD)/amiga/obj/fontpair.o render/fontpair.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/outline.o render/outline.c
-	$(VC) -c -o $(BUILD)/amiga/obj/otag.o render/otag.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ttf.o render/ttf.c
-	$(VC) -c -o $(BUILD)/amiga/obj/clip.o handler/clip.c
-	$(VC) -c -o $(BUILD)/amiga/obj/clipfmt.o handler/clipfmt.c
-	$(VC) -c -o $(BUILD)/amiga/obj/be32.o handler/be32.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/lineedit.o handler/lineedit.c
-	$(VC) -c -o $(BUILD)/amiga/obj/complete.o handler/complete.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/histfile.o handler/histfile.c
-	$(VC) -c -o $(BUILD)/amiga/obj/hd_histline.o claude/histline.c
-	$(VC) -c -o $(BUILD)/amiga/obj/hd_json.o claude/json.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/hd_datadir.o claude/datadir.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/hd_path.o claude/path.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/obj/hd_util.o claude/util.c
-	$(VC) -DVT_AMIGA_EXEC_ALLOC -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/hd_datadir_amiga.o claude/datadir_amiga.c
-	$(VC) -c -o $(BUILD)/amiga/obj/complete_core.o handler/complete_core.c
-	$(VC) -c -o $(BUILD)/amiga/obj/sh_path.o shell/sh_path.c
-	$(VC) -c -o $(BUILD)/amiga/obj/kcmode.o handler/kcmode.c
-	$(VC) -c -o $(BUILD)/amiga/obj/prefs_asl.o prefs/prefs_asl.c
-	$(VC) -c -o $(BUILD)/amiga/obj/brk.o handler/brk.c
-	$(VC) -c -o $(BUILD)/amiga/obj/waitset.o handler/waitset.c
-	$(VC) -c -o $(BUILD)/amiga/obj/slash.o handler/slash.c
-	$(VC) -c -o $(BUILD)/amiga/obj/keymap_act.o handler/keymap_act.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upmru.o handler/upmru.c
-	$(VC) -c -o $(BUILD)/amiga/obj/keymap.o config/keymap.c
-	$(VC) -c -o $(BUILD)/amiga/obj/win_core.o config/win_core.c
-	$(VC) -c -o $(BUILD)/amiga/obj/keymap_load.o config/keymap_load.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upactive.o handler/upactive.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upreq.o handler/upreq.c
-	$(VC) -c -o $(BUILD)/amiga/obj/frontscr.o handler/frontscr.c
-	$(VC) -c -o $(BUILD)/amiga/obj/pubscr.o handler/pubscr.c
-	$(VC) -c -o $(BUILD)/amiga/obj/pubscr_core.o handler/pubscr_core.c
-	$(VC) -c -o $(BUILD)/amiga/obj/winspec.o handler/winspec.c
-	$(VC) -c -o $(BUILD)/amiga/obj/ldisc.o tty/ldisc.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upconf.o config/upconf.c
-	$(VC) -c -o $(BUILD)/amiga/obj/upconf_rows.o config/upconf_rows.c
-	$(VC) -c -o $(BUILD)/amiga/obj/termurl.o $(TERMURL)
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/prefs_core.o prefs/prefs_core.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/settings_def.o prefs/settings_def.c
-	$(VC) -c -o $(BUILD)/amiga/obj/amconf_keys.o config/amconf_keys.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/amconf_core.o config/amconf_core.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/amconf_dos.o config/amconf_dos.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/prefs_dos.o prefs/prefs_dos.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/ripxfer.o handler/ripxfer.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/hd_zmodem.o zm/zmodem.c
-	$(VC) -DDLSAVE_DOS -c -o $(BUILD)/amiga/obj/dlsave.o handler/dlsave.c
-	$(VC) -dontwarn=153,65 -c -o $(BUILD)/amiga/obj/ripglue.o handler/ripglue.c
-	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/handler_start.o handler/handler_start.s
-	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(BUILD)/amiga/obj/handler_start.o $(BUILD)/amiga/obj/handler.o \
-	  $(BUILD)/amiga/obj/vtengine.o $(BUILD)/amiga/obj/vtengine_68k.o $(BUILD)/amiga/obj/amiga_render.o $(BUILD)/amiga/obj/amiga_render_68k.o $(BUILD)/amiga/obj/painter.o $(BUILD)/amiga/obj/pens_amiga.o $(BUILD)/amiga/obj/aa_ink.o $(BUILD)/amiga/obj/painter_68k.o $(BUILD)/amiga/obj/vtwin.o $(BUILD)/amiga/obj/vtmusic.o $(BUILD)/amiga/obj/vtinput.o $(BUILD)/amiga/obj/sbar.o $(BUILD)/amiga/obj/layout.o $(BUILD)/amiga/obj/splits_state.o $(BUILD)/amiga/obj/sbar_gad.o $(BUILD)/amiga/obj/glyphmap.o $(BUILD)/amiga/obj/unifont.o $(BUILD)/amiga/obj/emoji.o \
-	  $(BUILD)/amiga/obj/outline.o $(BUILD)/amiga/obj/otag.o $(BUILD)/amiga/obj/ttf.o $(BUILD)/amiga/obj/fontpair.o \
-	  $(BUILD)/amiga/obj/clip.o $(BUILD)/amiga/obj/clipfmt.o $(BUILD)/amiga/obj/be32.o $(BUILD)/amiga/obj/lineedit.o $(BUILD)/amiga/obj/kcmode.o $(BUILD)/amiga/obj/complete.o $(BUILD)/amiga/obj/complete_core.o $(BUILD)/amiga/obj/sh_path.o \
-	  $(BUILD)/amiga/obj/brk.o $(BUILD)/amiga/obj/waitset.o $(BUILD)/amiga/obj/slash.o $(BUILD)/amiga/obj/keymap_act.o $(BUILD)/amiga/obj/upmru.o $(BUILD)/amiga/obj/keymap.o $(BUILD)/amiga/obj/win_core.o $(BUILD)/amiga/obj/keymap_load.o $(BUILD)/amiga/obj/upactive.o $(BUILD)/amiga/obj/upreq.o $(BUILD)/amiga/obj/frontscr.o $(BUILD)/amiga/obj/pubscr.o $(BUILD)/amiga/obj/pubscr_core.o $(BUILD)/amiga/obj/winspec.o $(BUILD)/amiga/obj/ldisc.o $(BUILD)/amiga/obj/upconf.o $(BUILD)/amiga/obj/upconf_rows.o $(BUILD)/amiga/obj/termurl.o \
-	  $(BUILD)/amiga/obj/prefs_core.o $(BUILD)/amiga/obj/settings_def.o $(BUILD)/amiga/obj/amconf_keys.o $(BUILD)/amiga/obj/amconf_core.o $(BUILD)/amiga/obj/amconf_dos.o $(BUILD)/amiga/obj/prefs_dos.o $(BUILD)/amiga/obj/prefs_asl.o \
-	  $(BUILD)/amiga/obj/histfile.o $(BUILD)/amiga/obj/hd_histline.o $(BUILD)/amiga/obj/hd_json.o $(BUILD)/amiga/obj/hd_datadir.o $(BUILD)/amiga/obj/hd_path.o $(BUILD)/amiga/obj/hd_util.o $(BUILD)/amiga/obj/hd_datadir_amiga.o \
-	  $(BUILD)/amiga/obj/ripxfer.o $(BUILD)/amiga/obj/hd_zmodem.o $(BUILD)/amiga/obj/dlsave.o $(BUILD)/amiga/obj/ripglue.o \
+$(HOUT): $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA_PIN)/src/.stamp $(HANDLER_FORCE)
+	@mkdir -p $(HOBJ)
+	@echo '$(HANDLER_FLAGS)' > $(HFLAGS_FILE)
+	$(VC) $(if $(DEBUG),-DVTCON_DEBUG) $(if $(SERIAL),-DVTCON_SERIAL) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -DVTCON_BUILD=$(subst -,_,$(GITREV)) -I$(BUILD)/amiga -c -o $(HOBJ)/handler.o handler/vtcon_handler.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -DVT_ASM -c -o $(HOBJ)/vtengine.o $(ENGINE)
+	vasmm68k_mot -quiet -Fhunk -o $(HOBJ)/vtengine_68k.o $(ENGINE_68K)
+	$(VC) $(if $(DIRECT),-DVTCON_DIRECT) $(if $(PROF),-DVTCON_PROF) -DVR_ASM -c -o $(HOBJ)/amiga_render.o render/amiga_render.c
+	$(VC) -c -o $(HOBJ)/ca.o copper/ca.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ca_amiga.o copper/ca_amiga.c
+	$(VC) -c -o $(HOBJ)/piccopper.o copper/piccopper.c
+	vasmm68k_mot -quiet -Fhunk -o $(HOBJ)/amiga_render_68k.o render/amiga_render_68k.s
+	$(VC) $(if $(H000),,-DVP_ASM) -c -o $(HOBJ)/painter.o render/painter.c
+	$(VC) -c -o $(HOBJ)/pens_amiga.o render/pens_amiga.c
+	$(VC) -c -o $(HOBJ)/aa_ink.o render/aa_ink.c
+	$(if $(H000),,vasmm68k_mot -quiet -Fhunk -m68020 -o $(HOBJ)/painter_68k.o render/painter_68k.s)
+	$(VC) $(if $(PROF),-DVTCON_PROF) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/vtwin.o render/vtwin.c
+	$(VC) -c -o $(HOBJ)/vtmusic.o render/vtmusic.c
+	$(VC) -c -o $(HOBJ)/vtinput.o render/vtinput.c
+	$(VC) -c -o $(HOBJ)/sbar.o render/sbar.c
+	$(VC) -c -o $(HOBJ)/layout.o render/layout.c
+	$(VC) -c -o $(HOBJ)/splits_state.o $(SPLITS)
+	$(VC) -c -o $(HOBJ)/sbar_gad.o handler/sbar_gad.c
+	$(VC) -c -o $(HOBJ)/glyphmap.o render/glyphmap.c
+	$(VC) -c -o $(HOBJ)/unifont.o render/unifont.c
+	$(VC) -c -o $(HOBJ)/emoji.o render/emoji.c
+	$(VC) -c -o $(HOBJ)/fontpair.o render/fontpair.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/outline.o render/outline.c
+	$(VC) -c -o $(HOBJ)/otag.o render/otag.c
+	$(VC) -c -o $(HOBJ)/ttf.o render/ttf.c
+	$(VC) -c -o $(HOBJ)/clip.o handler/clip.c
+	$(VC) -c -o $(HOBJ)/clipfmt.o handler/clipfmt.c
+	$(VC) -c -o $(HOBJ)/be32.o handler/be32.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/lineedit.o handler/lineedit.c
+	$(VC) -c -o $(HOBJ)/complete.o handler/complete.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/histfile.o handler/histfile.c
+	$(VC) -c -o $(HOBJ)/hd_histline.o claude/histline.c
+	$(VC) -c -o $(HOBJ)/hd_json.o claude/json.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/hd_datadir.o claude/datadir.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/hd_path.o claude/path.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(HOBJ)/hd_util.o claude/util.c
+	$(VC) -DVT_AMIGA_EXEC_ALLOC -dontwarn=153,65 -c -o $(HOBJ)/hd_datadir_amiga.o claude/datadir_amiga.c
+	$(VC) -c -o $(HOBJ)/complete_core.o handler/complete_core.c
+	$(VC) -c -o $(HOBJ)/sh_path.o shell/sh_path.c
+	$(VC) -c -o $(HOBJ)/kcmode.o handler/kcmode.c
+	$(VC) -c -o $(HOBJ)/prefs_asl.o prefs/prefs_asl.c
+	$(VC) -c -o $(HOBJ)/brk.o handler/brk.c
+	$(VC) -c -o $(HOBJ)/waitset.o handler/waitset.c
+	$(VC) -c -o $(HOBJ)/slash.o handler/slash.c
+	$(VC) -c -o $(HOBJ)/keymap_act.o handler/keymap_act.c
+	$(VC) -c -o $(HOBJ)/upmru.o handler/upmru.c
+	$(VC) -c -o $(HOBJ)/keymap.o config/keymap.c
+	$(VC) -c -o $(HOBJ)/win_core.o config/win_core.c
+	$(VC) -c -o $(HOBJ)/keymap_load.o config/keymap_load.c
+	$(VC) -c -o $(HOBJ)/upactive.o handler/upactive.c
+	$(VC) -c -o $(HOBJ)/upreq.o handler/upreq.c
+	$(VC) -c -o $(HOBJ)/frontscr.o handler/frontscr.c
+	$(VC) -c -o $(HOBJ)/pubscr.o handler/pubscr.c
+	$(VC) -c -o $(HOBJ)/pubscr_core.o handler/pubscr_core.c
+	$(VC) -c -o $(HOBJ)/winspec.o handler/winspec.c
+	$(VC) -c -o $(HOBJ)/ldisc.o tty/ldisc.c
+	$(VC) -c -o $(HOBJ)/upconf.o config/upconf.c
+	$(VC) -c -o $(HOBJ)/upconf_rows.o config/upconf_rows.c
+	$(VC) -c -o $(HOBJ)/termurl.o $(TERMURL)
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/prefs_core.o prefs/prefs_core.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/settings_def.o prefs/settings_def.c
+	$(VC) -c -o $(HOBJ)/amconf_keys.o config/amconf_keys.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/amconf_core.o config/amconf_core.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/amconf_dos.o config/amconf_dos.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/prefs_dos.o prefs/prefs_dos.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ripxfer.o handler/ripxfer.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/hd_zmodem.o zm/zmodem.c
+	$(VC) -DDLSAVE_DOS -c -o $(HOBJ)/dlsave.o handler/dlsave.c
+	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ripglue.o handler/ripglue.c
+	vasmm68k_mot -quiet -Fhunk $(if $(H000),-DCPU000=1) -o $(HOBJ)/handler_start.o handler/handler_start.s
+	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(HOBJ)/handler_start.o $(HOBJ)/handler.o \
+	  $(HOBJ)/vtengine.o $(HOBJ)/vtengine_68k.o $(HOBJ)/amiga_render.o $(HOBJ)/ca.o $(HOBJ)/ca_amiga.o $(HOBJ)/piccopper.o $(HOBJ)/amiga_render_68k.o $(HOBJ)/painter.o $(HOBJ)/pens_amiga.o $(HOBJ)/aa_ink.o $(if $(H000),,$(HOBJ)/painter_68k.o) $(HOBJ)/vtwin.o $(HOBJ)/vtmusic.o $(HOBJ)/vtinput.o $(HOBJ)/sbar.o $(HOBJ)/layout.o $(HOBJ)/splits_state.o $(HOBJ)/sbar_gad.o $(HOBJ)/glyphmap.o $(HOBJ)/unifont.o $(HOBJ)/emoji.o \
+	  $(HOBJ)/outline.o $(HOBJ)/otag.o $(HOBJ)/ttf.o $(HOBJ)/fontpair.o \
+	  $(HOBJ)/clip.o $(HOBJ)/clipfmt.o $(HOBJ)/be32.o $(HOBJ)/lineedit.o $(HOBJ)/kcmode.o $(HOBJ)/complete.o $(HOBJ)/complete_core.o $(HOBJ)/sh_path.o \
+	  $(HOBJ)/brk.o $(HOBJ)/waitset.o $(HOBJ)/slash.o $(HOBJ)/keymap_act.o $(HOBJ)/upmru.o $(HOBJ)/keymap.o $(HOBJ)/win_core.o $(HOBJ)/keymap_load.o $(HOBJ)/upactive.o $(HOBJ)/upreq.o $(HOBJ)/frontscr.o $(HOBJ)/pubscr.o $(HOBJ)/pubscr_core.o $(HOBJ)/winspec.o $(HOBJ)/ldisc.o $(HOBJ)/upconf.o $(HOBJ)/upconf_rows.o $(HOBJ)/termurl.o \
+	  $(HOBJ)/prefs_core.o $(HOBJ)/settings_def.o $(HOBJ)/amconf_keys.o $(HOBJ)/amconf_core.o $(HOBJ)/amconf_dos.o $(HOBJ)/prefs_dos.o $(HOBJ)/prefs_asl.o \
+	  $(HOBJ)/histfile.o $(HOBJ)/hd_histline.o $(HOBJ)/hd_json.o $(HOBJ)/hd_datadir.o $(HOBJ)/hd_path.o $(HOBJ)/hd_util.o $(HOBJ)/hd_datadir_amiga.o \
+	  $(HOBJ)/ripxfer.o $(HOBJ)/hd_zmodem.o $(HOBJ)/dlsave.o $(HOBJ)/ripglue.o \
 	  -L$(VBCC_PREFIX)/targets/m68k-amigaos/lib -lvc -lamiga
+
+# The 68000/68010 build of the handler (XCON-68000-HANDLER): the same objects with -cpu=68000. The
+# sub-make decides what is stale; install.dos and rig.py --a500 put it in place of L:vtcon-handler.
+# (only in the outer make: in the sub-make $(HOUT) is this file and the rule above builds it)
+ifeq ($(H000),)
+$(BUILD)/amiga/vtcon-handler.000: FORCE
+	$(MAKE) --no-print-directory CPU=68000 HOBJ=$(BUILD)/amiga/obj000 HOUT=$@ HFLAGS_FILE=$(BUILD)/amiga/handler000.flags $@
+endif
 
 # PTY: (P5): pseudo-terminals on the same line discipline. No C startup:
 # handler/handler_start.s (shared with vtcon-handler) is linked first.
@@ -1985,7 +1919,7 @@ dist-base: amiga jbmono bebbossh $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-cons
 	printf 'UP-Term: double-click the icon to open a terminal with vsh.\n' > $(KIT)/Files/UP-Term
 	python3 tools/mkicon.py $(KIT)/Files/UP-Term-Prefs.info --tool "C:UP-Term-Prefs" --plain
 	printf 'UP-Term Prefs: edit the profiles in ENVARC:up-term/up-term.\n' > $(KIT)/Files/UP-Term-Prefs
-	cp $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-console.device $(BUILD)/amiga/pty-handler $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/vsh $(BUILD)/amiga/ixkill dist/XCON dist/PTY dist/IXPIPE dist/vshrc \
+	cp $(BUILD)/amiga/vtcon-handler $(BUILD)/amiga/vtcon-handler.000 $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-console.device $(BUILD)/amiga/pty-handler $(BUILD)/amiga/ixpipe-handler $(BUILD)/amiga/vsh $(BUILD)/amiga/ixkill dist/XCON dist/PTY dist/IXPIPE dist/vshrc \
 	  dist/up-term.conf $(KIT)/Files/
 	mkdir -p $(KIT)/Files/themes && cp themes/*.conf themes/ATTRIBUTION.md $(KIT)/Files/themes/
 	rm -rf $(KIT)/Files/coreutils && mkdir -p $(KIT)/Files/coreutils
@@ -2101,7 +2035,7 @@ dist-python: $(BUILD)/amiga/upupdate $(LHA)
 # the tall sets come from the owner's hand-drawn brushes in dist/dopus-toolbar-hand/<set>/ (DT-12)
 DOPUS_TOOLBAR_DIR := $(BUILD)/dopus-toolbar
 DOPUS_TOOLBAR_HAND := dist/dopus-toolbar-hand
-$(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24: $(wildcard $(DOPUS_TOOLBAR_HAND)/*/*) tools/ilbm_decode.py tools/gen_dopus_toolbar.py tools/svg_raster.py tools/gen_lucide_icons.py tools/gen_menu_icons.py tools/gen_emoji.py tools/mkicon.py dist/dopus-toolbar.txt $(LUCIDE_TGZ) $(PHOSPHOR_TTF) $(PHOSPHOR_CP) | $(VENV_FONTTOOLS)
+$(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24: $(wildcard $(DOPUS_TOOLBAR_HAND)/*/*) tools/ilbm_decode.py tools/gen_dopus_toolbar.py tools/svg_raster.py $(PATINA_PIN)/src/.stamp tools/gen_emoji.py tools/mkicon.py dist/dopus-toolbar.txt $(LUCIDE_TGZ) $(PHOSPHOR_TTF) $(PHOSPHOR_CP) | $(VENV_FONTTOOLS)
 	mkdir -p $(DOPUS_TOOLBAR_DIR)/upstream
 	[ "$$(md5 -q $(VENDOR)/dopus5-5.104/DOpus5_104_os3.lha 2>/dev/null || md5sum < $(VENDOR)/dopus5-5.104/DOpus5_104_os3.lha | cut -d' ' -f1)" = "0800b7b3bf02c83bd45a84d038ee483e" ] || { echo "[ERROR] DOpus5_104_os3.lha: md5 mismatch"; exit 1; }
 	lha -xqfw=$(DOPUS_TOOLBAR_DIR)/upstream $(VENDOR)/dopus5-5.104/DOpus5_104_os3.lha DOpus5/Buttons/Toolbar
@@ -2122,21 +2056,24 @@ dist-dopus: $(BUILD)/amiga/upupdate $(LHA)
 	$(MAKE) $(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24
 	mkdir -p $(KIT_dopus)/Files/toolbar && cp -R $(DOPUS_TOOLBAR_DIR)/Images $(DOPUS_TOOLBAR_DIR)/Buttons $(KIT_dopus)/Files/toolbar/
 	python3 tools/mkkit.py dopus
-# up-patina (patina package split): Patina, its menu, GUI, index, flat UI patch, notifier, icon applier and AmTile, with
-# the colour themes, the flat icon sets (Phosphor, Lucide), the WBStartup icons and bar.conf. instssblock.sh is the
-# base's (dist/instssblock.sh), copied so the package installs its Startup-Sequence block by itself.
-dist-patina: $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-menu $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-index $(BUILD)/amiga/patina-flat $(BUILD)/amiga/patina-icons $(BUILD)/amiga/amnotify $(BUILD)/amiga/AmTile $(LUCIDE_DAT) $(OUTLINE_DAT) $(BUILD)/amiga/upupdate $(LHA)
-	$(call ADDON_STAGE,patina)
-	cp $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-menu $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-index $(BUILD)/amiga/patina-flat $(BUILD)/amiga/amnotify $(BUILD)/amiga/patina-icons $(BUILD)/amiga/AmTile dist/bar.conf dist/instssblock.sh $(KIT_patina)/Files/
-	mkdir -p $(KIT_patina)/Files/man && cp man/patina.1 $(KIT_patina)/Files/man/
-	mkdir -p $(KIT_patina)/Files/wbstartup
-	python3 tools/mkicon.py $(KIT_patina)/Files/wbstartup/Patina.info --tool "UP-Term:bin/Patina" --plain --tooltype DONOTWAIT --tooltype STARTPRI=10
-	python3 tools/mkicon.py $(KIT_patina)/Files/wbstartup/patina-index.info --tool "UP-Term:bin/patina-index" --plain --tooltype DONOTWAIT --tooltype STARTPRI=-10 --tooltype TOOLPRI=-5
-	@# the Omarchy colour themes of the drawn Patina menu: install.dos copies this drawer to UP-Term:Patina/Themes
-	cp -R dist/patina-themes $(KIT_patina)/Files/patina-themes
-	@# the icon images of the flat Workbench (Patina/Icons/lucide.dat, file name kept) with the Phosphor licence and source note
-	mkdir -p $(KIT_patina)/Files/lucide $(KIT_patina)/Files/phosphor && cp $(LUCIDE_DAT) $(OUTLINE_DAT) dist/lucide/LICENSE dist/lucide/SOURCE.txt $(KIT_patina)/Files/lucide/ && cp dist/phosphor/LICENSE dist/phosphor/SOURCE.txt $(KIT_patina)/Files/phosphor/
-	python3 tools/mkkit.py patina
+# up-patina (patina split S8-c, owner 2026-12-01 "dist-patina from pin"): Patina's own dist-patina, run in the pinned
+# source build/patina/<commit>/src (tools/patina.rev) with vtcon's NDK, upupdate, patched lha and
+# font venv, so no Patina tag is needed. libupkgui: Patina builds it from its own tools/upkgui.rev, one sysroot per
+# rev in the main checkout (UPKGUI_HOME). Its staged tree and lha are copied to where dist-index and dist-ipk read them.
+# The Patina programs land in $(PATINA_PIN)/src/build/amiga (PATINA_BUILD of tools/rig/paths.py). S10 swaps this for
+# the release assets (make patina-assets).
+PATINA_SRC_BUILD := $(PATINA_PIN)/src/build
+PATINA_MAKE = $(MAKE) -C $(PATINA_PIN)/src NDK=$(abspath $(VTCON_NDK)) UPKGUI_HOME=$(abspath $(MAIN_CHECKOUT))/$(BUILD)/upkgui/$$(cat $(PATINA_PIN)/src/tools/upkgui.rev) \
+	UPTERM_ROOT=$(UPTERM_ROOT) UPTERM_PORTS=$(abspath $(UPTERM_PORTS))
+dist-patina: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
+	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
+		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-patina
+	rm -rf $(KIT_patina) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-patina $(KIT_patina)
+	cp $(PATINA_SRC_BUILD)/up-patina.lha $(PATINA_SRC_BUILD)/up-patina.readme $(BUILD)/
+# one Patina program from the pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
+# changes under its commit, so the program is current once built
+$(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp
+	$(PATINA_MAKE) build/amiga/$*
 # up-uhc: no UHC files (owner decision 2026-10-27): install.dos downloads the author's installer uhcinstall on the
 # user's machine and runs it. The kit holds only unstartup-uhc.sh (dist/unstartup.sh, copied), which takes the legacy
 # ";BEGIN uhc" block of up-uhc 1.0 to 1.3 out of S:User-Startup.
@@ -2263,28 +2200,13 @@ dist-src: $(LHA)
 dist-check-ports:
 	@grep -q '^git_SUMMARY' $(UPTERM_PORTS)/pkgs/git/recipe.mk 2>/dev/null || { echo "dist-check: UPTERM_PORTS=$(UPTERM_PORTS) has no pkgs/git/recipe.mk git_SUMMARY (stale checkout): create the kit-main worktree at $(UPTERM_ROOT)/upterm-ports/.claude/worktrees/kit-main or set UPTERM_PORTS"; exit 1; }
 
-dist-check: dist-check-ports flat-budget $(BUILD)/amiga/keymap.o $(BUILD)/amiga/Patina $(BUILD)/amiga/patina-gui $(BUILD)/amiga/patina-flat $(BUILD)/amiga/patina-icons $(BUILD)/amiga/patina-menu $(BUILD)/updiff_kit_drv $(CHKABORT_PROGRAMS:%=$(BUILD)/amiga/%) $(BUILD)/amiga/patina-index $(BUILD)/amiga/amnotify $(BUILD)/amiga/AmTile
+dist-check: dist-check-ports $(BUILD)/amiga/keymap.o $(BUILD)/updiff_kit_drv $(CHKABORT_PROGRAMS:%=$(BUILD)/amiga/%)
+	python3 -I tests/test_patina_upcore.py --strict
 	python3 tests/test_dist_installer.py
 	KITSIZE_REQUIRE=1 python3 tests/test_dist_kitsize.py
 	python3 tests/test_dist_addons.py
 	python3 tests/test_dist_launch.py
-	python3 tests/test_patina_docs.py
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/patina-menu
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/patina-gui
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/Patina
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/patina-index
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/amnotify
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/patina-flat
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/patina-icons
 	python3 tests/test_nobreak.py $(CHKABORT_PROGRAMS:%=$(BUILD)/amiga/%)
-	python3 tests/test_patina_stack.py $(BUILD)/amiga/AmTile
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/Patina
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/patina-gui
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/patina-index
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/patina-flat
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/patina-icons
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/AmTile
-	python3 tests/test_patina_frames.py $(BUILD)/amiga/amnotify
 	python3 tests/test_keymap_amiga_alloc.py $(BUILD)/amiga/keymap.o
 	python3 tests/test_dist_userdata.py
 	python3 tests/test_dist_updemo_names.py

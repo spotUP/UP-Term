@@ -8,11 +8,14 @@ import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-DESK = (ROOT / "patina" / "desk_dos.c").read_text()
-MT = (ROOT / "patina" / "menu_theme.c").read_text()
-IPD = (ROOT / "patina" / "iconpen_dos.c").read_text()
+# Patina's source, drawer and its body() helper test are in the pinned Patina source (patina split S9);
+# the rig text it is checked against (tools/rig/rig.py) stays vtcon's
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
+DESK = (PATINA_SRC / "patina" / "desk_dos.c").read_text()
+MT = (PATINA_SRC / "patina" / "menu_theme.c").read_text()
+IPD = (PATINA_SRC / "patina" / "iconpen_dos.c").read_text()
 
-sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(PATINA_SRC / "tests"))
 from test_revert_live_pens_deferred import body  # noqa: E402
 
 
@@ -56,9 +59,9 @@ class BootDopusAfterPens(unittest.TestCase):
 
 class PensBeforeLister(unittest.TestCase):
     """S92e PENS-BEFORE-LISTER: the holder syncs on an open Workbench before LoadWB (DOpus LoadDB) runs."""
-    FLAT = (ROOT / "patina" / "flat.c").read_text()
-    DOS = (ROOT / "dist" / "addons" / "patina" / "install.dos").read_text()
-    UNINST = (ROOT / "dist" / "addons" / "patina" / "uninstall-body.dos").read_text()
+    FLAT = (PATINA_SRC / "patina" / "flat.c").read_text()
+    DOS = (PATINA_SRC / "dist" / "addons" / "patina" / "install.dos").read_text()
+    UNINST = (PATINA_SRC / "dist" / "addons" / "patina" / "uninstall-body.dos").read_text()
 
     def test_pens_form_opens_the_workbench_then_syncs(self):
         k = self.FLAT.index("if (is_pens(args)) {")

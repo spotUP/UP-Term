@@ -16,8 +16,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import kitsize, mkinstaller as mi, pkgs
 
+addon_dir = kitsize.addon_dir
 ROWS = {r['id']: r for r in pkgs.rows()}
-SCRIPTS = {i: ROOT / ('dist/Install.installer' if i == 'base' else 'dist/addons/%s/Install.installer' % i) for i in ROWS}
+SCRIPTS = {i: ROOT / 'dist/Install.installer' if i == 'base' else addon_dir(i) / 'Install.installer' for i in ROWS}
 
 
 def raw(i):

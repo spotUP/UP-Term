@@ -1,5 +1,42 @@
 /* The Amiga renderer; see amiga_render.h. */
 #include "amiga_render.h"
+#include "../copper/ca_amiga.h"
+#include <proto/exec.h>
+
+/* Copper colours per renderer, kept out of vr_render (con sits at its 26000-byte bound). The handler runs one
+ * process per window and they share these statics, so each slot is claimed, used and freed only by its own
+ * renderer's process: a claim or free under Forbid, a lookup needs no lock. y is the screen row draw_rows_now
+ * draws (copper pens are per row), -1 outside it.
+ * shortcut: CA_SLOTS windows with copper colours at once, the next keeps stock pens; raise it if that is seen */
+#define CA_SLOTS 8
+static struct ca_slot { const void *r; void *ca; WORD y; } ca_slots[CA_SLOTS];
+
+static struct ca_slot *ca_slot_of(const void *r)
+{
+    int i;
+    for (i = 0; i < CA_SLOTS; i++)
+        if (ca_slots[i].r == r)
+            return &ca_slots[i];
+    return 0;
+}
+static ca_win *ca_of(const void *r)
+{
+    struct ca_slot *s = ca_slot_of(r);
+    return s ? (ca_win *)s->ca : 0;
+}
+
+/* the renderer's copper colours closed and its slot freed (none: nothing) */
+static void ca_drop(const void *r)
+{
+    struct ca_slot *s = ca_slot_of(r);
+    if (!s)
+        return;
+    ca_close((ca_win *)s->ca);
+    Forbid();
+    s->r = 0;
+    s->ca = 0;
+    Permit();
+}
 #include "painter.h"
 #include "vtinput.h"
 #ifdef VTCON_PROF
@@ -91,6 +128,14 @@ struct vr_hc {
     BYTE on;                 /* 1: HappyCursor draws this cursor; -1: it refused this window */
     BYTE wait;               /* m is out at HappyCursor, not replied yet */
 };
+
+/* a stock pen the copper reloads on some row is never drawn as a stock colour (ca_spare): borrowed pens can be any
+   other program's, and vr_pen_best shares them */
+static ULONG copper_spare(vr_render *r, ULONG pen)
+{
+    struct ca_slot *s = r->copper_mode ? ca_slot_of(r) : 0;
+    return s && s->ca ? (ULONG)ca_spare((ca_win *)s->ca, (WORD)pen) : pen;
+}
 
 #define RUN_MAX 256
 
@@ -398,7 +443,7 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
     if (c == VT_COLOR_DEFAULT_BG)
         return r->pen_default_bg;
     if (vt_personality(r->t) == VT_AMIGA && !(c & VT_COLOR_RGB))
-        return vr_screen_pen(c & 0xFF, r->depth); /* amiga colours are screen pens; a direct colour (SGR 38;2 / 48;2) is a colour */
+        return copper_spare(r, vr_screen_pen(c & 0xFF, r->depth)); /* amiga colours are screen pens; a direct colour (SGR 38;2 / 48;2) is a colour */
     if (c & VT_COLOR_RGB) {
         if (r->truecolor)
             return truecolor_ink(r, VT_RGB_OF(c));
@@ -410,6 +455,12 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
         c = (vt_color)cube_index(c);
     }
     c &= 0xFF;
+    if (r->copper_mode) { /* a copper pen for this row's colour (copper ANSI colours) */
+        struct ca_slot *s = ca_slot_of(r);
+        WORD p = s && s->ca && s->y >= 0 ? ca_pen((ca_win *)s->ca, s->y, (WORD)c) : -1;
+        if (p >= 0)
+            return (ULONG)p;
+    }
     /* the 240 extended colours on a true-colour screen: exact, as a direct
      * colour -- a pen each from the screen's colour map ran out after
      * about 150, and "best pen" then gave Workbench colours (a 256-colour
@@ -467,7 +518,7 @@ static ULONG pen_for(vr_render *r, vt_color c, int is_bg)
         }
     }
     if (r->have[c] == 1)
-        return r->pens[c];
+        return copper_spare(r, r->pens[c]);
     return is_bg ? r->pen_default_bg : r->pen_default_fg;
 }
 
@@ -483,7 +534,7 @@ static ULONG area_ink(vr_render *r, vt_color c, ULONG ink)
     i = cube_index(c);
     if (r->have[i] != 1 || !r->dith->lev[i] || r->pens[i] != ink)
         return ink;
-    return VR_INK_DITH | ((ULONG)r->dith->lev[i] << 16) | ((ULONG)r->dith->b[i] << 8) | r->dith->a[i];
+    return VR_INK_DITH | ((ULONG)r->dith->lev[i] << 16) | (copper_spare(r, r->dith->b[i]) << 8) | copper_spare(r, r->dith->a[i]);
 }
 
 static void extract_glyphs(vr_render *r);
@@ -531,6 +582,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
     struct DrawInfo *di;
     int i;
     r->win = win;
+    ca_drop(r); /* a renderer reused without vr_free keeps no copper colours of an old window */
     r->rp = win->RPort;
     r->font = font;
     r->t = t;
@@ -546,7 +598,7 @@ void vr_init(vr_render *r, struct Window *win, struct TextFont *font, vt_term *t
      * otherwise every plane counts as used */
     r->mask = 0xFF;
     r->mask_on = 0;
-    r->blank = r->was_blank = 0;
+    r->blank = r->was_blank = 0; /* VR_PIC_ALL goes with the planar store below */
     r->full_pass = 0;
     r->in_pass = r->bs_valid = r->bs_ok = 0;
     r->seen = 0;
@@ -847,6 +899,78 @@ void vr_set_dither(vr_render *r, int on)
     vr_palette_changed(r);
 }
 
+void vr_set_copper(vr_render *r, int mode, int k)
+{
+    /* the refusal in force, in copper_k bits 4-6 (vr_render has no byte to spare), and bit 7 while it is not yet
+       said: each settings apply calls here, and the same reason is said once (vr_copper_news), not on every apply */
+    int told = (r->copper_k >> 4) & 7, unsaid = r->copper_k & 0x80;
+    WORD why = CA_OK;
+    k = k == 2 || k == 8 ? k : 4;
+    r->copper_mode = (UBYTE)(mode < 0 || mode > 2 ? 0 : mode);
+    if (!r->copper_mode)
+        told = 0;
+    /* shortcut: a pens-per-row change alone applies when the window opens again */
+    if (!r->copper_mode && ca_slot_of(r)) {
+        ca_drop(r);
+        vr_redraw(r);
+    }
+    if (r->copper_mode && !ca_slot_of(r) && r->win) {
+        /* a refusal leaves the stock pens; the handler says why (vr_copper_news, ca_why_text) */
+        struct ca_slot *s;
+        Forbid();
+        s = ca_slot_of(0);
+        if (s)
+            s->r = r; /* claimed; ca stays 0 until open, so a lookup sees no colours yet */
+        Permit();
+        if (s) {
+            s->y = -1;
+            /* copper before this window's own palette pens: those it already holds (copper switched on in an open
+               window) go back first, so ca_open sees them free; they come back lazily under the reserve after it */
+            vr_palette_changed(r);
+            s->ca = ca_open(r->win, k, &why);
+            if (s->ca)
+                why = CA_OK;
+            else {
+                Forbid();
+                s->r = 0;
+                Permit();
+            }
+        } else
+            why = CA_NOSLOT; /* all CA_SLOTS taken */
+        if (why == CA_OK)
+            told = unsaid = 0;
+        else if (why > CA_OK && why <= CA_NOSLOT && why != told) {
+            told = why;
+            unsaid = 0x80;
+        }
+    }
+    if (!told)
+        unsaid = 0;
+    r->copper_k = (UBYTE)(k | told << 4 | unsaid);
+}
+
+int vr_copper_why(const vr_render *r) { return r->copper_mode ? (r->copper_k >> 4) & 7 : 0; }
+
+int vr_copper_news(vr_render *r)
+{
+    if (!(r->copper_k & 0x80))
+        return 0;
+    r->copper_k &= 0x7F;
+    return (r->copper_k >> 4) & 7;
+}
+
+int vr_copper_tick(vr_render *r)
+{
+    ca_win *ca = ca_of(r);
+    return ca && ca_flipped(ca);
+}
+
+int vr_copper_waiting(const vr_render *r)
+{
+    ca_win *ca = ca_of(r);
+    return ca && !ca_active(ca);
+}
+
 void vr_set_blend_dest(vr_render *r, int on)
 {
     r->blend_dest = (UBYTE)(on != 0);
@@ -875,6 +999,7 @@ void vr_free(vr_render *r)
     if (r->hc)
         DeleteMsgPort(r->hc->m.hm_Msg.mn_ReplyPort);
     FreeVec(r->hc);
+    ca_drop(r);
     if (r->cm)
         for (i = 0; i < 256; i++)
             if (r->obtained[i] >= 0)
@@ -1264,6 +1389,19 @@ static void all_planes(vr_render *r)
     SetWriteMask(r->rp, 0xFF);
 }
 
+/* W180: Super Type's picture follower holds this public port while it follows a picture (vtcon-only name,
+ * kept out of the shared piccopper.h copies). */
+#define PCP_PICTURE_PORT "SuperType.picture"
+
+static int picture_port(void)
+{
+    struct MsgPort *p;
+    Forbid();
+    p = FindPort((STRPTR)PCP_PICTURE_PORT);
+    Permit();
+    return p != 0;
+}
+
 void vr_mask_begin(vr_render *r)
 {
     r->in_pass = 1;   /* one flush: what a default blank looks like is worked out once (draw_rows) */
@@ -1282,6 +1420,13 @@ void vr_mask_begin(vr_render *r)
     r->scrolled_pass = 0;
     if (!r->win || !r->planar)
         return;
+    /* W180 option A (owner): the follower exits soon after text reaches the picture, its pixels stay; so a
+     * window that saw it once scrolls every plane until it is cleared (VR_PIC_ALL) */
+    if (!(r->planar & VR_PIC_ALL) && r->mask != 0xFF && picture_port()) {
+        r->planar |= VR_PIC_ALL;
+        vt_set_keep_pixels(r->t, 1); /* the engine moves the picture's pixels on every scroll (W180) */
+        r->blank = r->was_blank = 0; /* the picture is pixels: vr_scroll must move them */
+    }
     r->mask_on = 1;
     SetWriteMask(r->rp, r->mask);
 }
@@ -3930,12 +4075,61 @@ static int placeholder_cell(vr_render *r, const vt_cell *c, int gy, int x, int y
     return 1;
 }
 
+/* copper colours (method (a), design section 4): each drawn row's k heaviest palette colours (bg cells weigh 2, fg
+ * cells 1, default colours and colours a stock pen below the copper pens shows skipped) get the row's copper pens; a
+ * row whose assignment changed is drawn whole.
+ * shortcut: a colour left without a copper pen may still draw with a stock pen that is a copper pen and take that
+ * row's copper colour; cap a row's n by the stock pens it uses if the rig shows it */
+static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
+{
+    ca_win *ca = ca_of(r);
+    UWORD cnt[256], rgb[256];
+    unsigned char exact[256];
+    const UBYTE *pens = ca_pens(ca);
+    unsigned char mine[256];
+    WORD wide = 0;
+    int y, x, i;
+
+    ca_geometry(ca, (WORD)r->ox, (WORD)r->oy, (WORD)r->cw, (WORD)r->ch, vis_cols(r), vis_rows(r));
+    memset(mine, 0, sizeof mine);
+    for (i = 0; i < ca_k(ca); i++)
+        mine[pens[i]] = 1;
+    for (i = 0; i < 256; i++)
+        exact[i] = (unsigned char)(r->have[i] == 1 && !mine[r->pens[i]]);
+    for (y = y0; y < y1; y++) {
+        struct CaRow a;
+        int ncells;
+        const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
+        memset(cnt, 0, sizeof cnt);
+        for (x = 0; x < ncells; x++) {
+            vt_color f, b;
+            vt_resolve_colors(r->t, &c[x], &f, &b);
+            if (f != VT_COLOR_DEFAULT && f != VT_COLOR_DEFAULT_BG)
+                cnt[cube_index(f)] += 1;
+            if (b != VT_COLOR_DEFAULT && b != VT_COLOR_DEFAULT_BG)
+                cnt[cube_index(b)] += 2;
+        }
+        ca_assign(cnt, exact, 256, ca_k(ca), &a);
+        for (i = 0; i < a.n; i++) {
+            vt_u32 v = vt_palette_rgb(r->t, a.col[i]);
+            rgb[a.col[i]] = (UWORD)(((v >> 12) & 0xf00) | ((v >> 8) & 0xf0) | ((v >> 4) & 0xf));
+        }
+        if (ca_row(ca, (WORD)y, &a, rgb))
+            wide = 1;
+    }
+    if (wide && ca_active(ca)) {
+        *x0 = 0;
+        *x1 = vis_cols(r);
+    }
+}
+
 static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
 {
     UBYTE run[RUN_MAX];
     dcell dc[DCELL_MAX];
     int y, x, xe, n, nd, want_direct, tail_ok, has_img;
     ULONG tail_bg;
+    struct ca_slot *cas;
 #ifdef VTCON_PROF
     vr_pass++;
 #endif
@@ -3955,7 +4149,7 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     if (r->front_rp)
         r->was_blank = 0; /* composing: the back bitmap is not the window, every cell is drawn */
     if (x0 <= 0 && y0 <= 0 && x1 >= vis_cols(r) && y1 >= vis_rows(r) && !r->view) {
-        r->blank = 1; /* the whole grid again: blank unless a row draws something */
+        r->blank = !(r->planar & VR_PIC_ALL); /* the whole grid again: blank unless a row draws something or a picture is there */
         if (r->planar && r->mask_on && !r->cursor_drawn && !(tail_bg & VR_INK_RGB)) {
             /* Every cell is drawn again: afterwards the planes in use are
              * those of the pens this pass draws (r->seen), and no more --
@@ -3978,8 +4172,13 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         pad_fill(r);
         r->blank = blank;
     }
+    cas = ca_slot_of(r);
+    if (cas && cas->ca)
+        ca_prepass(r, y0, y1, &x0, &x1);
     for (y = y0; y < y1; y++) {
         int ncells;
+        if (cas)
+            cas->y = (WORD)y;
         const vt_cell *c = vt_row(r->t, y - r->view + r->jump, &ncells);
         int gy = y - r->view + r->jump;
         WORD py = r->oy + y * r->ch, run_x = 0;
@@ -4219,6 +4418,16 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
     }
     r->pad_dirty = r->pad_extend; /* W-T14: the strips follow these cells (pad_flush) */
     r->was_blank = 0;
+    if (r->planar & VR_PIC_ALL) {
+        /* the window cleared (form feed, ESC[2J, ESC c): no picture to move any more. The engine damages only
+         * the rows that changed, so the grid itself says it, looked at only while a picture was seen */
+        for (y = 0; y < r->rows && !vt_row_used(r->t, y); y++)
+            ;
+        if (y >= r->rows) {
+            r->planar &= (UBYTE)~VR_PIC_ALL;
+            vt_set_keep_pixels(r->t, 0);
+        }
+    }
     if (r->full_pass) {
         r->full_pass = 0;
         if (!r->cpu_fail) { /* else the pens are not all seen: the pass in place sets it */
@@ -4227,6 +4436,8 @@ static void draw_rows_now(vr_render *r, int x0, int y0, int x1, int y1)
         }
     }
     SetSoftStyle(r->rp, 0, FSF_BOLD | FSF_UNDERLINED | FSF_ITALIC);
+    if (cas)
+        cas->y = -1;
 }
 
 /* A blinking cursor: ?12, or a blinking DECSCUSR shape (1, 3, 5). */
@@ -4450,6 +4661,8 @@ void vr_redraw(vr_render *r)
         blank_look(r);
         fill(r, left, top, ax1, ay1, r->bg_ink);
         r->mask = (UBYTE)(r->bg_ink & VR_INK_RGB ? 0xFF : r->bg_ink);
+        r->planar &= (UBYTE)~VR_PIC_ALL; /* every plane filled: the picture is gone */
+        vt_set_keep_pixels(r->t, 0);
         r->pad_ink = r->bg_ink;
         r->blank = (UBYTE)!r->view; /* blank until the rows below draw something */
     }
@@ -4501,7 +4714,9 @@ void vr_scroll(vr_render *r, int top, int bottom, int n)
         r->jump = 0; /* nothing on screen to keep in place */
         return; /* blank rows over blank rows: no pixel changes (CCON 1.2.4, the ROM console) */
     }
-    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass) {
+    /* a picture in the window (VR_PIC_ALL) moves exactly with the text: a jump scroll's spare rows would carry it
+     * that much too far (W180) */
+    if (top == 0 && bottom == vis_rows(r) && n > 0 && r->in_pass && !(r->planar & VR_PIC_ALL)) {
         int h = bottom, B;
         r->scrolled_pass = 1;
         if (r->jump >= n) {
@@ -4534,7 +4749,16 @@ static void raw_scroll(vr_render *r, int top, int bottom, int n)
     to_back(r, f);
 }
 
+static void raw_scroll_blit(vr_render *r, int top, int bottom, int n);
 static void raw_scroll_now(vr_render *r, int top, int bottom, int n)
+{
+    ca_win *ca = ca_of(r);
+    if (ca) /* the copper rows follow the text (owner V5) */
+        ca_scroll(ca, (WORD)top, (WORD)bottom, (WORD)n);
+    raw_scroll_blit(r, top, bottom, n);
+}
+
+static void raw_scroll_blit(vr_render *r, int top, int bottom, int n)
 {
     WORD dy = (WORD)(n * r->ch);
     /* The vacated rows must come out in the window's background (the
@@ -4577,9 +4801,21 @@ static void raw_scroll_now(vr_render *r, int top, int bottom, int n)
             return;
     }
 #endif
-    SetBPen(r->rp, ink_pen(r, r->bg_ink, 1));
-    ScrollRaster(r->rp, 0, dy, r->ox, r->oy + top * r->ch, r->ox + vis_cols(r) * r->cw - 1,
-                 r->oy + bottom * r->ch - 1);
+    {
+        /* A Super Type picture in the window uses planes the text never
+         * opens: while one shows, the scroll moves (and its vacated rows
+         * clear) every plane, else the picture stays put under the text
+         * (W180, rig 33: planes 3-7 left behind). No picture: the text's
+         * planes only, as fast as before. */
+        UBYTE m = r->rp->Mask;
+        if (m != 0xFF && (r->planar & VR_PIC_ALL))
+            SetWriteMask(r->rp, 0xFF); /* the picture's planes are unknown: all of them (VR_PIC_ALL, vr_mask_begin) */
+        SetBPen(r->rp, ink_pen(r, r->bg_ink, 1));
+        ScrollRaster(r->rp, 0, dy, r->ox, r->oy + top * r->ch, r->ox + vis_cols(r) * r->cw - 1,
+                     r->oy + bottom * r->ch - 1);
+        if (r->rp->Mask != m)
+            SetWriteMask(r->rp, m);
+    }
 }
 
 /* Draw (on) or erase (off) the cursor: the cell (a block), or its two

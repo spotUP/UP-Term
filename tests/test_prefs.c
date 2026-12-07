@@ -296,6 +296,8 @@ static void stage_cases(void)
     }
     memcpy(&before, &conf, sizeof(conf));
     prefs_defaults(&f);
+    CHECK_INT(f.copper, 1);      /* copper colours: rows by default (owner 2026-12-06) */
+    CHECK_INT(f.copper_pens, 1); /* 4 pens per row */
     CHECK_INT(f.rip, PREFS_RIP_AUTO);  /* a new profile finds RIP transfers by itself */
     CHECK_INT(prefs_stage(&work, &conf, "ninth", &f, buf, sizeof(buf)), PREFS_STAGE_FULL);
     CHECK(!memcmp(&before, &conf, sizeof(conf)));

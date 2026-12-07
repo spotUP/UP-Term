@@ -2531,6 +2531,7 @@ static void type_with_a_file_runs_external_type(void)
     CHECK_STR(run("echo x > loc.txt; type loc.txt"), "<Type><loc.txt>\n");
     CHECK_STR(run("type -t echo RAM:s.txt"), "<Type><-t><echo><RAM:s.txt>\n");
     CHECK_STR(run("type -t echo"), "builtin\n");
+    CHECK_STR(run("type -t : eval"), "builtin\nbuiltin\n");
     CHECK_STR(run("which echo"), "echo is a shell builtin\n");
     CHECK_STR(run("which RAM:s.txt; echo rc$?"), "rc1\n");
 }

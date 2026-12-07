@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stage_rig on the host (no emulator): a rig copy that differs from the build is restaged and verified, a
 copy that still differs after the put stops the script, and patina_rig.main stages before any row runs."""
-import pathlib, sys, tempfile, unittest
+import pathlib, shutil, sys, tempfile, unittest
 from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/rig"))
@@ -12,7 +12,7 @@ class Stage(unittest.TestCase):
     def setUp(self):
         d = pathlib.Path(tempfile.mkdtemp())
         (d / "Patina").write_bytes(b"new build")
-        stage_rig.BUILD = d
+        stage_rig.local_file = lambda n: d / n
         self.rig, self.puts = {}, []
 
     def read(self, p):
@@ -50,7 +50,7 @@ class Default(unittest.TestCase):
         d = pathlib.Path(tempfile.mkdtemp())
         for n in stage_rig.DEFAULT:
             (d / n).write_bytes(n.encode())
-        stage_rig.BUILD, rig = d, {}
+        stage_rig.local_file, rig = (lambda n: d / n), {}
         res = stage_rig.stage_build(build=False, dest="VTC:Apps/bin", read=rig.get,
                                     put=lambda l, r: rig.__setitem__(r, pathlib.Path(l).read_bytes()))
         self.assertEqual(res.get("patina-gui"), "restaged")
@@ -100,10 +100,10 @@ class RequireFresh(unittest.TestCase):
         return run
 
     def test_stale_target_is_named(self):
-        run = self.run_q({"build/amiga/Patina": 1, "build/amiga/patina-gui": 0})
+        run = self.run_q({stage_rig.TARGETS["Patina"]: 1, stage_rig.TARGETS["patina-gui"]: 0})
         with self.assertRaises(stage_rig.StageError) as e:
             stage_rig.require_fresh(("Patina", "patina-gui"), run)
-        self.assertIn("[ERROR] stale: build/amiga/Patina", str(e.exception))
+        self.assertIn("[ERROR] stale: " + stage_rig.TARGETS["Patina"], str(e.exception))
         self.assertNotIn("patina-gui", str(e.exception))
 
     def test_helper_maps_rc_0_1_2(self):
@@ -115,11 +115,11 @@ class RequireFresh(unittest.TestCase):
         self.assertEqual(seen, ["c"])
 
     def test_current_passes(self):
-        stage_rig.require_fresh(("Patina",), self.run_q({"build/amiga/Patina": 0}))
+        stage_rig.require_fresh(("Patina",), self.run_q({stage_rig.TARGETS["Patina"]: 0}))
 
     def test_make_error_is_not_stale(self):
         with self.assertRaises(stage_rig.StageError) as e:
-            stage_rig.require_fresh(("Patina",), self.run_q({"build/amiga/Patina": 2}))
+            stage_rig.require_fresh(("Patina",), self.run_q({stage_rig.TARGETS["Patina"]: 2}))
         self.assertNotIn("stale", str(e.exception))
 
     def test_setup_no_build_stops_before_any_copy(self):
@@ -143,7 +143,7 @@ class RequireFresh(unittest.TestCase):
         def run(cmd, timeout=None):
             cmds.append(cmd)
             if cmd == "Status":
-                return 0, "".join("Process %d: %s\n" % kv for kv in sorted(procs.items()))
+                return 0, "".join("Process %2d: Loaded as command: %s\n" % kv for kv in sorted(procs.items()))
             if cmd.startswith("Break "):
                 n = int(cmd.split()[1])
                 if "patina-flat" not in procs.get(n, "") or not flat_survives_break:
@@ -154,7 +154,8 @@ class RequireFresh(unittest.TestCase):
                 if flat_pref == "on" and not any("patina-flat" in v for v in procs.values()):
                     procs[5] = "UP-Term:bin/patina-flat BOOT"
             if cmd.startswith("Type ENV:Patina/prefs"):
-                return 0, "; Patina preferences.\n[profile default]\nflat-system-look = %s\n" % flat_pref
+                return 0, ("; Patina preferences.\n[profile default]\nflat-system-look = %s\n"
+                        "flat-window-gadgets = %s\n" % (flat_pref, flat_pref))
             if cmd.endswith("patina-flat STATUS"):
                 if not any("patina-flat" in v for v in procs.values()):
                     return 0, "flat=absent\n"
@@ -165,11 +166,22 @@ class RequireFresh(unittest.TestCase):
     def _run_setup(self, run):
         import patina_gui_rig as g
         g.bad = 0
+        # setup md5s build/amiga/<name>: stub binaries, so the test does not depend on a finished build
+        repo = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo)
+        (repo / "build/amiga").mkdir(parents=True)
+        for n in g.SETUP_NAMES:
+            (repo / "build/amiga" / n).write_bytes(b"")
         with mock.patch.object(sys, "argv", ["x", "--setup"]), mock.patch.object(g.stage_rig, "make") as make, \
+                mock.patch.object(g, "REPO", str(repo)), \
                 mock.patch.object(g.c, "run", side_effect=run), mock.patch.object(g.ami, "put") as put, \
                 mock.patch.object(g.patina_window_rig, "port", return_value=("ok", "")), \
+                mock.patch.object(g, "close_menu") as close_menu, \
+                mock.patch("patina_rig.port_up", return_value=False), \
                 mock.patch.object(g.time, "sleep"):
             ok = g.setup()
+        # the old menu server is closed before the new Patina is staged (01bcc285)
+        close_menu.assert_called_once_with()
         return g, ok, make, put
 
     def test_setup_stages_and_proves_fresh_flat(self):

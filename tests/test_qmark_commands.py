@@ -16,6 +16,9 @@ the helper is static, inlined), and the call's behaviour is the host suite
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PIN = re.search(r'^commit\s+(\S+)', open(os.path.join(ROOT, 'tools/patina.rev')).read(), re.M).group(1)
+PATINA_SRC = 'build/patina/' + PIN + '/src/'
 fails = 0
 
 def check(ok, what):
@@ -47,14 +50,14 @@ COMMANDS = {
     'ps': 'proc/ps_amiga.c',
     'top': 'proc/top_amiga.c',
     'Claude': 'claude/main_amiga.c',
-    'Patina': 'patina/patina.c',
-    'patina-menu': 'patina/menu.c',
-    'patina-gui': 'patina/gui.c',
-    'patina-index': 'patina/index.c',
-    'patina-flat': 'patina/flat.c',
-    'patina-icons': 'patina/icons.c',
-    'amnotify': 'patina/amnotify.c',
-    'AmTile': 'patina/tile.c',
+    'Patina': PATINA_SRC + 'patina/patina.c',
+    'patina-menu': PATINA_SRC + 'patina/menu.c',
+    'patina-gui': PATINA_SRC + 'patina/gui.c',
+    'patina-index': PATINA_SRC + 'patina/index.c',
+    'patina-flat': PATINA_SRC + 'patina/flat.c',
+    'patina-icons': PATINA_SRC + 'patina/icons.c',
+    'amnotify': PATINA_SRC + 'patina/amnotify.c',
+    'AmTile': PATINA_SRC + 'patina/tile.c',
     'WBPath': 'install/wbpath.c',
     'Agent': 'install/agent.c',
 }
@@ -106,7 +109,8 @@ for n in EXCLUDED:
     check(n in names, 'excluded %s is still a Makefile program' % n)
 
 for n in sorted(COMMANDS):
-    check(n in names, '%s is built by the Makefile' % n)
+    if not COMMANDS[n].startswith(PATINA_SRC):   # Patina's programs build in Patina's Makefile (S9)
+        check(n in names, '%s is built by the Makefile' % n)
     src = open(os.path.join(ROOT, COMMANDS[n])).read()
     check('#include "../tty/qmark.h"' in src or '#include "tty/qmark.h"' in src, '%s: %s includes tty/qmark.h' % (n, COMMANDS[n]))
     body = src[src.find('main('):] if 'main(' in src else ''

@@ -53,6 +53,7 @@
 #include <string.h>
 #include "../engine/vtengine.h"
 #include "../render/amiga_render.h"
+#include "../copper/ca.h"
 #include "../render/vtwin.h"
 #include "../render/painter.h"
 #include "../render/vtinput.h"
@@ -1827,6 +1828,10 @@ static void apply_profile(con *c)
         c->w.amiga_keys = sd_conf_key_index("amiga-keys", c->conf, p); /* Shift+Left / Right as Home / End */
     if (upconf_get(c->conf, p, "dither"))
         c->w.dither = sd_conf_key_index("dither", c->conf, p); /* few-pen screens dither */
+    if (upconf_get(c->conf, p, "copper-colours"))
+        c->w.copper = sd_conf_key_index("copper-colours", c->conf, p);
+    if (upconf_get(c->conf, p, "copper-pens"))
+        c->w.copper_pens = sd_conf_key_index("copper-pens", c->conf, p);
     if (upconf_get(c->conf, p, "outline-antialias"))
         c->w.outline_aa = sd_conf_key_index("outline-antialias", c->conf, p); /* outline glyphs drawn smoothed */
     if (upconf_get(c->conf, p, "outline-blend-dest")) /* R6.A: Prefs > Advanced row (D6) and the profile key */
@@ -2467,6 +2472,8 @@ static void window_fields(con *c, prefs_fields *f)
     f->backspace_bs = c->w.backspace_bs != 0;
     f->amiga_keys = c->w.amiga_keys != 0;
     f->dither = c->w.dither != 0;
+    f->copper = c->w.copper;
+    f->copper_pens = c->w.copper_pens;
     f->outline_aa = c->w.outline_aa != 0;
     f->blend_dest = c->w.blend_dest != 0;
     f->pad_extend = c->w.pad_extend != 0;
@@ -4342,6 +4349,7 @@ static void rip_write(con *c, struct DosPacket *p)
         if (r == RIPGLUE_START && rip_start(c, p, rest, restn))
             return;
     }
+    sync_size(c); /* the cursor moved: before the writer reads ConUnit */
     reply(p, p->dp_Arg3, 0);
     service_reads(c); /* the output may have queued a report */
 }
@@ -5499,13 +5507,30 @@ static int slash_colour(const char *arg, ULONG *rgb)
 /* /setup: this window's settings the profile can hold, with where each value
  * came from (W46): the profile's, this window's (a /command since), or the
  * built-in default. */
+/* a new copper refusal in the window (vr_set_copper only records it): said when the shell's line editor waits, so it
+   stands under the banner, directly above the prompt (le_show_above); a later one moves the prompt down under it.
+   shortcut: a window no cooked reader waits in keeps it unsaid (/setup shows the reason); say it there if asked */
+static void copper_news(con *c)
+{
+    static char msg[80];
+    int why;
+    if (c->nreads <= 0 || h_raw(c))
+        return;
+    why = vr_copper_news(&c->w.r);
+    if (!why)
+        return;
+    copy_str(msg, "[INFO] Copper colours off: ", sizeof(msg));
+    strncat(msg, ca_why_text(why), sizeof(msg) - strlen(msg) - 1);
+    le_show_above(&c->le, msg);
+}
+
 static void setup_text(con *c, char *ans, int cap)
 {
     const char *p = c->conf && profile_exists(c->conf, c->profile) ? c->profile : 0;
     const char *base = upconf_window_profile(c->conf, c->profile);
-    slash_row rows[9];
+    slash_row rows[10];
     const char *pv;
-    char font[UC_MAX_VALUE];
+    char font[UC_MAX_VALUE], cop[64];
     int n = 0;
     rows[n].name = "profile";
     rows[n].value = base ? base : "(none)";
@@ -5520,6 +5545,17 @@ static void setup_text(con *c, char *ans, int cap)
     rows[n].value = c->colors;
     pv = base ? upconf_str(c->conf, base, "colors", 0) : 0;
     rows[n].source = slash_source(c->colors, pv, "");
+    n++;
+    rows[n].name = "copper";
+    if (!c->w.copper)
+        rows[n].value = "off: copper-colours is off in the profile or Settings";
+    else if (vr_copper_why(&c->w.r)) {
+        copy_str(cop, "off: ", sizeof(cop));
+        strncat(cop, ca_why_text(vr_copper_why(&c->w.r)), sizeof(cop) - strlen(cop) - 1);
+        rows[n].value = cop;
+    } else
+        rows[n].value = "on";
+    rows[n].source = "this window";
     n++;
     copy_str(font, c->w.fontname, sizeof(font));
     rows[n].name = "font";
@@ -8701,6 +8737,15 @@ static void sync_size(con *c)
     cu = (struct ConUnit *)c->rom_io->io_Unit;
     cu->cu_XMax = (WORD)(vt_cols(c->w.t) - 1);
     cu->cu_YMax = (WORD)(vt_rows(c->w.t) - 1);
+    {
+        /* and its cursor, as upcon's fill_after_write does: the ROM unit is
+         * never written to, so cu_XCP/YCP stayed 0 and programs that read
+         * where their output ended (SuperType's dot matrix) were misled */
+        int x, y;
+        vt_cursor(c->w.t, &x, &y);
+        cu->cu_XCP = cu->cu_XCCP = (WORD)x;
+        cu->cu_YCP = cu->cu_YCCP = (WORD)y;
+    }
 }
 
 /* ixemul raises SIGWINCH from an input handler at priority 10 that
@@ -9597,6 +9642,7 @@ static LONG handler_main(void)
             wait |= 1UL << c->sn_port->mp_SigBit;
         own_screen_retry(c); /* an AUTO window's screen a visitor kept open */
         screen_pending(c);   /* a /screen from C:UPTerm (a packet, not a key) */
+        sync_size(c);        /* echo and keys move the cursor too */
         /* No trace lines in the loop itself: each log Write's reply re-arms
          * our DOS signal, so a trace here wakes the loop forever and filled
          * RAM: on the rig (2026-09-29). */
@@ -9639,6 +9685,7 @@ static LONG handler_main(void)
                 continue;
         } else {
         waited = vtwin_tick(&c->w); /* the frame clock: draw what is due, blink */
+        copper_news(c); /* a copper refusal from a settings apply or the window's open */
         if (waited && c->tm)
             theme_menu_wait(c, waited); /* /theme's list: has the bar rested? */
         if (waited && c->le.cmd_rest_us > 0)

@@ -24,6 +24,7 @@
 #define VR_EXACT_SLOTS 256  /* a power of two */
 #define VR_EXACT_MAX 160
 #define VR_IMG_SLOTS 512    /* image colours' pens, a power of two */
+#define VR_PIC_ALL 0x02     /* in vr_render.planar: a Super Type picture was seen here (W180): scrolls move every plane until a clear */
 #define VR_IMG_MAX 256
 
 /* A kitty picture's pens on a palette screen (render/pic_pens.h): per palette entry the screen pens a and b and
@@ -147,6 +148,7 @@ typedef struct vr_render {
     /* true-colour screen: direct colours through two exclusive scratch
      * pens, A and B, and the ink each holds now (0: none yet) */
     BYTE truecolor;
+    UBYTE copper_mode;    /* in truecolor's pad byte (con sits at its 26000-byte bound); copper ANSI colours (vr_set_copper): 0 off (default), 1 rows, 2 rows+plane; phase 1 stores it only */
     LONG scratch[2];
     ULONG scratch_ink[2];
     /* true-colour screen: pens obtained for exact direct colours, a hash
@@ -170,7 +172,7 @@ typedef struct vr_render {
      * It widens with each new pen and starts again at a full redraw.
      * blank: the text area is known to be all default background, so a
      * scroll moves nothing and is skipped. */
-    UBYTE mask, mask_on, planar, blank;
+    UBYTE mask, mask_on, planar, blank; /* planar: bit 0 a planar screen, VR_PIC_ALL bit (con sits at its 26000-byte bound) */
     UBYTE full_pass;      /* inside a draw of the whole grid on a planar screen: `seen` becomes the mask */
     UBYTE in_pass, bs_valid, bs_ok; /* a render pass is on; the default blank's style is known for it, and plain */
     UBYTE seen;           /* the pens drawn since that pass began */
@@ -209,6 +211,7 @@ typedef struct vr_render {
     WORD rect_x, rect_y, rect_w, rect_h;
     /* scrollback view: screen row y shows grid row y - view (0 = live) */
     WORD view;
+    UBYTE copper_k;       /* low nibble: copper pens per text row, 2, 4 or 8; high nibble: the copper refusal last said (vr_set_copper) */
     WORD jump;             /* jump scroll: screen row s shows grid row s + jump (vr_scroll) */
     WORD jump_step;        /* the spare rows the next jump leaves; doubles while scrolls keep coming */
     UBYTE whole_frame;     /* this pass draws a ?2026 frame the program ended: settled at vr_compose_end */
@@ -335,6 +338,21 @@ void vr_palette_changed(vr_render *r);
  * way). A change gives the pens back to be chosen again; the caller then
  * redraws (vr_redraw). */
 void vr_set_dither(vr_render *r, int on);
+
+/* the profile's `copper-colours` (0 off, the default; 1 rows; 2 rows+plane) and `copper-pens` (k = 2, 4 or 8): the
+ * copper recolours k pens per text row on native screens of few colours. Phase 1 stores the setting only: off or
+ * on, the drawing is unchanged until copper/ca_amiga.c lands. */
+void vr_set_copper(vr_render *r, int mode, int k);
+/* the CA_* reason copper colours are off in this window (0: on, or the setting is off) */
+int vr_copper_why(const vr_render *r);
+/* that reason once, when it is new and not yet said in the window; else 0 */
+int vr_copper_news(vr_render *r);
+/* 1 once after the copper colours went off or came back (quiet rule): the caller redraws the window (owner V6) */
+int vr_copper_tick(vr_render *r);
+/* 1 while the copper colours are open but not showing (the worker's quiet rule has not let them on yet): only the
+ * frame clock calls vr_copper_tick, so the caller keeps it running (a window written once and left idle, e.g.
+ * `Type >XCON:`, never took its copper pens otherwise) */
+int vr_copper_waiting(const vr_render *r);
 
 /* R4, the profile's `outline-antialias`: an outline glyph from UP-Term's
  * own TrueType engine drawn with its coverage (on, the default): blended

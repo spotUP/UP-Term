@@ -14,7 +14,7 @@
 #include <proto/exec.h>
 #include <proto/intuition.h>
 #include <proto/graphics.h>
-#include "../../patina/iconpen_dos.h"
+#include "patina/iconpen_dos.h"
 
 long __stack = 8192;
 const char iconpens_stack_cookie[] = "$STACK: 8192";

@@ -1,0 +1,112 @@
+/* ca.c -- copper ANSI colours, the pure part (ca.h) */
+#include <string.h>
+#include "ca.h"
+
+WORD ca_assign(const UWORD *cnt, const unsigned char *exact, WORD ncol, WORD k, struct CaRow *out)
+{
+    WORD c, i, j;
+    if (k > CA_MAXK) k = CA_MAXK;
+    out->n = 0;
+    for (c = 0; c < ncol; c++) {
+        if (!cnt[c] || (exact && exact[c])) continue;
+        /* insertion into the ranked list: strictly heavier goes first, so an equal weight stays behind the lower index */
+        for (i = out->n; i > 0 && cnt[out->col[i - 1]] < cnt[c]; i--) ;
+        if (i >= k) continue;
+        j = out->n < k ? out->n : k - 1;
+        for (; j > i; j--) out->col[j] = out->col[j - 1];
+        out->col[i] = (unsigned char)c;
+        if (out->n < k) out->n++;
+    }
+    return out->n;
+}
+
+void ca_shift(struct CaRow *rows, WORD nrows, WORD n)
+{
+    WORD i, m = n < 0 ? -n : n;
+    if (m >= nrows) { for (i = 0; i < nrows; i++) rows[i].n = 0; return; }
+    if (n > 0) memmove(rows, rows + n, (size_t)(nrows - n) * sizeof *rows);
+    else if (n < 0) memmove(rows + m, rows, (size_t)(nrows - m) * sizeof *rows);
+    for (i = 0; i < m; i++) rows[n > 0 ? nrows - 1 - i : i].n = 0;
+}
+
+#define CENT(H, R, V, L) do { e[n].line = ln; e[n].h = (H); e[n].reg = (R); e[n].val = (V); e[n++].lo = (L); } while (0)
+
+LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
+             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, struct PcpEnt *e)
+{
+    LONG n = 0;
+    WORD r, y, p, ln;
+    if (k > CA_MAXK) k = CA_MAXK;
+    if (he > 0xe2) held = (1u << k) - 1;   /* whole width: every pen is held (one set per line at h 0) */
+    for (r = r0; r <= r1; r++) {
+        const struct CaRow *w = rows + r;
+        for (y = 0; y < rowh; y++) {
+            ln = (WORD)(line0 + r * rowh + y);
+            /* held pens: only this window draws with them, so one set at h 0 and no put-back. On every line: the
+               merge gives an entry's register back to stock at h 0 of the next line (piccopper.h pcpMerge) */
+            for (p = 0; p < k; p++)
+                if (held >> p & 1)
+                    CENT(0, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+            if (lace && (ln & 1)) continue;
+            for (p = 0; p < k; p++)
+                if (!(held >> p & 1))
+                    CENT(hb, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+            for (p = 0; p < k; p++)
+                if (!(held >> p & 1)) CENT(he, (UWORD)(0x180 + 2 * pen[p]), 0, PCP_REST);
+        }
+    }
+    return n;
+}
+#undef CENT
+
+WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held)
+{
+    WORD got = 0, p, i, j;
+    unsigned char t, h[CA_MAXK], used[32] = {0};
+    if (k > CA_MAXK) k = CA_MAXK;
+    if (n > 32) n = 32;   /* bank 0 only: ca_frag's registers 0x180..0x1be, piccopper's BPLCON3 keeps bank 0 */
+    for (p = (WORD)(n - 1); p > 0 && got < k; p--)
+        if (take(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 1; used[p] = 1; }
+    for (p = (WORD)(n - 1); lend && p > 0 && got < k; p--)
+        if (!used[p] && lend(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 0; }
+    for (i = 1; i < got; i++)   /* ascending: ca_frag's registers per line */
+        for (j = i; j > 0 && out[j - 1] > out[j]; j--) {
+            t = out[j]; out[j] = out[j - 1]; out[j - 1] = t;
+            t = h[j]; h[j] = h[j - 1]; h[j - 1] = t;
+        }
+    *held = 0;
+    for (i = 0; i < got; i++) if (h[i]) *held |= 1u << i;
+    return got;
+}
+
+WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12)
+{
+    WORD p, i, best = -1;
+    long d, bd = 0x7fffffffL, dr, dg, db;
+    for (p = 0; p < n; p++) {
+        for (i = 0; i < k && cop[i] != p; i++) ;
+        if (i < k) continue;
+        dr = (long)((stock[p] >> 8) & 15) - ((rgb12 >> 8) & 15);
+        dg = (long)((stock[p] >> 4) & 15) - ((rgb12 >> 4) & 15);
+        db = (long)(stock[p] & 15) - (rgb12 & 15);
+        d = dr * dr + dg * dg + db * db;
+        if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+}
+
+WORD ca_mode_why(WORD depth, int hires, int shres, int hamehb, int fetch4)
+{
+    if (depth > 8 || shres || hamehb) return CA_DEPTH;   /* HAM/EHB: a bank 0 pen also drives other colours */
+    /* bitplane DMA takes every even cycle mid-line: hires 4+ planes, low resolution 7+, unless AGA fetches 4x */
+    if (!fetch4 && depth >= (hires ? 4 : 7)) return CA_NOMOVES;
+    return CA_OK;
+}
+
+const char *ca_why_text(int why)
+{
+    static const char *const t[] = {"", "graphics card screen", "screen depth not supported",
+                                    "no copper time in this screen mode", "out of memory", "copper process did not start",
+                                    "no pens left outside the screen's own", "other windows use all copper slots"};
+    return why > CA_OK && why <= CA_NOSLOT ? t[why] : "";
+}

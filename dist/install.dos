@@ -303,6 +303,13 @@ EndIf
 Lab system
 ; the handlers and their DOSDrivers, the terminal entries, the commands in C:
 Copy vtcon-handler L: CLONE
+; a 68000 or 68010 (ENV:UPTOPTCPU68000, set by the installer) gets the 68000 build of the
+; handler: the 68020 one only fails its startup there (XCON-68000-HANDLER)
+If EXISTS ENV:UPTOPTCPU68000
+  If EXISTS vtcon-handler.000
+    Copy vtcon-handler.000 L:vtcon-handler CLONE
+  EndIf
+EndIf
 Copy XCON DEVS:DOSDrivers/XCON CLONE
 Copy pty-handler L: CLONE
 Copy PTY DEVS:DOSDrivers/PTY CLONE

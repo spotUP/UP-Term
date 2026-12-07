@@ -36,8 +36,9 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   --os <30|31|314|32|321|322|35|39>: boot the owner's clean installed
                   Workbench of that version (paths.OS_IMAGES; own copy per rig,
                   --fresh copies it anew; the Kickstart goes with it)
-                  --screen <aga|aga256|rtg>: the Workbench screen mode from this start's first boot (as `rig.py aga|aga256|rtg`
+                  --screen <aga8|aga|aga256|rtg>: the Workbench screen mode from this start's first boot (as `rig.py aga8|aga|aga256|rtg`
                   without their reboot of a running rig; kept for later starts; rtg refused with --a500)
+  rig.py aga8     Workbench on native AGA (PAL hires, 8 colours) from next boot
   rig.py aga      Workbench on native AGA (PAL hires, 16 colours) from next boot
   rig.py rtg      Workbench back on the graphics card from next boot
   (The screen mode is the Workbench's ScreenMode prefs, not the config: the
@@ -170,8 +171,8 @@ if OS is not None and OS not in OS_NAMES:
 # and the reboot froze rig 30). It is written to RIG/screenmode.name before the clone, so later reboots keep it too.
 # Without it a start keeps the last choice. --a500 has no graphics card: rtg is refused there.
 SCREEN = sys.argv[sys.argv.index("--screen") + 1] if "--screen" in sys.argv[:-1] else None
-if SCREEN is not None and SCREEN not in ("aga", "aga256", "rtg"):
-    sys.exit("rig: --screen %s: one of aga aga256 rtg" % SCREEN)
+if SCREEN is not None and SCREEN not in ("aga8", "aga", "aga256", "rtg"):
+    sys.exit("rig: --screen %s: one of aga8 aga aga256 rtg" % SCREEN)
 if SCREEN == "rtg" and "--a500" in sys.argv:
     sys.exit("rig: --screen rtg: the --a500 machine has no graphics card")
 FRESH = "--fresh" in sys.argv
@@ -334,6 +335,8 @@ def kit_shadow_src(name):
         return USERLAND_SRC / name.split("/", 1)[1]
     if kitset.addon_src(ROOT, name, paths.UPTERM_ROOT):    # C:Claude, C:amiga-pi come from their own build (kitset.ADDONS)
         return kitset.addon_src(ROOT, name, paths.UPTERM_ROOT)
+    if name == "vtcon-handler":                             # the CPU's build: .000 on --a500
+        return built_handler()
     return (ROOT / "dist" if name in a1200_drift.DIST_SOURCES else build_amiga()) / name
 
 
@@ -687,7 +690,21 @@ A1200 = any(f in sys.argv for f in ("--a1200", "--stock", "--exact", "--fast"))
 # --a500: a 68000 at 7 MHz, cycle-exact, for the 68000 speed (vtcon plan W7, T1 pre-check 2): amiga_model A500
 # (OCS, the model's 512 KB chip + 512 KB slow RAM) with 8 MB Zorro II fast RAM as an A590 or a sidecar gives it,
 # no FPU, no graphics card, on paths.ROM_A500 (the A500/A600/A2000 3.1, 40.63) unless --kick names another ROM.
-A500 = "--a500" in sys.argv
+# A later command (`rig.py install`, `wasabi` ...) has no --a500 of its own: the rig's start.args record decides, so it
+# does not refresh the 68020 handler into a running A500 rig (XCON-68000-HANDLER gap, 2026-12-06). A start uses its argv.
+def recorded_a500(argv=None, start_file=None):
+    argv = sys.argv if argv is None else argv
+    if "--a500" in argv:
+        return True
+    if argv[1:2] == ["start"]:
+        return False
+    try:
+        return "--a500" in json.loads(pathlib.Path(start_file or START_ARGS).read_text())
+    except (OSError, ValueError):
+        return False
+A500 = recorded_a500()
+# DOpus 5.104 (LoadDB, DirectoryOpus) needs a 68020: on the 68000 LoadDB raises alert #00068020 as C:LoadWB and no Workbench opens.
+NO_DOPUS = "--no-dopus" in sys.argv or A500
 if A500 and "--kick" not in sys.argv:
     KICK = paths.ROM_A500   # the A1200 ROM needs a 68020; FS-UAE stops at once on a 68000
 # --ks13: the --a500 machine (same cycle-exact calibration) on paths.ROM_KS13, booting a copy of paths.ADF_WB13 (start_ks13)
@@ -1089,6 +1106,10 @@ def sys_hdf_kit_upterm(image):
     xdf_put(run, [(amiga(e.dest), e.src, None) for e in kit_entries(NOFPU, M060) if e.dest.startswith("UP-Term:")],
             "RIG-WARM-SRV-RACE")
 
+# RIG-START-BUILD-RACE: name -> bytes sys_hdf_upterm_bin put/found in the clone's UP-Term:bin. require_upterm_current
+# compares the booted drawer against these, not the live build/amiga: a build landing mid-boot tore the rig down.
+UPTERM_BIN_SNAPSHOT = {}
+
 def sys_hdf_upterm_bin(image):
     """RIG-BLACK-SCREEN / RIG-START-SYNC: upterm_sync for the clone, on the host, before it boots. The master image's
     UP-Term:bin holds an old patina-flat (242884 bytes, before PENS, 93ebc21a), and the PENS block (KIT_PENS_BLOCK_TEXT)
@@ -1115,7 +1136,9 @@ def sys_hdf_upterm_bin(image):
     if not held:
         return []
     ensure_built([built / n for n in held])   # before the compare: a rebuild after it would leave the drawer stale again
+    snap = {n: (built / n).read_bytes() for n in held}   # one read: a build landing now cannot split compare/write/check
     tmp = RIG / "upterm-bin.tmp"
+    put = RIG / "upterm-bin.put"
     def read_back(names):
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir(parents=True)
@@ -1125,21 +1148,26 @@ def sys_hdf_upterm_bin(image):
         run(*ops[1:], check=False)
         return lambda n: (tmp / n).read_bytes() if n in names and (tmp / n).is_file() else None
     try:
-        stale = stale_names(built, read_back(held))
+        stale = stale_names(built, read_back(held), snap)
+        UPTERM_BIN_SNAPSHOT.clear()
+        UPTERM_BIN_SNAPSHOT.update(snap)
         if not stale:
             return []
+        put.mkdir(parents=True, exist_ok=True)
         ops = []
         for n in stale:
-            ops += ["+", "delete", d + "/" + n, "+", "write", str(built / n), d + "/" + n]
+            (put / n).write_bytes(snap[n])
+            ops += ["+", "delete", d + "/" + n, "+", "write", str(put / n), d + "/" + n]
         run(*ops[1:])
         back = read_back(stale)
-        bad = [n for n in stale if back(n) != (built / n).read_bytes()]
+        bad = [n for n in stale if back(n) != snap[n]]
         if bad:
             sys.exit("rig: the clone's %s/%s differs from build/amiga after the write (RIG-BLACK-SCREEN)" % (d, ", ".join(bad)))
         print("[OK] put %d into the clone's %s: %s" % (len(stale), d, ", ".join(stale)))
         return stale
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        shutil.rmtree(put, ignore_errors=True)
 
 def user_startup_with_block_before_kit(data, name, text):
     """data (S:User-Startup bytes) with the rig block <name> (text) before the first kit ';BEGIN UP-Term' block, or at
@@ -1535,7 +1563,7 @@ def unimplemented_lines():
 # The Amiga picture each screen mode puts in the window, in Amiga pixels: the master sys.hdf's
 # ScreenMode prefs is uaegfx mode 0x5004xxxx (800x600, `rig.py rtg`); `rig.py aga|aga256` and the
 # --os images are PAL hires (640x256, line-doubled to 640x512 and cropped there by FS-UAE's zoom).
-SCREEN_SIZES = {"rtg": (800, 600), "aga": (640, 512), "aga256": (640, 512)}
+SCREEN_SIZES = {"rtg": (800, 600), "aga8": (640, 512), "aga": (640, 512), "aga256": (640, 512)}
 WINDOW_BUDGET = (1280, 1024)   # the window size the rigs opened at before integer scaling
 
 def window_size():
@@ -1553,7 +1581,12 @@ def window_lines():
     w, h = SCREEN_SIZES[name]
     k = max(1, min(WINDOW_BUDGET[0] // w, WINDOW_BUDGET[1] // h))
     zoom = ["zoom = full"] if OVERSCAN else [] if name == "rtg" else ["zoom = 640x512"]   # --overscan: every mode, rtg included
-    return ["window_width = %d" % (w * k), "window_height = %d" % (h * k)] + zoom   # AGA: crop the overscan border, or x2 no longer fits
+    # each rig opens at its own spot: all rigs at one spot covered each other fully, and a covered window
+    # made `screencapture -l` return a stale frame (2026-12-05). x wraps in the ~232 pt a 1512 pt display
+    # leaves beside a 1280 window; y steps every 6 rigs, so 30 consecutive rigs never share a spot
+    n = paths.RIG_N
+    pos = ["window_x = %d" % (n % 6 * 40), "window_y = %d" % (30 + n // 6 % 5 * 40)]
+    return ["window_width = %d" % (w * k), "window_height = %d" % (h * k)] + pos + zoom   # AGA: crop the overscan border, or x2 no longer fits
 
 def amiberry_machine():
     """The machine setup() builds for FS-UAE, as the dict tools/rig/amiberry.py spells in Amiberry's keys."""
@@ -1619,7 +1652,8 @@ HOST_KEYS = [
 # The ScreenMode prefs files VTC: holds (IFF PREF/PRHD/SCRM, 62 bytes): rig.py aga|aga256|rtg copy them to
 # ENVARC:Sys/screenmode.prefs and os_image_copy puts aga256 into a clean image. They had no source in the repo;
 # a rig other than rig 1 got them only by a hand copy. (name, DisplayID, width, height, depth) as rig 1 holds them.
-SCREENMODE_PREFS = [("aga16", 0x00029000, 0x280, 0x100, 4), ("aga256", 0x00029000, 0x280, 0x100, 8),
+# aga8: depth 3, for checks that need a Workbench of 8 colours (Patina AA gate, S10 2026-12-01).
+SCREENMODE_PREFS = [("aga8", 0x00029000, 0x280, 0x100, 3), ("aga16", 0x00029000, 0x280, 0x100, 4), ("aga256", 0x00029000, 0x280, 0x100, 8),
                     ("rtg", 0x50041303, 0xffff, 0xffff, 24), ("rtg360", 0x50041303, 0x280, 0x168, 24)]
 
 
@@ -1706,7 +1740,7 @@ def setup():
     if OS or OS32:
         tree = RIG / ("os-%s" % OS if OS else "os32")
         # --no-dopus strips the blocks; otherwise the tree gets 5.104 as the clone does (`rig.py dopus` installed it)
-        os_tree_no_dopus(tree) if "--no-dopus" in sys.argv else os_tree_dopus(tree)
+        os_tree_no_dopus(tree) if NO_DOPUS else os_tree_dopus(tree)
         os_tree_no_wasabid(tree)
         os_tree_shadows_block(tree)
     (RIG / "boot/s").mkdir(exist_ok=True)
@@ -1911,6 +1945,27 @@ def softreset():
 
 SOFTRESET_MARKER = b"fsuae-softreset-v1"
 
+def coreaudio_answers():
+    """True when CoreAudio answers system_profiler within 8 s. Its own function so host tests that stub
+    subprocess can stub this probe too (RIG-TEST-PROBE-NONE)."""
+    # -nospawn: else system_profiler forks a setsid child that run's timeout kill would orphan
+    try:
+        subprocess.run(["system_profiler", "-nospawn", "SPAudioDataType"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
+def fsuae_argv():
+    """FS-UAE command line. A wedged coreaudiod (spinning, never answers) blocks SDL_InitAudio
+    forever, so the emulator sits at 0% CPU before the kickstart runs ("go not started");
+    then the rig boots with dummy audio instead of hanging (2026-12-02, rigs 7/8/9/46)."""
+    argv = ["nice", "-n", "19", str(paths.FSUAE), str(CFG)]
+    if not coreaudio_answers():
+        print("[WARN] rig: CoreAudio does not answer (coreaudiod wedged; fix: sudo killall coreaudiod); booting with no sound")
+        argv.append("--audio_driver=dummy")
+    return argv
+
 def fsuae_stdio():
     """stdin, stdout, stderr for the FS-UAE process: the debugger FIFO and log with --debugger, else null."""
     if not DEBUGGER:
@@ -1956,10 +2011,10 @@ def stage_upterm(dest, vsh):
                     str(dest.with_name(dest.name + ".info")), "--drawer"], check=True)
 
 def stage_patina_assets(vtc):
-    """RIG-NO-THEMES: dist/patina-themes to VTC:patina-themes and the kit's JetBrainsMono.ttf (the
+    """RIG-NO-THEMES: the pinned Patina's dist/patina-themes to VTC:patina-themes and the kit's JetBrainsMono.ttf (the
     Makefile's JBMONO_TTF, installed as Files/fonts/JetBrainsMono.ttf) to VTC:fonts; the boot
     (PATINA_ASSETS_BOOT) puts them at UP-Term:Patina/Themes and FONTS:."""
-    themes = sorted((ROOT / "dist/patina-themes").glob("*.theme"))
+    themes = sorted((paths.PATINA_PIN / "src/dist/patina-themes").glob("*.theme"))   # Patina's since the split (S9)
     if themes:
         (vtc / "patina-themes").mkdir(parents=True, exist_ok=True)
         for f in themes:
@@ -1972,7 +2027,7 @@ def stage_patina_assets(vtc):
         for f in themes:
             shutil.copyfile(f, live / f.name)
     else:
-        print("no themes in %s: the rig's theme list stays empty" % (ROOT / "dist/patina-themes"))
+        print("no themes in %s: the rig's theme list stays empty" % (paths.PATINA_PIN / "src/dist/patina-themes"))
     ttf = ROOT / "build/jbmono/JetBrainsMono-Regular.ttf"
     if ttf.is_file():
         (vtc / "fonts").mkdir(exist_ok=True)
@@ -2081,6 +2136,7 @@ def stage_openmui(vtc, d):
         if mark.exists():
             (ix / "muimaster.library").unlink(missing_ok=True)
             shutil.rmtree(ix / "mui", ignore_errors=True)
+            shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
             mark.unlink()
         return
     lib = openmui_check(d)
@@ -2089,6 +2145,12 @@ def stage_openmui(vtc, d):
     shutil.rmtree(ix / "mui", ignore_errors=True)
     if (lib.parent / "mui").is_dir():
         shutil.copytree(lib.parent / "mui", ix / "mui")
+    # OpenMUI loads its class files from LIBS:OpenMUI/; without them ARexx commands return rc 20
+    shutil.rmtree(ix / "OpenMUI", ignore_errors=True)
+    if (lib.parent / "OpenMUI").is_dir():
+        shutil.copytree(lib.parent / "OpenMUI", ix / "OpenMUI")
+    else:
+        print("rig: warning: %s has no Libs/OpenMUI (old build); ARexx commands will fail" % d)
     mark.write_text(str(d))
     print("staged OpenMUI from %s into ixp6" % d)
 
@@ -2111,9 +2173,14 @@ def program_pairs(vtc, built):
     start, the menu rig's stale_guard) copies them; before, install, start and restage each had their own set and
     the start printed 16 stale programs on every boot (RIG-START-VTC-DRIFT, MENU-STALE-RESTAGE-DRIFT)."""
     pairs = []
-    for f in sorted(built.iterdir()):
-        if f.is_file():
-            pairs += [(f, vtc / f.name), (f, vtc / paths.UPTERM_DRAWER / "bin" / f.name)]
+    files = {f.name: f for f in built.iterdir() if f.is_file()}
+    # the Patina programs come from the pinned Patina build, not build/amiga (patina split S8-c)
+    files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    # --a500: VTC:vtcon-handler is the 68000 build (built_handler); the 68020 one fails its startup there
+    if A500 and "vtcon-handler" in files:
+        files["vtcon-handler"] = built_handler()
+    for name, f in sorted(files.items()):
+        pairs += [(f, vtc / name), (f, vtc / paths.UPTERM_DRAWER / "bin" / name)]
     # the dist's userland in the UP-Term drawer's bin too: the boot's shadow copies it only into what UP-Term:
     # names, so VTC:Apps/bin kept a stale curl that outlived Esc by 22-27 s in the RJ.7 run (rig 7,
     # RJ7-CURL-SHADOW, 2026-10-29)
@@ -2147,12 +2214,15 @@ def ensure_built(files, run=None):
         print("[WARN] RIG_NO_BUILD=1: build/amiga pushed as it is, no stale check")
         return []
     run = run or subprocess.run
-    own = (ROOT / "build/amiga").resolve()
-    names = sorted({f.name for f in map(pathlib.Path, files) if f.resolve().parent == own} - _BUILT_CURRENT)
+    # this tree's build/amiga and the pinned Patina build (the Makefile's pin rule builds those, patina split S8-c)
+    own = {(ROOT / "build/amiga").resolve(), paths.PATINA_BUILD.resolve()}
+    picked = {f.name: f.resolve() for f in map(pathlib.Path, files)
+              if f.resolve().parent in own and f.name not in _BUILT_CURRENT}
+    names = sorted(picked)
     if not names:
         return []
     env = {**os.environ, "UPTERM_ROOT": str(paths.UPTERM_ROOT)}
-    targets = ["build/amiga/" + n for n in names]
+    targets = [os.path.relpath(picked[n], ROOT.resolve()) for n in names]
     with paths.build_lock(ROOT):   # parallel rig starts on this tree wait here instead of racing in build/
         stale = _build_stale(targets, run, env)
     _BUILT_CURRENT.update(names)   # one start calls this 4 times (each a make -n parse, 8-43 s); later calls skip these names
@@ -2372,16 +2442,20 @@ def merge_build():
     install reads (symlinks, in a temporary directory) and sets it as build_amiga()."""
     global _MERGED_BUILD
     mine, main = ROOT / "build/amiga", paths.MAIN_CHECKOUT / "build/amiga"
+    # the Patina programs come from the pinned Patina build, never build/amiga (patina split S8-c)
+    pin = {n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()}
     own = {f.name for f in mine.iterdir() if f.is_file()} if mine.is_dir() else set()
-    theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own] \
+    theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own and f.name not in pin] \
         if main.is_dir() and main.resolve() != mine.resolve() else []
-    if not theirs:
+    if not theirs and not pin:
         _MERGED_BUILD = None
         return build_amiga()
     d = pathlib.Path(tempfile.mkdtemp(prefix="rig-build-amiga-"))
     for f in sorted(mine.iterdir()) if mine.is_dir() else []:
-        if f.is_file():
+        if f.is_file() and f.name not in pin:
             (d / f.name).symlink_to(f.resolve())
+    for f in pin.values():
+        (d / f.name).symlink_to(f.resolve())
     for f in theirs:
         (d / f.name).symlink_to(f.resolve())
         print("[WARN] %s missing: installing the main checkout's %s (make worktree-ready, then make amiga, for this tree's)"
@@ -2392,7 +2466,8 @@ def merge_build():
 
 def built_handler():
     """The handler every rig run needs, from build_amiga() (this tree's, else the main checkout's)."""
-    f = build_amiga() / "vtcon-handler"
+    # --a500 (a 68000): the 68000 build; the 68020 one fails its startup there (XCON-68000-HANDLER)
+    f = build_amiga() / ("vtcon-handler.000" if A500 else "vtcon-handler")
     if not f.is_file():
         sys.exit("[ERROR] no %s: run make amiga (make worktree-ready seeds build/ from the main checkout)" % f)
     return f
@@ -2457,12 +2532,8 @@ def screenmode(name):
     """Install a ScreenMode prefs file (saved from ours) and reboot."""
     sys.path.insert(0, str(ROOT / "tools/rig"))
     import ami
-    if name == "aga":
-        cmd = b"Copy VTC:screenmode.aga16.prefs ENVARC:Sys/screenmode.prefs"
-    elif name == "aga256":  # the aga16 file with depth 8 (SCRM sm_Depth)
-        cmd = b"Copy VTC:screenmode.aga256.prefs ENVARC:Sys/screenmode.prefs"
-    else:
-        cmd = b"Copy VTC:screenmode.rtg.prefs ENVARC:Sys/screenmode.prefs"
+    # aga is the aga16 file; aga8/aga256 are the aga16 file with depth 3/8 (SCRM sm_Depth)
+    cmd = b"Copy VTC:screenmode.%s.prefs ENVARC:Sys/screenmode.prefs" % {"aga": "aga16"}.get(name, name).encode()
     print(ami.req(0x02, (20).to_bytes(2, "big") + cmd)[4:].decode("latin-1"))
     SCREENMODE_NAME.write_text(name)   # the reboot's fresh sys.hdf gets the mode from here (sys_hdf_screenmode)
     args = reboot_args(sys.argv[2:])
@@ -2764,7 +2835,7 @@ def start_ks13():
     pathlib.Path(SERIAL).touch()
     paths.cap_fsuae_log(limit=0)
     fin, fout, ferr = fsuae_stdio()
-    proc = subprocess.Popen(["nice", "-n", "19", str(paths.FSUAE), str(CFG)], stdin=fin, stdout=fout, stderr=ferr,
+    proc = subprocess.Popen(fsuae_argv(), stdin=fin, stdout=fout, stderr=ferr,
                             start_new_session=True)
     t0 = time.time()
     while not (boot / "ks13.up").exists():
@@ -2889,7 +2960,7 @@ def _start(retries):
             sys_hdf_monitors(RIG / "sys.hdf")
         with phase("sys_hdf_no_wasabid"):
             sys_hdf_no_wasabid(RIG / "sys.hdf")
-        if "--no-dopus" in sys.argv:
+        if NO_DOPUS:
             with phase("sys_hdf_no_dopus"):
                 sys_hdf_no_dopus(RIG / "sys.hdf")
         else:
@@ -2938,7 +3009,7 @@ def _start(retries):
     else:  # a bare binary: detached, so the rig outlives this command; nice 19 so the
         # machine-load gates of other sessions do not block on the rig
         fin, fout, ferr = fsuae_stdio()
-        emu_proc = subprocess.Popen(["nice", "-n", "19", str(paths.FSUAE), str(CFG)], stdin=fin,
+        emu_proc = subprocess.Popen(fsuae_argv(), stdin=fin,
                          stdout=fout, stderr=ferr, start_new_session=True)
     subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), "logwatch"], stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
@@ -3061,14 +3132,16 @@ def upterm_assign_cmds(user_startup):
     a = upterm_assign(user_startup)
     return ['Assign >NIL: UP-Term: "%s:%s"' % a] if a else ["Assign >NIL: UP-Term: VTC:" + paths.UPTERM_DRAWER]
 
-def stale_names(built, remote_bytes):
+def stale_names(built, remote_bytes, expect=None):
     """Names of the files in `built` whose copy on the rig (remote_bytes(name): bytes, None when not installed there)
-    differs. A program the rig does not hold is not stale: nothing runs it."""
+    differs. A program the rig does not hold is not stale: nothing runs it. expect (name -> bytes) replaces the build
+    file's bytes for the names it holds (RIG-START-BUILD-RACE)."""
     out = []
+    expect = expect or {}
     for f in sorted(built.iterdir()):
         if f.is_file():
             r = remote_bytes(f.name)
-            if r is not None and r != f.read_bytes():
+            if r is not None and r != (expect[f.name] if f.name in expect else f.read_bytes()):
                 out.append(f.name)
     return out
 
@@ -3081,18 +3154,18 @@ def upterm_bin():
     out = ami.req(0x02, struct.pack(">H", 30) + b"Assign UP-Term: EXISTS", 60)[4:].decode("latin-1")
     return kit_upterm_dir(out).rstrip("/") + "/bin"
 
-def upterm_sync(check=False):
+def upterm_sync(check=False, expect=None):
     """rig.py upterm-sync [--check]: the build/amiga programs in the rig's UP-Term:bin against the build. --check prints
     [WARN] N stale in <path>: names, or [OK]. Without it the build copies are put there and read back (rc 1 if one differs).
     Rig 84 ran a fixed Patina beside pre-fix patina-gui and patina-menu out of this drawer, nothing warned."""
     import ami
-    built = ROOT / "build/amiga"
+    built = merge_build()   # this tree's build/amiga, the pinned Patina programs, the main checkout's for the rest
     d = upterm_bin()
     import struct
     # only names the drawer holds: reading all of build/amiga back costs one round trip per file on every start
     held = set(ami.req(0x02, struct.pack(">H", 30) + ("List \"%s\" FILES QUICK NOHEAD" % d).encode("latin-1"), 60)[4:]
                .decode("latin-1").lower().split())
-    stale = stale_names(built, lambda n: ami.read_file(d + "/" + n) if n.lower() in held else None)
+    stale = stale_names(built, lambda n: ami.read_file(d + "/" + n) if n.lower() in held else None, expect)
     if check or not stale:
         print("[WARN] %d stale in %s: %s" % (len(stale), d, ", ".join(stale)) if stale else "[OK] %s matches build/amiga" % d)
         return stale
@@ -3110,7 +3183,7 @@ def require_upterm_current():
     the boot CLI at the PENS line, black screen). sys_hdf_upterm_bin makes a clone current before it boots; a drawer
     this still finds stale (an --os host tree, a copy the boot wrote) needs `rig.py upterm-sync` and a reboot."""
     try:
-        stale = upterm_sync(check=True)
+        stale = upterm_sync(check=True, expect=UPTERM_BIN_SNAPSHOT)   # what the clone booted, not a build since
     except BaseException as e:   # a failed look (no answer, no build/amiga) still never fails the start
         print("[WARN] rig: UP-Term:bin staleness check failed: %s" % e)
         return
@@ -3443,6 +3516,27 @@ def watchdog_step(now, rig_n, idle_min, last_cmd, long_active, stop_fn, owner_de
     stop_fn()
     return True
 
+def owner_input(hid_idle_s, front_pid, emu_pids):
+    """True when the owner is using this rig's window: host keyboard/mouse input within the last WATCHDOG_EVERY s
+    (hid_idle_s, None when unknown) while one of this rig's emulator pids (emu_pids) is the frontmost app
+    (RIG-IDLE-OWNER-INPUT: two eye-check rigs were stopped while the owner typed and clicked in them)."""
+    return hid_idle_s is not None and hid_idle_s < WATCHDOG_EVERY and front_pid in emu_pids
+
+def owner_at_window():
+    """owner_input() from the live host: HIDIdleTime of IOHIDSystem (ns) and the frontmost app's pid (lsappinfo);
+    neither needs the Accessibility permission. Any read failure counts as no input."""
+    try:
+        hid = subprocess.run(["ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True, timeout=10).stdout
+        m = re.search(r'"HIDIdleTime" = (\d+)', hid)
+        front = subprocess.run(["lsappinfo", "info", "-only", "pid", subprocess.run(["lsappinfo", "front"],
+                               capture_output=True, text=True, timeout=10).stdout.strip()],
+                               capture_output=True, text=True, timeout=10).stdout
+        f = re.search(r'"pid"=(\d+)', front)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    pids = {int(l.split()[0]) for l in mine()}
+    return owner_input(int(m.group(1)) / 1e9 if m else None, int(f.group(1)) if f else None, pids)
+
 def reset_loop_step(prev_resets, resets, recover_fn):
     """One reset-loop check; calls recover_fn() and returns True when the FS-UAE log grew by WATCHDOG_RESET_LOOP or
     more "CPU reset" lines since the last check (paths.fsuae_reset_count). The first check (prev_resets None) only
@@ -3513,6 +3607,8 @@ def watchdog():
         if not mine():
             break
         gone = owner_gone(owner_pid)
+        if owner_at_window():
+            paths.touch_command()   # the owner typing or clicking in this rig's window is activity, as a command is
         def do_stop():
             with log.open("a") as f:
                 f.write("%s %s: stopping rig %d\n" % (time.strftime("%F %T"), "owner session pid %s gone" % owner_pid if gone else "idle %d min" % n, paths.RIG_N))
@@ -3638,7 +3734,7 @@ def dopus():
 
 # the commands that talk to a running rig; start, setup and install bring VTC: to the build themselves, stop, status,
 # reboot, kit-restore, logwatch and watchdog send it nothing. Every other path to a rig (ami.py, the scripts) passes ami.req.
-GATED = ("dbg", "dbgbreak", "wasabi", "muforce", "aga", "aga256", "rtg", "dopus")
+GATED = ("dbg", "dbgbreak", "wasabi", "muforce", "aga8", "aga", "aga256", "rtg", "dopus")
 
 CLEAR_TRIES = 4
 GC_IDLE_SECONDS = 2 * 3600   # a rig folder idle this long, with no emulator on it and no start in progress, is stale
@@ -3967,7 +4063,7 @@ def main(argv):
     """Run the command argv[1]. --help, -h, help and ? (alone or after a command) print this file's usage (rc 0), the command not run; no command or an
     unknown one prints it to stderr (rc 2)."""
     cmds = {"setup": setup, "start": start, "stop": stop_command, "clear": clear, "gc": gc, "reboot": reboot, "install": install, "kit-restore": kit_restore,
-            "status": status, "upterm-sync": upterm_sync_command, "logwatch": logwatch, "serialwatch": serialwatch, "muforce": muforce, "dbg": dbg, "dbgbreak": dbgbreak, "softreset": softreset, "watchdog": watchdog, "hold": hold, "wasabi": wasabi, "aga": lambda: screenmode("aga"),
+            "status": status, "upterm-sync": upterm_sync_command, "logwatch": logwatch, "serialwatch": serialwatch, "muforce": muforce, "dbg": dbg, "dbgbreak": dbgbreak, "softreset": softreset, "watchdog": watchdog, "hold": hold, "wasabi": wasabi, "aga8": lambda: screenmode("aga8"), "aga": lambda: screenmode("aga"),
             "aga256": lambda: screenmode("aga256"), "rtg": lambda: screenmode("rtg"), "dopus": dopus}
     helps = ("--help", "-h", "help", "?")
     if len(argv) > 1 and (argv[1] in helps or (argv[1] in cmds and any(a in helps for a in argv[2:]))):

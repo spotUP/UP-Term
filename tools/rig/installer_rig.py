@@ -1059,7 +1059,7 @@ def run_kingcon():
     ck(ir.run('Type S:User-Startup')[1] == startup_before, 'after Uninstall: S:User-Startup as it was, byte for byte')
     # CON: is the foreign handler's until the next boot: every write is done (Uninstall returned), 5 s of quiet, then reboot
     time.sleep(5)
-    rig("stop", "--keep")
+    rig_stop()
     rig_start()
     ir._shown = None
     ck(ir.run('VTC:UPConsole STATUS')[0] in (0, 5), 'the rig was rebooted: CON: is the ROM\'s again')
@@ -1133,7 +1133,47 @@ def check_other_disk_leaves_sys_upterm(ck, before):
     ir.check_dest_leaves_sys_upterm(ck, before, 'a drawer on another disk leaves SYS:UP-Term as it was')
 
 
+def run_base_68000(case):
+    """The base Install on the 68000 rig (--a500) refuses before it writes anything (owner 2026-12-06, A500-UNINSTALL-68000):
+    the shared 68020 check (dist/common/requirements.installer) aborts, the page says so, and S:User-Startup, the
+    UP-Term: assign and VTCX:UP-Term are as before. The abort page is answered with its one button (Proceed, id 90)."""
+    ck = Checks()
+    ir.prepare(None)
+    ir.run_long('rununinstall')   # a run that stopped half-way left things behind
+    ir.drop_upterm_assign()
+    startup_before = ir.run('Type S:User-Startup')[1]
+    before = ir.lib_state()
+    inst = find_installer()
+    if not inst:
+        return False, 'no Installer on the rig (Which Installer, SYS:System, SYS:Utilities, C:)'
+    ir.run('Run >NIL: "%s" VTC:distkit/Install APPNAME UP-Term MINUSER AVERAGE DEFUSER AVERAGE NOLOG' % inst, 30)
+    time.sleep(5)
+    text, t0, last, n = '', time.time(), None, 0
+    while installer_running(inst) and time.time() - t0 < 120:
+        tree = ami.req(0x0D).decode('latin-1')
+        title, gads = installer_page(tree)
+        if title and tree != last:   # every page: the Welcome page comes first, the abort page after its Proceed
+            last, n = tree, n + 1
+            time.sleep(1)
+            page = ' '.join(window_ocr(tree, '%s-refuse%d' % (case, n)).split())
+            print('installer page %d [%s]: %s' % (n, title, page))
+            text += ' ' + page
+        if 90 in gads:
+            click(gads[90][0])
+        time.sleep(3)
+    ck(not installer_running(inst), 'the Installer ended by itself after the refusal', '')
+    ck('68020' in text, 'the page says UP-Term needs a 68020 or better', text)
+    ck(ir.run('Assign >NIL: UP-Term: EXISTS')[0] != 0, 'no UP-Term: assign', '')
+    ck(ir.run('List >NIL: VTCX:UP-Term')[0] != 0, 'no VTCX:UP-Term', '')
+    ck(ir.run('Type S:User-Startup')[1] == startup_before, 'S:User-Startup as it was, byte for byte', '')
+    ck(ir.lib_state() == before, 'LIBS: as it was', '')
+    print('installer_rig %s: passed %d of %d' % (case, ck.total - len(ck.failed), ck.total))
+    return not ck.failed, '; '.join(ck.failed) or 'all %d checks' % ck.total
+
+
 def run_base_case(case):
+    if '--a500' in RIG_FLAGS and case == 'default':
+        return run_base_68000(case)
     level, dest = CASES[case]
     ck = Checks()
     ir.prepare(dest)
@@ -1432,7 +1472,7 @@ def run_addon_case(pkg):
 
 def run_addon_68000(pkg):
     """A stand-alone add-on (needs-base "-") on the 68000 rig (--a500, plan D10): the base Installer refuses the 68000
-    by design (distkit Install: "UP-Term needs a 68020 or better"), so the add-on's own Install icon runs alone, on a
+    by design (distkit Install: "UP-Term needs a 68020 or better", run_base_68000), so the add-on's own Install icon runs alone, on a
     Workbench with no UP-Term: assign, as on a real 68000. Its Install picks the 68000 build (ENV:UPTOPTCPU68000);
     for dopus the installed DOpus5:DirectoryOpus must be the os3-68000 one by md5. Then its Uninstall, and
     S:User-Startup as before apart from the blocks the package leaves (DOpus stays, owner rule). Before: the base ran
@@ -1647,6 +1687,14 @@ def rig_start():
     rig("start", *restart_args())
 
 
+def rig_stop():
+    """`rig.py stop --keep` with the run's purpose (restart_args: the command line's, else the rig's own). A bare stop
+    has none, and rig.py refused it as another owner's rig (RIG-TOOL-BUGS, 2026-12-06)."""
+    a = restart_args()
+    i = a.index("--purpose") if "--purpose" in a else len(a)
+    rig("stop", "--keep", *a[i:i + 2])
+
+
 def rig_reboot():
     """`rig.py reboot` (DH0: kept) with the same options as rig_start. A bare `reboot` takes start.args as they are, so a
     purpose given on this run's command line never reached the window, and a rig started without one stayed untitled."""
@@ -1711,13 +1759,16 @@ def _main(fx, only, flags):
         for pkg in case_packages(case)[0]:
             if not (ir.kit_dir(pkg) / "Install").exists():
                 raise SystemExit('no kit %s: make dist first' % ir.kit_dir(pkg))
+    refusal = ir.missing_helpers() or ir.stale_kit()
+    if refusal:   # before the boot: prepare() refused it after the rig was started, and left the rig running (RIG-TOOL-BUGS)
+        raise SystemExit(refusal)
     todo, skip = verdicts.select(STORE, names, fingerprint, only, "FAILED" in flags, "FORCE" in flags)
     for c, why in skip:
         print("[SKIP] %s: %s" % (c, why))
     booted = False
     for case, _ in todo:
         if not booted:
-            rig("stop", "--keep")
+            rig_stop()
             rig_start()
             ir._shown = None   # a fresh boot: the watched window (UPTERM_RIG_SHOW) opens again
             fx.take()   # the user's files and assigns, before any case plants its own

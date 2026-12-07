@@ -40,6 +40,7 @@ enum {
     AM_FLATPRIV, /* flat-private-screens: windows on every screen get flat frames, private screens too (off/on, default on); a screen-themes exclude rule matching the screen title keeps stock frames */
     AM_WELCOME, /* welcome-shown: the first-start welcome window was shown and ticked "don't show again" (off/on, default off); no Prefs gadget */
     AM_SCREENTHEMES, /* screen-themes: per-screen themes from ENVARC:Patina/screen-themes (off/on, default on; off = only Workbench gets the main theme); no Prefs gadget */
+    AM_COPPER,  /* copper-colours: off (default), bar, bar-title, bar-title-backdrop; Patina's piccopper bands (copper/cband.h, thoughts/spot/patina-copper-pens-design.md) */
     AM_NKEYS
 };
 
@@ -76,6 +77,8 @@ int amconf_flat_index(const am_prefs *p, int key);
 int amconf_icon_outline(const am_prefs *p);
 /* icon-text as DK_ICONTEXT_* value (0 plain, 1 outline, 2 shadow); anything else is plain */
 int amconf_icon_text(const am_prefs *p);
+/* copper-colours as an index: 0 off, 1 bar, 2 bar and title, 3 bar, title and backdrop (unknown: off) */
+int amconf_copper(const am_prefs *p);
 /* ai-agent as the raw word; empty -> the default "claude". handler/tabprog.h (tabprog_agent_tab) maps it to a tab */
 const char *amconf_agent(const am_prefs *p);
 /* shot-dir as the raw path; empty -> the default "RAM:Shots" */

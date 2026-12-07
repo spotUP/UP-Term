@@ -15,7 +15,7 @@
 #define PREFS_UI_H
 
 /* ---- gadget ids: stable, the rig names them ------------------------------ */
-#include "../render/gthemes_core.h"
+#include "render/gthemes_core.h"
 
 enum {
     /* in every page */
@@ -32,6 +32,7 @@ enum {
     PG_FG = 40, PG_FG_HEX = 41, PG_BG = 42, PG_BG_HEX = 43,
     PG_SELFG = 44, PG_SELFG_HEX = 45, PG_SELBG = 46, PG_SELBG_HEX = 47,
     PG_THEME = 48, PG_DITHER = 49, PG_PADDING = 50, PG_OUTLINE_AA = 51,
+    PG_COPPER = 52, PG_COPPER_PENS = 53,
     /* Palette: PG_PAL + i the swatch of entry i, PG_PAL_HEX + i its hex field */
     PG_PAL = 60, PG_PAL_HEX = 80,
     /* Keyboard */
@@ -50,7 +51,7 @@ enum {
     PC_HEX = 155, PC_SWATCH = 156, PC_OK = 157, PC_CANCEL = 158,
     PG_AM_GTHEME_CHOOSE = 159,
     PG_AM_FLAT = 160, PG_AM_FLATGAD = 161, PG_AM_FLATSIZE = 162, PG_AM_ICONSTYLE = 163, PG_AM_FLATSTATUS = 164,
-    PG_AM_BORDERBLANK = 165, PG_AM_ICONTEXT = 166, PG_AM_UIAA = 167, PG_AM_FLATPRIV = 168,
+    PG_AM_BORDERBLANK = 165, PG_AM_ICONTEXT = 166, PG_AM_UIAA = 167, PG_AM_FLATPRIV = 168, PG_AM_COPPER = 169,
     PN_NAME = 170, PN_OK = 171, PN_CANCEL = 172,
     PG_AM_MUSIC_CHOOSE = 175, PG_AM_DEMO_CHOOSE = 176, PG_AM_HIDE_CHOOSE = 177,
     PG_WINBORDER = 178, PG_WINTITLE = 179
@@ -58,6 +59,17 @@ enum {
 
 enum { PG_PAGE_GENERAL, PG_PAGE_COLORS, PG_PAGE_PALETTE, PG_PAGE_KEYBOARD, PG_PAGE_ADVANCED,
        PG_PAGE_PATINA, PG_PAGE_FLAT, PG_NPAGES };
+/* shortcut: Flat page hidden for Patina v1.1 (owner 2026-12-01), unhide when the flat look is finished.
+ * The one switch: release kits build with -DUP_FLAT_RELEASE (vtcon.mk, Patina Makefile: the dist goals), which turns the
+ * flat look off by default and leaves the Flat page (the last page) out of the page cycle. Dev builds keep both on. */
+#ifdef UP_FLAT_RELEASE
+#define PG_FLAT_SHOWN 0
+#define SD_FLAT_DEFAULT "off"
+#else
+#define PG_FLAT_SHOWN 1
+#define SD_FLAT_DEFAULT "on"
+#endif
+#define PG_NPAGES_SHOWN (PG_NPAGES - 1 + PG_FLAT_SHOWN) /* the pages the Prefs window cycles through */
 /* TE-4: the Theme Editor pages of the Patina menu. They follow PG_NPAGES on purpose: the Prefs window loops over PG_NPAGES pages
  * and draws a gadget per row, and these pages have rows (swatches, groups, elements) with no gadget. Only the menu shows them. */
 enum { PG_PAGE_THEME = PG_NPAGES, PG_PAGE_THEME_SWATCHES, PG_PAGE_THEME_GROUPS, PG_PAGE_THEME_ELEMENTS, PG_PAGE_THEME_TYPE,

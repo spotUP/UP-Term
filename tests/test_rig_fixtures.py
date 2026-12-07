@@ -808,13 +808,15 @@ class Step12(unittest.TestCase):
             'codex': {'input': [{'role': 'user', 'content': 'hello'}]}}
 
     def test_the_fixture_serves_each_adapter_route(self):
-        import json, subprocess, time, urllib.request
+        import json, subprocess, urllib.request
         import amigapi_rig as ar
         port = 18312
         fx = subprocess.Popen([sys.executable, '-I', str(ROOT / 'tools/claude_fixture.py'), '--port', str(port), '--delay', '0'],
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
-            time.sleep(1)
+            # the fixture prints this line after bind(); a fixed sleep lost the race on a loaded machine
+            first = fx.stdout.readline()
+            self.assertTrue(first.startswith('[INFO] serving the recorded streams on port %d' % port), first)
             self.assertEqual(len({r[1] for r in ar.ADAPTERS_12}), 7)
             for tag, _, _, _, route, _ in ar.ADAPTERS_12:
                 req = urllib.request.Request('http://127.0.0.1:%d%s' % (port, route), json.dumps(self.BODY[tag]).encode(),
@@ -1017,7 +1019,8 @@ class RigStart(unittest.TestCase):
         master.write_bytes(b"MASTER")
         saved = (rig.RIG, rig.OS, rig.OS32, rig.mine, rig.SRC_HDF, rig.START_ARGS, rig.subprocess.run,
                  rig.sys_hdf_cpu_lib, rig.sys_hdf_screenmode, rig.sys_hdf_no_wasabid, rig.sys_hdf_kit, rig.port_listeners,
-                 rig.sys_hdf_monitors, rig.sys_hdf_dopus, rig.sys_hdf_no_dopus, rig.sys_hdf_shadows_block)
+                 rig.sys_hdf_monitors, rig.sys_hdf_dopus, rig.sys_hdf_no_dopus, rig.sys_hdf_shadows_block,
+                 rig.sys_hdf_upterm_bin, rig.sys_hdf_edit_file, rig.sys_hdf_a500, rig.sys_hdf_skip_blocks)
         class NoWrite:
             def write_text(self, *_): raise RigStart.Stop()
         def run(cmd, *a, **k):
@@ -1036,6 +1039,11 @@ class RigStart(unittest.TestCase):
             rig.sys_hdf_monitors = lambda image: steps.append(["monitors", image.name])
             rig.sys_hdf_dopus = rig.sys_hdf_no_dopus = lambda image: steps.append(["dopus", image.name])
             rig.sys_hdf_shadows_block = lambda image: steps.append(["shadows", image.name])
+            # the later writes into the clone (upterm bin, the LoadResource edit, the A500 and skip blocks) run xdftool
+            rig.sys_hdf_upterm_bin = lambda image: steps.append(["upterm_bin", image.name])
+            rig.sys_hdf_edit_file = lambda image, *a: steps.append(["edit_file", image.name])
+            rig.sys_hdf_a500 = lambda image: steps.append(["a500", image.name])
+            rig.sys_hdf_skip_blocks = lambda image: steps.append(["skip_blocks", image.name])
             (rig.RIG / "sys.hdf").write_bytes(b"DIRTY from a killed run")
             try:
                 rig.start()
@@ -1045,7 +1053,8 @@ class RigStart(unittest.TestCase):
         finally:
             (rig.RIG, rig.OS, rig.OS32, rig.mine, rig.SRC_HDF, rig.START_ARGS, rig.subprocess.run,
              rig.sys_hdf_cpu_lib, rig.sys_hdf_screenmode, rig.sys_hdf_no_wasabid, rig.sys_hdf_kit, rig.port_listeners,
-             rig.sys_hdf_monitors, rig.sys_hdf_dopus, rig.sys_hdf_no_dopus, rig.sys_hdf_shadows_block) = saved
+             rig.sys_hdf_monitors, rig.sys_hdf_dopus, rig.sys_hdf_no_dopus, rig.sys_hdf_shadows_block,
+             rig.sys_hdf_upterm_bin, rig.sys_hdf_edit_file, rig.sys_hdf_a500, rig.sys_hdf_skip_blocks) = saved
 
     def test_start_replaces_sys_hdf_from_the_master_by_clone_before_the_writes_into_it(self):
         import tempfile
@@ -1057,7 +1066,8 @@ class RigStart(unittest.TestCase):
             steps, rigdir = self.start_with(d, clone)
             self.assertEqual((rigdir / "sys.hdf").read_bytes(), b"MASTER", "the dirty disk was not replaced")
             self.assertFalse((rigdir / "sys.hdf.new").exists())
-            self.assertEqual([s[0] for s in steps], ["cp", "screenmode", "monitors", "no_wasabid", "dopus", "kit", "shadows", "cpu_lib"],
+            self.assertEqual([s[0] for s in steps], ["cp", "screenmode", "monitors", "no_wasabid", "dopus", "kit", "upterm_bin",
+                                                     "shadows", "edit_file", "skip_blocks", "cpu_lib"],
                              "the clone happens once, before every write into the image")
 
     def test_start_without_a_clone_fails_and_never_copies_the_whole_disk(self):

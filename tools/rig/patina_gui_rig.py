@@ -41,7 +41,7 @@ and starts that Patina); alone (or with only --no-build) it runs only that. --he
 import hashlib, os, re, shlex, shutil, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths, ami, condev_rig as c, stage_rig, patina_window_rig, upkg_rig
-from patina_geom_src import GEOM_SRC
+from patina_geom_src import GEOM_SRC, PATINA_SRC, PATINA_MOVED
 
 LAMIGA, SPACE, ESC, RETURN, DOWN, UP = 0x40, 0x40, 0x45, 0x44, 0x4D, 0x4C
 TITLE = 'Patina'
@@ -73,7 +73,7 @@ def check(ok, what):
 def build_geom():
     out = os.path.join(tempfile.mkdtemp(prefix='patina_geom'), 'geom')
     src = GEOM_SRC
-    r = subprocess.run(['cc', '-std=c99', '-I', 'build/amiga', '-I', '.', '-o', out] + src, cwd=REPO, capture_output=True, text=True)
+    r = subprocess.run(['cc', '-std=c99', '-I', 'build/amiga', '-I', '.', '-I', PATINA_SRC + '/build/amiga', '-I', PATINA_SRC, '-I', PATINA_MOVED, '-o', out] + src, cwd=REPO, capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('patina_geom did not build:\n' + r.stderr[-600:])
     return out

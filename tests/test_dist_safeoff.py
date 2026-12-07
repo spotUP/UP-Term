@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """dist/S/safe-off names only commands the kit installs (plan 2026-10-29-patina-p4-capture-notify-power.md R4.12).
-Every command word in the script is an AmigaDOS script keyword or a program that install.dos copies to UP-Term:bin or C:
-(Reboot, amnotify); the script itself ships in the S drawer and is copied to UP-Term:S."""
+Every command word in the script is an AmigaDOS script keyword or a program an install.dos copies to UP-Term:bin or C:
+(Reboot; amnotify, which the up-patina add-on installs since the Patina split a60c6561, as it does the System menu that
+runs safe-off); the script itself ships in the base kit's S drawer and is copied to UP-Term:S."""
 import pathlib, re, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 KEYWORDS = {"if", "else", "endif"}
 SCRIPT = (ROOT / "dist/S/safe-off").read_text()
 DOS = (ROOT / "dist/install.dos").read_text()
 PARTS = (ROOT / "dist/parts.txt").read_text()
+# up-patina's drawer is in the pinned Patina source (patina split S9)
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
+ADDON_DOS = (PATINA_SRC / "dist/addons/patina/install.dos").read_text()
 
 
 def words():
@@ -21,7 +25,8 @@ def words():
 
 class SafeOff(unittest.TestCase):
     def test_only_installed_commands(self):
-        copy = [l for l in map(str.strip, DOS.splitlines()) if l.startswith("Copy") and ("UP-Term:bin" in l or "C:" in l)]
+        copy = [l for l in map(str.strip, (DOS + ADDON_DOS).splitlines())
+                if l.startswith("Copy") and any(d in l for d in ("UP-Term:bin", "UPTREAL:bin", "C:"))]
         installed = {"reboot", "amnotify"}
         for w in words():
             w = w.split("/")[-1] if w.lower() == "up-term:bin/amnotify" else w
@@ -35,7 +40,7 @@ class SafeOff(unittest.TestCase):
         for line in SCRIPT.splitlines():
             if "amnotify" in line and not line.strip().startswith(";"):
                 self.assertTrue(line.strip().startswith("UP-Term:bin/amnotify"), line)
-        self.assertRegex(DOS, r"(?m)^Copy Patina .*\bamnotify\b.* UP-Term:bin")
+        self.assertRegex(ADDON_DOS, r"(?m)^Copy Patina .*\bamnotify\b.* UPTREAL:bin\b")
 
     def test_menu_row_and_key(self):
         km = (ROOT / "dist/keymap").read_text()
@@ -47,7 +52,7 @@ class SafeOff(unittest.TestCase):
         # both live inside UP-Term: (bin, S); Uninstall deletes that whole drawer and nothing is copied outside it
         un = (ROOT / "dist/Uninstall").read_text()
         self.assertIn('Delete >NIL: "$updest" ALL QUIET', un)
-        for l in DOS.splitlines():
+        for l in (DOS + ADDON_DOS).splitlines():
             if "amnotify" in l or "safe-off" in l:
                 self.assertNotRegex(l, r"\b(C|SYS|S):\S*", l)
 

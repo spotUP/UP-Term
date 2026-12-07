@@ -9,6 +9,8 @@ import pathlib, re, sys, unittest
 from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
 sys.path.insert(0, str(ROOT / "tools/rig"))
 
 import patina_menu_rig as m
@@ -40,7 +42,7 @@ class LevelCursor(unittest.TestCase):
             self.assertEqual(self.downs([status, "Apps", "Games", "System"], "Games"), 1, status)
 
     def test_status_texts_are_the_ones_the_menu_writes(self):
-        src = (ROOT / "patina/index_core.c").read_text()
+        src = (PATINA_SRC / "patina/index_core.c").read_text()
         for text in re.findall(r'"(Scan[^"]*)"', src):
             self.assertTrue(m.SCAN_STATUS.match(text + "x"), text)
 

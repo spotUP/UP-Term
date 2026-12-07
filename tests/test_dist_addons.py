@@ -7,6 +7,8 @@ stops the install, the record part is last, each Uninstall and parts.txt hold to
 import os, pathlib, re, sys, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
+PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 import mkinstaller as mi
@@ -16,6 +18,8 @@ import slim
 import test_dist_installer as ti
 
 ADDONS = [r for r in pkgs.rows() if r['id'] != 'base']
+# up-patina's drawer and its script assembler live in Patina (patina split S9): its scripts are Patina's to check
+DRAWERS = [r for r in ADDONS if r['id'] != 'patina']
 
 
 def scripts(pkg_id):
@@ -32,7 +36,7 @@ def parts_of(dos):
 
 class EveryAddOn(unittest.TestCase):
     def each(self):
-        return [(r['id'], scripts(r['id'])) for r in ADDONS]
+        return [(r['id'], scripts(r['id'])) for r in DRAWERS]
 
     def test_every_add_on_row_has_its_drawer_and_every_slim_package_is_one(self):
         """One loop over the whole table: the add-ons are the hand-written six plus every slim package."""
@@ -757,10 +761,12 @@ class DopusAddOn(unittest.TestCase):
         guard = '(if (and (= "NO" "NO") (or (= (database "cpu") "68000")'
         self.assertIn(abort, scripts('dopus')['installer'])
         self.assertNotIn(guard, scripts('dopus')['installer'])
-        for pkg_id in [r['id'] for r in ADDONS if r['id'] != 'dopus']:
+        for pkg_id in [r['id'] for r in DRAWERS if r['id'] != 'dopus']:
             self.assertIn(guard, scripts(pkg_id)['installer'], pkg_id)
+        # the base refuses a 68000 too (owner 2026-12-06): the check is the first thing it runs, before any write
         base = mi.build(ROOT / 'dist/Install.installer', 'base')
         self.assertIn(guard, base)
+        self.assertLess(base.index(guard), base.index('ENV:UPTOPTCPU68000'))
 
 
 
@@ -972,12 +978,12 @@ class UhcAddOn(unittest.TestCase):
     def test_one_shared_command_path_copy_serves_vsh_and_patina(self):
         """No second copy loop: vsh's wb_path() and Patina's pl_dup_path()/pl_free_path() use config/cmdpath.h,
         and Patina copies the Workbench process's path first (own CLI path as fallback), UP-Term:bin last."""
-        for f in ('shell/vsh.c', 'patina/proclaunch.c', 'patina/wblaunch.c'):
-            t = (ROOT / f).read_text()
+        for f in (ROOT / 'shell/vsh.c', PATINA_SRC / 'patina/proclaunch.c', PATINA_SRC / 'patina/wblaunch.c'):
+            t = f.read_text()
             self.assertIn('config/cmdpath.h', t, f)
             self.assertNotIn('AllocVec(2 * sizeof(BPTR)', t, f)
         self.assertIn('cmdpath_copy(*field, 0)', (ROOT / 'shell/vsh.c').read_text())
-        pl = (ROOT / 'patina/proclaunch.c').read_text()
+        pl = (PATINA_SRC / 'patina/proclaunch.c').read_text()
         dup = pl[pl.index('BPTR pl_dup_path'):pl.index('void pl_free_path')]
         self.assertLess(dup.index('cmdpath_workbench()'), dup.index('FindTask(0)'))
         self.assertLess(dup.index('cmdpath_copy('), dup.index('PL_BIN_DIR'))

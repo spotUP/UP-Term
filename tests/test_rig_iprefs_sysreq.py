@@ -31,7 +31,7 @@ class NoBoardMonitors(unittest.TestCase):
 
     def test_the_clone_chain_drops_them(self):
         src = (ROOT / "tools/rig/rig.py").read_text()
-        a = src.index("    elif not OS and not OS32:\n        fresh_sys_hdf()")
+        a = src.index("    elif not OS and not OS32:\n        with phase(\"fresh_sys_hdf\"):\n            fresh_sys_hdf()")
         self.assertIn("sys_hdf_monitors(RIG / \"sys.hdf\")", src[a:a + 900])
 
 
@@ -78,17 +78,19 @@ class Bounded(unittest.TestCase):
                           'G 1 8 62 74x16 custom - "Retry"', 'G 0 404 62 84x16 custom - "Cancel"'])
         clicks = []
         fake = types.SimpleNamespace(
-            req=lambda op: bytes([1, 0, 2, 128, 1, 0, 2]) if op == 0x0A else tree.encode(),
+            # capture_sysreq (RIG5-SYSREQ-CAPTURE) also runs Assign/Info through req(0x02, payload)
+            req=lambda op, *a: bytes([1, 0, 2, 128, 1, 0, 2]) if op == 0x0A else b"\0\0\0\0" if op == 0x02 else tree.encode(),
             pointer_scale=lambda: (1, 1), script=lambda *a: clicks.append(a))
-        saved = (sys.modules.get("ami"), rig.RIG, rig.time.sleep)
+        saved = (sys.modules.get("ami"), rig.RIG, rig.time.sleep, rig.paths.FSUAE_LOG_DIR)
         sys.modules["ami"] = fake
         rig.RIG = pathlib.Path(tempfile.mkdtemp())
+        rig.paths.FSUAE_LOG_DIR = rig.RIG / "logs"   # keep the capture out of the real build/rigN/logs
         rig.time.sleep = lambda s: None
         try:
             with self.assertRaises(SystemExit) as cm:
                 rig.retry_wb_reset()
         finally:
-            sys.modules["ami"], rig.RIG, rig.time.sleep = saved
+            sys.modules["ami"], rig.RIG, rig.time.sleep, rig.paths.FSUAE_LOG_DIR = saved
         self.assertEqual(len(clicks), rig.WB_RESET_RETRIES)
         self.assertIn("System Request", str(cm.exception))
 

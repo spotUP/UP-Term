@@ -1,0 +1,56 @@
+/* ca.h -- copper ANSI colours, the pure part (no vtcon or Amiga types; host tested by tests/test_ca.c): which ANSI
+ * colours of a text row get the row's copper pens (ca_assign), the per-row table's scroll (ca_shift) and the
+ * piccopper fragment that loads the pens per row (ca_frag). Design: thoughts/spot/copper-ansi-design.md sections 2, 4.
+ * The Amiga side (ca_open, ca_geometry, ca_row, ca_scroll, ca_active, ca_close) is phase 2 (ca_amiga.c).
+ */
+#ifndef CA_H
+#define CA_H
+#include "piccopper.h"
+
+#define CA_MAXK 8   /* the setting "Copper pens" (copper-pens): 2, 4 or 8 */
+
+/* one text row: copper pen pen[i] shows ANSI colour col[i] for i < n; the rest of the k pens show their stock colour */
+struct CaRow { unsigned char n; unsigned char col[CA_MAXK]; };
+
+/* rank a row's colours: cnt[c] = the row's weight of colour c (bg cells by area, fg cells by count), exact[c] = 1 when
+   the stock pens show c exactly (costs nothing, never gets a copper pen). The k heaviest of the rest, ties to the
+   lower index (deterministic), go to out in rank order; returns out->n */
+WORD ca_assign(const UWORD *cnt, const unsigned char *exact, WORD ncol, WORD k, struct CaRow *out);
+
+/* the screen scrolled n rows (n > 0: text moved up, n < 0: down): rows[i] takes rows[i + n]; vacated rows get n = 0 */
+void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
+
+/* the fragment for rows r0..r1 (row r starts on line line0 + r * rowh): every row loads all k pens pen[0..k-1], an
+   assigned pen rgb[col] (12 bits), the rest stock[pen]. Held pens (bit i of held: pen[i] obtained exclusive, ca_pick)
+   and every pen when he > 0xe2: set at h 0 of every line of the row, no put-back (nothing else draws with them; the
+   merge gives a register back to stock at h 0 of the next line, so a set on the first line only left lines 1.. grey).
+   Borrowed pens load at hb and are put back (PCP_REST) at he on every line of the row: on AGA a put-back of a 24-bit
+   stock colour is 4 MOVEs, and on hires 8 planes a run per held pen spilled into the next line and the loads landed
+   20+ columns late (aga256 artefacts 2026-12-06). lace: h > 0 entries on even lines only (piccopper.h: a second wait
+   at a passed column runs late on the field's line pair).
+   e holds (r1 - r0 + 1) * rowh * 2 * k entries at most; returns the count, sorted for pcpValid */
+LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
+             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, struct PcpEnt *e);
+/* the window's copper pens (owner 2026-12-06): any free pens, not only a top run. take(u, pen) obtains pen for this
+   window alone and answers it, or -1 when another program holds it or the screen's reserve keeps it (pen_rule.h
+   vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;
+   out gets up to k of them in ascending order. 0: none free, copper off (CA_NOPENS) */
+typedef long (*ca_take_fn)(void *u, WORD pen);
+/* up to k copper pens of n, never pen 0, ascending in out. Free pens first (take obtains them, top first); the rest
+   are borrowed from pens other programs hold, where lend allows (lend may be 0). Pens 1..31 only on any depth
+   (colour bank 0, the registers ca_frag writes). *held gets bit i for each out[i]
+   take obtained: only those go back with ReleasePen */
+WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held);
+/* the stock pen (of n, colours stock[] in 12 bits) nearest to rgb12 that is none of the k copper pens cop[], or -1 */
+WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12);
+
+/* why copper colours are off: ca_open's refusals (*why), and CA_NOSLOT when other windows use all copper slots */
+enum { CA_OK, CA_RTG, CA_DEPTH, CA_NOMOVES, CA_NOMEM, CA_NOWORKER, CA_NOPENS, CA_NOSLOT };
+/* a planar screen's refusal, else CA_OK: CA_DEPTH over 8 planes, superhires (shres), HAM or EHB (hamehb);
+   CA_NOMOVES where bitplane DMA leaves the copper no cycle mid-line (hires 4+ planes, low resolution 7+) unless
+   AGA fetches 4x (fetch4: FMODE bits 1-0 set). 6-8 planes run with copper pens from bank 0 only (ca_pick) */
+WORD ca_mode_why(WORD depth, int hires, int shres, int hamehb, int fetch4);
+/* the words for a refusal ("" for CA_OK or an unknown value): the [INFO] line, /setup and the Colors page */
+const char *ca_why_text(int why);
+
+#endif

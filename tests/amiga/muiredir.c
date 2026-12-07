@@ -21,7 +21,7 @@
 #include <proto/intuition.h>
 #include <proto/utility.h>
 #include <libraries/mui.h>
-#include "../../render/flat_shared.h"
+#include "render/flat_shared.h"
 
 long __stack = 16384;
 const char muiredir_stack_cookie[] = "$STACK: 16384";

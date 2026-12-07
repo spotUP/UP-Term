@@ -1,4 +1,4 @@
-"""tools/rig/upkg_browse_rig.py: the Info free-space parser and the precheck message.
+"""tools/rig/upkg_rig.py (moved from upkg_browse_rig.py in 2fdfa52d): the Info free-space parser and the precheck message.
 
 Regression (2026-10-22, rig 4): the 106M System: filled up during the base install, a DOS "volume full"
 requester took the keys, and the run reported dead keys. The numbers below are Info on a fresh rig copy.
@@ -8,7 +8,7 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "rig"))
-import upkg_browse_rig as b  # noqa: E402
+import upkg_rig as b  # noqa: E402
 
 fails = 0
 checks = 0

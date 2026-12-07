@@ -16,6 +16,8 @@
 
 /* a check's file texts: off first, on second */
 static const sd_value v_off_on[] = { { "off", "Off" }, { "on", "On" } };
+static const sd_value v_copper[] = { { "off", "Off" }, { "rows", "Rows" }, { "rows+plane", "Rows and plane" } };
+static const sd_value v_copper_pens[] = { { "2", "2" }, { "4", "4" }, { "8", "8" } };
 static const sd_value v_ignore_scroll[] = { { "ignore", "Off" }, { "scroll", "On" } };
 static const sd_value v_hide_show[] = { { "hide", "Off" }, { "show", "On" } };
 static const sd_value v_background_extend[] = { { "background", "Off" }, { "extend", "On" } };
@@ -50,6 +52,8 @@ static const sd_value v_icons[] = { { "generic", "Generic" }, { "amiga", "Amiga"
 static const sd_value v_flatsize[] = { { "stock", "Stock" }, { "thin", "Thin" } };
 static const sd_value v_iconstyle[] = { { "filled", "Filled" }, { "outline", "Outline" } };
 static const sd_value v_icontext[] = { { "plain", "Plain" }, { "outline", "Outline" }, { "shadow", "Shadow" } };
+static const sd_value v_amcopper[] = { { "off", "Off" }, { "bar", "Bar" }, { "bar-title", "Bar and title" },
+                                     { "bar-title-backdrop", "Bar, title and backdrop" } };
 static const sd_value v_termmenu[] = { { "text", "Text" }, { "graphical", "Graphical" } };
 static const sd_value v_mode[] = { { "graphical", "Drawn" }, { "text", "Text" }, { "minimal", "Minimal" } };
 
@@ -93,7 +97,7 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_WINBORDER, "window-border", 0, PG_PAGE_GENERAL, SD_CHECK, "_Window border",
       "Off: no border, title bar or gadgets; the text gets the whole window.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(win_border), 0, NORANGE, PG_WINBORDER, 0, 0, 1, 0 },
-    { SDI_WINTITLE, "window-title", 0, PG_PAGE_GENERAL, SD_CHECK, "Window title bar",
+    { SDI_WINTITLE, "window-title", 0, PG_PAGE_GENERAL, SD_CHECK, "Window titl_e bar",
       "With the border off: on keeps the title bar, off leaves a bare window.",
       VALS(v_off_on), "off", SD_UPTERM, SDF_INT, FO(win_title), 0, NORANGE, PG_WINTITLE, 0, 0, 1, 0 },
     /* Colors */
@@ -115,6 +119,12 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_DITHER, "dither", 0, PG_PAGE_COLORS, SD_CHECK, "_Dither on few colours",
       "On a screen of few colours, mix two colours for one that is missing.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(dither), 0, NORANGE, PG_DITHER, 0, 0, 1, 0 },
+    { SDI_COPPER, "copper-colours", 0, PG_PAGE_COLORS, SD_CYCLE, "Co_pper colours",
+      "Few-colour native screens: the copper recolours pens per text row (a hack).",
+      VALS(v_copper), "rows", SD_UPTERM, SDF_INT, FO(copper), 0, NORANGE, PG_COPPER, 0, 0, 1, 0 },
+    { SDI_COPPER_PENS, "copper-pens", 0, PG_PAGE_COLORS, SD_CYCLE, "Copper pe_ns",
+      "Pens the copper recolours on each text row when Copper colours is on.",
+      VALS(v_copper_pens), "4", SD_UPTERM, SDF_INT, FO(copper_pens), 0, NORANGE, PG_COPPER_PENS, 0, 0, 1, 0 },
     { SDI_OUTLINE_AA, "outline-antialias", 0, PG_PAGE_COLORS, SD_CHECK, "_Antialias outline glyphs",
       "Fallback font glyphs get soft edges in shades between text and background.",
       VALS(v_off_on), "on", SD_UPTERM, SDF_INT, FO(outline_aa), 0, NORANGE, PG_OUTLINE_AA, 0, 0, 1, 0 },
@@ -232,10 +242,10 @@ const sd_setting sd_settings[SDI_COUNT] = {
       NOVALS, "", SD_PATINA, SDF_AMSTR, AO(AM_FONT), UC_MAX_VALUE, NORANGE, PG_AM_FONT, 0, 0, 1, 0 },
     { SDI_AM_FLAT, "flat-system-look", 0, PG_PAGE_FLAT, SD_CHECK, "Flat system _look",
       "Flat frames and flat pen roles, your colours stay. Off: stock pens.",
-      VALS(v_off_on), "on", SD_PATINA, SDF_AMSTR, AO(AM_FLAT), UC_MAX_VALUE, NORANGE, PG_AM_FLAT, 0, 0, 1, 0 },
+      VALS(v_off_on), SD_FLAT_DEFAULT, SD_PATINA, SDF_AMSTR, AO(AM_FLAT), UC_MAX_VALUE, NORANGE, PG_AM_FLAT, 0, 0, 1, 0 },
     { SDI_AM_FLATGAD, "flat-window-gadgets", 0, PG_PAGE_FLAT, SD_CHECK, "Flat _window gadgets",
       "Draw the close, depth and zoom gadgets of windows as flat glyphs.",
-      VALS(v_off_on), "on", SD_PATINA, SDF_AMSTR, AO(AM_FLATGAD), UC_MAX_VALUE, NORANGE, PG_AM_FLATGAD, 0, 0, 1, 0 },
+      VALS(v_off_on), SD_FLAT_DEFAULT, SD_PATINA, SDF_AMSTR, AO(AM_FLATGAD), UC_MAX_VALUE, NORANGE, PG_AM_FLATGAD, 0, 0, 1, 0 },
     { SDI_AM_FLATSIZE, "flat-border-size", 0, PG_PAGE_FLAT, SD_CYCLE, "_Border and title size",
       "Stock: the size of the system. Thin: slimmer window borders and title bars.",
       VALS(v_flatsize), "stock", SD_PATINA, SDF_AMSTR, AO(AM_FLATSIZE), UC_MAX_VALUE, NORANGE,
@@ -257,6 +267,10 @@ const sd_setting sd_settings[SDI_COUNT] = {
     { SDI_AM_FLATPRIV, "flat-private-screens", 0, PG_PAGE_FLAT, SD_CHECK, "Flat _private screens",
       "Flat frames on every screen. Screen theme exclude rules keep a screen stock.",
       VALS(v_off_on), "on", SD_PATINA, SDF_AMSTR, AO(AM_FLATPRIV), UC_MAX_VALUE, NORANGE, PG_AM_FLATPRIV, 0, 0, 1, 0 },
+    { SDI_AM_COPPER, "copper-colours", 0, PG_PAGE_FLAT, SD_CYCLE, "C_opper colours",
+      "Native screens: exact theme colours by copper. A hack; turn off if wrong.",
+      VALS(v_amcopper), "off", SD_PATINA, SDF_AMSTR, AO(AM_COPPER), UC_MAX_VALUE, NORANGE,
+      PG_AM_COPPER, 0, 0, 1, 0 },
     { SDI_AM_FLATSTATUS, 0, 0, PG_PAGE_FLAT, SD_INFO, "Flat st_atus",
       "What patina-flat reports: on, off, held, absent. Read only.",
       NOVALS, "", SD_UPTERM, SDF_NONE, 0, 0, NORANGE, PG_AM_FLATSTATUS, 0, 0, 1, 0 },
@@ -390,7 +404,7 @@ int sd_conf_key_index(const char *key, const upconf *c, const char *p)
 
 const int sd_write_order[] = {
     SDI_FALLBACK, SDI_SCREEN, SDI_SCREEN_MODE, SDI_SCROLLBACK, SDI_ASPECT, SDI_BACKSPACE, SDI_AMIGAKEYS,
-    SDI_DITHER, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
+    SDI_DITHER, SDI_COPPER, SDI_COPPER_PENS, SDI_OUTLINE_AA, SDI_PADDING, SDI_BLEND_DEST, SDI_HLCAT, SDI_SPLIT_RESTORE, SDI_CLIPBOARD, SDI_RIP, SDI_LINK, SDI_TERM, SDI_COLORS,
     SDI_CURSOR, SDI_BLINK, SDI_BELL, SDI_BOLD, SDI_META, SDI_COPY, SDI_WHEEL, SDI_REFLOW, SDI_MUSIC, SDI_SCROLLBAR, SDI_WINBORDER, SDI_WINTITLE,
     SDI_COMPLETE, SDI_KC_MATCH, SDI_KC_INFO, SDI_KC_CACHE,
     /* the look */
@@ -519,7 +533,7 @@ int sd_page_by_name(const char *name)
     int i;
     for (i = 0; name && i < PG_NPAGES_ALL; i++)
         if (!strcmp(name, sd_page_names[i]))
-            return i;
+            return i >= PG_NPAGES_SHOWN && i < PG_NPAGES ? -1 : i; /* a hidden Prefs page (prefs_ui.h) is not there */
     return -1;
 }
 

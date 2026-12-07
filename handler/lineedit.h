@@ -163,6 +163,7 @@ void le_no_command(le_line *le);
 /* A completion menu: the names (NUL-separated) in columns under the line,
  * then prompt and line again below them. */
 void le_show_list(le_line *le, const char *names, int len);
+void le_show_above(le_line *le, const char *msg);
 /* KingCON's printed list (FNCMODE L, Ctrl+D): 19-character columns,
  * (width + 1) / 19 of them where width is the last column's index (at
  * least one), a name over 18 characters (its suffix counted) cut to 15

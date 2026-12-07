@@ -20,6 +20,7 @@ test. Run: UPTERM_RIG=7 python3 tools/rig/patina_theme_save_rig.py [--selects 1-
 Exit status 1 on any [FAIL]."""
 import os, re, struct, sys, time, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths
 import ami, condev_rig as c
 import patina_gui_rig as g
 
@@ -217,7 +218,7 @@ def term_profile():
 
 def theme_accent(name):
     """The accent of the shipped theme `name` as an (r, g, b) tuple, from dist/patina-themes."""
-    t = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'dist', 'patina-themes', name + '.theme')
+    t = os.path.join(str(paths.PATINA_PIN), 'src', 'dist', 'patina-themes', name + '.theme')
     with open(t, encoding='latin-1') as f:
         m = re.search(r'^accent\s*=\s*"#([0-9a-fA-F]{6})"', f.read(), re.M)
     v = int(m.group(1), 16)

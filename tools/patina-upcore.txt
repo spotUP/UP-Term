@@ -20,6 +20,10 @@ config/upconf.c
 config/upconf.h
 config/win_core.c
 config/win_core.h
+copper/cband.c
+copper/cband.h
+copper/piccopper.c
+copper/piccopper.h
 demo/updemo.h
 device/romspan.h
 dist/instssblock.sh
@@ -54,6 +58,9 @@ handler/upreq.h
 install/fssm.h
 install/hardvol.c
 install/hardvol.h
+install/updiff.c
+install/updiff.h
+install/upupdate.c
 prefs/prefs_asl.c
 prefs/prefs_asl.h
 prefs/prefs_core.c
@@ -97,4 +104,7 @@ tools/mkicon.py
 tools/mkkit.py
 tools/mkversions.sh
 tools/vbcc-aos68k.cfg.in
+tty/bmsg.c
+tty/bmsg.h
+tty/cpucheck.c
 tty/qmark.h

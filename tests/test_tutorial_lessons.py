@@ -137,11 +137,12 @@ class Lessons(unittest.TestCase):
                 self.assertTrue(dirs, out)
                 self.assertEqual([x for x in dirs if x.startswith(sandbox)], [], out)
 
-    def test_the_shipped_lessons_are_fourteen(self):
-        self.assertEqual(len(FILES), 14)
+    def test_the_shipped_lessons_are_thirteen(self):
+        # lesson 14 (Patina keys) ships with Patina since the split (S9)
+        self.assertEqual(len(FILES), 13)
         self.assertIn('12-the-up-term-window.lesson', FILES)
         self.assertIn('13-split-panes-tmux.lesson', FILES)
-        self.assertIn('14-patina-keys.lesson', FILES)
+        self.assertNotIn('14-patina-keys.lesson', FILES)
 
     def test_a_check_that_passes_before_the_answer_fails(self):
         lesson = os.path.join(self.tmp, '99-vacuous.lesson')

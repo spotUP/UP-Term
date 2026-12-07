@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../patina/tile_core.h"
+#include "patina/tile_core.h"
 
 #define MAXN 32
 

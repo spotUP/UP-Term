@@ -21,7 +21,7 @@ IDS = [r['id'] for r in pkgs.rows()]
 
 
 def install_dos(pid):
-    path = ROOT / ('dist/install.dos' if pid == 'base' else 'dist/addons/%s/install.dos' % pid)
+    path = ROOT / 'dist/install.dos' if pid == 'base' else mi.kitsize.addon_dir(pid) / 'install.dos'
     return mi.build(path, pid)
 
 

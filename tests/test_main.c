@@ -43,11 +43,6 @@ void suite_keymap(void);
 void suite_prefs(void);
 void suite_amconf(void);
 void suite_settings_def(void);
-void suite_gthemes(void);
-void suite_desk(void);
-void suite_desk_start_apply(void);
-void suite_flat_core(void);
-void suite_iconpen(void);
 void suite_iconspec(void);
 void suite_updiff(void);
 void suite_zmodem(void);
@@ -137,11 +132,6 @@ static const h_suite suites[] = {
     { "prefs", suite_prefs },
     { "amconf", suite_amconf },
     { "settings_def", suite_settings_def },
-    { "gthemes", suite_gthemes },
-    { "desk", suite_desk },
-    { "desk_start_apply", suite_desk_start_apply },
-    { "flat_core", suite_flat_core },
-    { "iconpen", suite_iconpen },
     { "iconspec", suite_iconspec },
     { "updiff", suite_updiff },
     { "zmodem", suite_zmodem },

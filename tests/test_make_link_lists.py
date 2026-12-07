@@ -12,9 +12,10 @@ import os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
-TARGETS = ["build/amiga/" + t for t in ("Patina", "patina-menu", "patina-gui", "jobprobe", "wbrun")]
+# Patina, patina-menu and patina-gui link in Patina now (patina split S9); jobprobe is gone: wbrun is vtcon's one user
+TARGETS = ["build/amiga/wbrun"]
 PAIRS = [("patina/leaf_core.c", "render/gthemes_core.c")]
-MIN_LINES = 5
+MIN_LINES = 1
 
 
 def link_lines():
@@ -28,17 +29,23 @@ def link_lines():
     return lines
 
 
+def names(word, path):
+    # patina.mk names $(PATINA)/patina/... absolute and the pinned overlay's
+    # build/patina/<commit>/moved/render/...: the same file under a prefix
+    return word == path or word.endswith("/" + path)
+
+
 lines = link_lines()
 bad = []
 found = {}
 for user, provider in PAIRS:
-    users = [(t, w) for t, w in lines if user in w]
+    users = [(t, w) for t, w in lines if any(names(x, user) for x in w)]
     found[user] = len(users)
     if len(users) < MIN_LINES:
         bad.append("only %d link lines name %s, need %d (parser found nothing?)"
                    % (len(users), user, MIN_LINES))
     for target, words in users:
-        n = words.count(provider)
+        n = sum(names(x, provider) for x in words)
         if n == 0:
             bad.append("%s links %s without %s" % (target, user, provider))
         elif n > 1:

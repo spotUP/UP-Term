@@ -46,7 +46,7 @@ def main():
     s2 = settle()
     g.check(s2 == s1, 'unchanged file: the same server process %s -> %s' % (s1, s2))
     time.sleep(12)                              # past MS_RESTART_SECS: no throttle in the way
-    ami.put(os.path.join(g.REPO, 'build/amiga/patina-gui'), '%s/patina-gui' % g.SETUP_BIN)
+    ami.put(str(g.paths.amiga_program('patina-gui')), '%s/patina-gui' % g.SETUP_BIN)
     open_close()
     time.sleep(4)
     s3 = settle()
