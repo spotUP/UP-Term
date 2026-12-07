@@ -34,7 +34,6 @@ long DeleteMsgPort(void) { return 0; }
 long DisplayBeep(void) { return 0; }
 long DoubleClick(void) { return 0; }
 long EndRefresh(void) { return 0; }
-long FindPort(void) { return 0; }
 long FindTask(void) { return 0; }
 long GetDisplayInfoData(void) { return 0; }
 long GetMsg(void) { return 0; }
