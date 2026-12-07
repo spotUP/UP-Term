@@ -265,14 +265,16 @@ static void setbit(unsigned char *bytes, int n)
     bytes[n >> 3] |= (unsigned char)(1 << (n & 7));
 }
 
-void upc_conunit_fill(unsigned char *cu, const upc_cu_state *s)
+/* Where the text is: the grid, its cells, origin and extent, the font and
+ * the cursor. Shared by the full fill and by vtcon's handler, which keeps
+ * the ROM console's unit (handed to DISK_INFO callers) in step with its own
+ * text area. */
+void upc_conunit_grid(unsigned char *cu, const upc_cu_state *s)
 {
     int cols = s->cols > 0 ? s->cols : 1, rows = s->rows > 0 ? s->rows : 1;
     int x = s->x < 0 ? 0 : s->x >= cols ? cols - 1 : s->x;
     int y = s->y < 0 ? 0 : s->y >= rows ? rows - 1 : s->y;
-    int i, n = 0;
 
-    put32(cu, UPC_CU_WINDOW, s->window);
     put16(cu, UPC_CU_XCP, x);
     put16(cu, UPC_CU_YCP, y);
     put16(cu, UPC_CU_XMAX, cols - 1);
@@ -283,10 +285,19 @@ void upc_conunit_fill(unsigned char *cu, const upc_cu_state *s)
     put16(cu, UPC_CU_YRORIGIN, s->oy);
     put16(cu, UPC_CU_XREXTANT, s->ox + cols * s->cw - 1);
     put16(cu, UPC_CU_YREXTANT, s->oy + rows * s->ch - 1);
-    put16(cu, UPC_CU_XMINSHRINK, s->minshrink_x);
-    put16(cu, UPC_CU_YMINSHRINK, s->minshrink_y);
     put16(cu, UPC_CU_XCCP, x);
     put16(cu, UPC_CU_YCCP, y);
+    put32(cu, UPC_CU_FONT, s->font);
+}
+
+void upc_conunit_fill(unsigned char *cu, const upc_cu_state *s)
+{
+    int i, n = 0;
+
+    put32(cu, UPC_CU_WINDOW, s->window);
+    upc_conunit_grid(cu, s);
+    put16(cu, UPC_CU_XMINSHRINK, s->minshrink_x);
+    put16(cu, UPC_CU_YMINSHRINK, s->minshrink_y);
 
     /* tab stops: the columns, then 0xFFFF; at most MAXTABS entries in all */
     if (s->tabs) {
@@ -306,7 +317,6 @@ void upc_conunit_fill(unsigned char *cu, const upc_cu_state *s)
     put8(cu, UPC_CU_BGPEN, s->bg);
     put8(cu, UPC_CU_AOLPEN, s->aol);
     put8(cu, UPC_CU_DRAWMODE, s->drawmode);
-    put32(cu, UPC_CU_FONT, s->font);
     put8(cu, UPC_CU_ALGOSTYLE, s->algostyle);
     put8(cu, UPC_CU_TXFLAGS, s->txflags);
     put16(cu, UPC_CU_TXHEIGHT, s->txheight);

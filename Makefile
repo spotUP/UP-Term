@@ -867,7 +867,7 @@ $(BUILD)/amiga/obj/cpuchk-%.o: tty/cpucheck.c tty/bmsg.h tty/bmsg.c
 ENGINE_68K := engine/vtengine_68k.s
 # the console's history file (handler/histfile.c) by C:Claude's rule for growing files, over its DOS calls alone
 HANDLER_DATADIR := claude/datadir.c claude/path.c claude/util.c claude/datadir_amiga.c
-HANDLER_SRC := handler/handler_start.s $(ENGINE_68K) render/amiga_render_68k.s render/painter.c render/painter_68k.s render/painter.h handler/vtcon_handler.c handler/clip.c handler/lineedit.c handler/kcmode.c handler/complete.c handler/complete_core.c prefs/prefs_asl.c handler/brk.c handler/waitset.c handler/slash.c handler/keymap_act.c handler/upmru.c config/keymap.c config/win_core.c config/keymap_load.c handler/upactive.c handler/upreq.c handler/frontscr.c handler/pubscr.c handler/pubscr_core.c handler/winspec.c handler/sbar_gad.c handler/ripxfer.c handler/ripxfer.h handler/ripglue.c handler/ripglue.h handler/dlsave.c handler/dlsave.h zm/zmodem.c zm/zmodem.h $(ENGINE) render/amiga_render.c render/pens_amiga.c render/aa_ink.c render/aa_ink.h render/pic_pens.h render/pen_match.h render/aa_ink_rule.h render/pens_amiga.h render/vtwin.c render/vtmusic.c render/vtmusic.h render/vtinput.c render/sbar.c render/layout.c render/glyphmap.c render/unifont.c render/emoji.c render/fontpair.c render/outline.c render/otag.c render/ttf.c tty/ldisc.c config/upconf.c config/splits_state.c config/upconf_rows.c config/termurl.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c config/amconf_core.c config/amconf_keys.c config/amconf_dos.c handler/clipfmt.c handler/be32.c handler/histfile.c claude/histline.c claude/json.c shell/sh_path.c $(HANDLER_DATADIR)
+HANDLER_SRC := handler/handler_start.s $(ENGINE_68K) render/amiga_render_68k.s render/painter.c render/painter_68k.s render/painter.h handler/vtcon_handler.c handler/clip.c handler/lineedit.c handler/kcmode.c handler/complete.c handler/complete_core.c prefs/prefs_asl.c handler/brk.c handler/waitset.c handler/slash.c handler/keymap_act.c handler/upmru.c config/keymap.c config/win_core.c config/keymap_load.c handler/upactive.c handler/upreq.c handler/frontscr.c handler/pubscr.c handler/pubscr_core.c handler/winspec.c handler/sbar_gad.c handler/ripxfer.c handler/ripxfer.h handler/ripglue.c handler/ripglue.h handler/dlsave.c handler/dlsave.h device/upc_core.c device/upc_core.h zm/zmodem.c zm/zmodem.h $(ENGINE) render/amiga_render.c render/pens_amiga.c render/aa_ink.c render/aa_ink.h render/pic_pens.h render/pen_match.h render/aa_ink_rule.h render/pens_amiga.h render/vtwin.c render/vtmusic.c render/vtmusic.h render/vtinput.c render/sbar.c render/layout.c render/glyphmap.c render/unifont.c render/emoji.c render/fontpair.c render/outline.c render/otag.c render/ttf.c tty/ldisc.c config/upconf.c config/splits_state.c config/upconf_rows.c config/termurl.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c config/amconf_core.c config/amconf_keys.c config/amconf_dos.c handler/clipfmt.c handler/be32.c handler/histfile.c claude/histline.c claude/json.c shell/sh_path.c $(HANDLER_DATADIR)
 HANDLER_HDR := $(KEYMAP_DEFAULT_INC) handler/keymap_act.h config/keymap.h config/keymap_load.h handler/upactive.h handler/upcmd.h shell/vsh_quote.h handler/upreq.h handler/frontscr.h handler/pubscr.h handler/pubscr_core.h engine/vtengine.h engine/vtcaps.inc engine/vtwidth.h render/amiga_render.h render/vtwin.h render/synchold.h render/vtinput.h render/sbar.h handler/sbar_gad.h render/glyphmap.h render/unifont.h render/emoji.h render/glyph_tables.inc render/outline.h render/otag.h render/ttf.h \
                handler/clip.h handler/clipfmt.h handler/lineedit.h handler/le_fns.h handler/complete.h handler/complete_core.h handler/histfile.h claude/histline.h claude/json.h claude/datadir.h claude/sys.h claude/datadir_amiga.h handler/brk.h handler/ttyown.h handler/closeeof.h handler/slash.h handler/winspec.h handler/screenreq.h handler/wbpark.h handler/screennotify.h handler/menu_ids.h handler/vtcon_packets.h tty/ldisc.h device/upc_public.h config/upconf.h config/termurl.h config/upassign.h \
                handler/tabprog.h handler/waitset.h demo/updemo.h prefs/prefs_core.h shell/sh_path.h config/amconf_core.h config/amconf_dos.h handler/tabslot.h handler/menu_def.h render/layout.h
@@ -1644,6 +1644,11 @@ $(BUILD)/amiga/winptr0: tests/amiga/winptr0.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ tests/amiga/winptr0.c
 
+# row VTCON-ROM-UNIT-GEOMETRY: the ConUnit DISK_INFO hands out
+$(BUILD)/amiga/romunit: tests/amiga/romunit.c
+	@mkdir -p $(BUILD)/amiga
+	$(VC) -o $@ tests/amiga/romunit.c
+
 # D3.2's probe (tools/rig/cudump_rig.py)
 $(BUILD)/amiga/cudump: tests/amiga/cudump.c
 	@mkdir -p $(BUILD)/amiga
@@ -1787,6 +1792,7 @@ $(HOUT): $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA
 	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/hd_zmodem.o zm/zmodem.c
 	$(VC) -DDLSAVE_DOS -c -o $(HOBJ)/dlsave.o handler/dlsave.c
 	$(VC) -dontwarn=153,65 -c -o $(HOBJ)/ripglue.o handler/ripglue.c
+	$(VC) -c -o $(HOBJ)/upc_core.o device/upc_core.c
 	vasmm68k_mot -quiet -Fhunk $(if $(H000),-DCPU000=1) -o $(HOBJ)/handler_start.o handler/handler_start.s
 	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(HOBJ)/handler_start.o $(HOBJ)/handler.o \
 	  $(HOBJ)/vtengine.o $(HOBJ)/vtengine_68k.o $(HOBJ)/amiga_render.o $(HOBJ)/ca.o $(HOBJ)/ca_amiga.o $(HOBJ)/piccopper.o $(HOBJ)/amiga_render_68k.o $(HOBJ)/painter.o $(HOBJ)/pens_amiga.o $(HOBJ)/aa_ink.o $(if $(H000),,$(HOBJ)/painter_68k.o) $(HOBJ)/vtwin.o $(HOBJ)/vtmusic.o $(HOBJ)/vtinput.o $(HOBJ)/sbar.o $(HOBJ)/layout.o $(HOBJ)/splits_state.o $(HOBJ)/sbar_gad.o $(HOBJ)/glyphmap.o $(HOBJ)/unifont.o $(HOBJ)/emoji.o \
@@ -1795,7 +1801,7 @@ $(HOUT): $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA
 	  $(HOBJ)/brk.o $(HOBJ)/waitset.o $(HOBJ)/slash.o $(HOBJ)/keymap_act.o $(HOBJ)/upmru.o $(HOBJ)/keymap.o $(HOBJ)/win_core.o $(HOBJ)/keymap_load.o $(HOBJ)/upactive.o $(HOBJ)/upreq.o $(HOBJ)/frontscr.o $(HOBJ)/pubscr.o $(HOBJ)/pubscr_core.o $(HOBJ)/winspec.o $(HOBJ)/ldisc.o $(HOBJ)/upconf.o $(HOBJ)/upconf_rows.o $(HOBJ)/termurl.o \
 	  $(HOBJ)/prefs_core.o $(HOBJ)/settings_def.o $(HOBJ)/amconf_keys.o $(HOBJ)/amconf_core.o $(HOBJ)/amconf_dos.o $(HOBJ)/prefs_dos.o $(HOBJ)/prefs_asl.o \
 	  $(HOBJ)/histfile.o $(HOBJ)/hd_histline.o $(HOBJ)/hd_json.o $(HOBJ)/hd_datadir.o $(HOBJ)/hd_path.o $(HOBJ)/hd_util.o $(HOBJ)/hd_datadir_amiga.o \
-	  $(HOBJ)/ripxfer.o $(HOBJ)/hd_zmodem.o $(HOBJ)/dlsave.o $(HOBJ)/ripglue.o \
+	  $(HOBJ)/ripxfer.o $(HOBJ)/hd_zmodem.o $(HOBJ)/dlsave.o $(HOBJ)/ripglue.o $(HOBJ)/upc_core.o \
 	  -L$(VBCC_PREFIX)/targets/m68k-amigaos/lib -lvc -lamiga
 
 # The 68000/68010 build of the handler (XCON-68000-HANDLER): the same objects with -cpu=68000. The

@@ -194,6 +194,8 @@ typedef struct {
 } upc_cu_state;
 
 void upc_conunit_fill(unsigned char *cu, const upc_cu_state *s);
+/* the grid, cell size, origin, extent, font and cursor only (no window) */
+void upc_conunit_grid(unsigned char *cu, const upc_cu_state *s);
 
 /* The cu_Mask the running ROM's console.device writes, by its version
  * (cudump, D3.2/DV5): 1 from 39-40 (3.0, 3.1, 3.5) and 47 (3.2); 0xFF
