@@ -37,7 +37,10 @@ WORD ca_pen(const ca_win *c, WORD y, WORD col);
 void ca_scroll(ca_win *c, WORD top, WORD bottom, WORD n);
 /* 0 while the quiet rule has the colours off: draw with stock pens */
 WORD ca_active(const ca_win *c);
-/* 1 once after ca_active changed: the caller draws the window again */
+/* 1 when screen row y has colours on copper pens (ca_pen gives a pen there while active): the only rows whose ink
+   changes when ca_active changes */
+WORD ca_lit(const ca_win *c, WORD y);
+/* 1 once after ca_active changed: the caller draws the ca_lit rows again */
 WORD ca_flipped(ca_win *c);
 /* the colours off and the window's slot given back (waits for the worker) */
 void ca_close(ca_win *c);
