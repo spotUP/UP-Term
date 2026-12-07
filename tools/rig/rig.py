@@ -319,7 +319,7 @@ def __getattr__(name):
             "kit_stamp": ind(KIT_STAMP_BOOT, 1), "libs": "\n".join("      C:" + l for l in RIG_LIBS), "libs_done": RIG_LIBS_DONE}
         return globals()[name]
     if name == "KIT_SHADOWS":
-        globals()[name] = [(e.vtc, e.dest, e.bak) for e in kit_entries() if e.shadow]
+        globals()[name] = [(e.vtc, e.dest, e.bak) for e in kit_entries() if e.shadow and not (A500 and e.dest in A500_NO_ADDONS)]
         return globals()[name]
     raise AttributeError(name)
 
@@ -1302,6 +1302,12 @@ def sys_hdf_skip_blocks(image):
         for icon in KIT_WBSTARTUP_ICONS:
             subprocess.run([xdf, str(image), "delete", icon], capture_output=True)   # absent: nothing to remove
 
+# RIG-A500-CLAUDE-STALE: the add-on programs (kitset.ADDONS: C:Claude, C:amiga-pi) are 68020 code whose add-ons refuse a
+# 68000 (CPU68000=NO). The master image holds C:Claude and the boot's shadow pass put the build's copy there on every
+# start, so installer_rig's addon-claude --a500 found C:Claude before the Install it checks refuses. A real 68000 never
+# has them: the --a500 clone loses them (sys_hdf_a500) and its boot does not shadow them in (KIT_SHADOWS).
+A500_NO_ADDONS = tuple(dest for _, dest, _ in kitset.ADDONS)
+
 def sys_hdf_a500(image):
     """--a500: the clone's S:User-Startup loses every UP-Term block (assign, console, device, Patina, Patina index ...)
     before it boots. The master image carries the kit's blocks, and the kit is built for the 68020 (Makefile CPU ?= 68020):
@@ -1314,6 +1320,8 @@ def sys_hdf_a500(image):
     strip_user_startup_blocks(image, "UP-Term")
     sys_hdf_strip_file_blocks(image, "S/Startup-Sequence", "UP-Term")
     xdf = shutil.which("xdftool") or str(pathlib.Path.home() / ".local/bin/xdftool")
+    for dest in A500_NO_ADDONS:   # the master's C:Claude (11 Oct single kit); KIT_SHADOWS leaves them out on --a500 too
+        subprocess.run([xdf, str(image), "delete", "C/" + dest[2:]], capture_output=True)   # absent: nothing to remove
     for icon in KIT_WBSTARTUP_ICONS:
         subprocess.run([xdf, str(image), "delete", icon], capture_output=True)   # absent: nothing to remove
     # no graphics card on the A500: the uaegfx monitor only printed "P96 needs an 68020 or better!" to the boot console
