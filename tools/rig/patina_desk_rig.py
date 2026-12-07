@@ -37,9 +37,11 @@ import patina_gui_rig as g
 import patina_rig as ar
 import patina_theme_save_rig as t
 import patina_tile_rig as tile
+from patina_geom_src import PATINA_MOVED
 
 SYS_FILES = ['palette', 'wbpattern', 'pointer', 'font']
 PREFS = 'ENV:Patina/prefs'
+DESK_DATA = os.path.join(ROOT, str(paths.PATINA_PIN), 'src/tests/data/desk')   # Patina's goldens since the split (S9)
 THEMES = os.path.join(ROOT, str(paths.PATINA_PIN), 'src/dist/patina-themes')   # Patina's since the split (S9)
 failed = 0
 
@@ -112,7 +114,7 @@ def put_prefs(local):
     ami.put(local, PREFS)
 
 
-STOCK_PALETTE = os.path.join(ROOT, 'tests', 'data', 'desk', 'palette-gui-save.prefs')   # DrawInfo pens 0 1 1 2 1 3 1 0 2 1 2 1 2: not the desk pens
+STOCK_PALETTE = os.path.join(DESK_DATA, 'palette-gui-save.prefs')   # DrawInfo pens 0 1 1 2 1 3 1 0 2 1 2 1 2: not the desk pens
 
 
 def requester_text(r):
@@ -272,12 +274,12 @@ def pal_pen_counts(data):
 
 def desk_expect_exe():
     exe = os.path.join(tempfile.gettempdir(), 'desk_expect_rig')
-    srcs = ['tools/rig/desk_expect.c', 'render/desk_core.c', 'render/gthemes_core.c', 'handler/be32.c',
+    srcs = ['tools/rig/desk_expect.c', PATINA_MOVED + '/render/desk_core.c', PATINA_MOVED + '/render/gthemes_core.c', 'handler/be32.c',
             'config/upconf.c', 'config/upconf_rows.c', 'prefs/settings_def.c', 'prefs/prefs_core.c',
             'config/amconf_keys.c', 'handler/kcmode.c', 'handler/slash.c']
     paths = [os.path.join(ROOT, s) for s in srcs]
     if not os.path.exists(exe) or os.path.getmtime(exe) < max(os.path.getmtime(p) for p in paths):
-        subprocess.check_call(['cc', '-std=c89', '-o', exe] + paths)
+        subprocess.check_call(['cc', '-std=c89', '-I', os.path.join(ROOT, PATINA_MOVED), '-I', ROOT, '-o', exe] + paths)
     return exe
 
 
@@ -469,9 +471,9 @@ def main():
     for tgt in ('build/amiga/wbpens', 'build/amiga/dripens'):    # rig helpers: make builds them, so the run needs no manual step
         subprocess.check_call(['make', tgt], cwd=ROOT, stdout=subprocess.DEVNULL)
     ami.put(os.path.join(ROOT, 'build', 'amiga', 'wbpens'), 'T:wbpens')
-    # the rig image has no pointer.prefs: seed ENV:Sys with the OS 3.2.2 file (tests/data/desk, the host golden) as the baseline
+    # the rig image has no pointer.prefs: seed ENV:Sys with the OS 3.2.2 file (Patina's tests/data/desk, the host golden) as the baseline
     if sysfile('ENV', 'pointer') is None and sysfile('ENVARC', 'pointer') is None:
-        ami.put(os.path.join(ROOT, 'tests', 'data', 'desk', 'pointer-os322.prefs'), 'ENV:Sys/pointer.prefs')
+        ami.put(os.path.join(DESK_DATA, 'pointer-os322.prefs'), 'ENV:Sys/pointer.prefs')
         print('[INFO] seeded ENV:Sys/pointer.prefs from tests/data/desk/pointer-os322.prefs')
     # desktop-theme defaults ON (amconf_core.h AM_DESK): the off step must write it off explicitly, or it is not the off step
     hdr = ('; Patina preferences. Written by the Patina preferences window (Exchange: Show Interface).\n'
