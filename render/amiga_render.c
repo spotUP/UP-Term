@@ -118,6 +118,16 @@ ULONG vr_cp_pass;
 #include "glyph_pen.h"
 #include "pens_amiga.h"
 #include "ttf.h"
+#include "happycursor.h"
+
+/* the con's size is bounded (vtcon_handler.c con_size_bound): HappyCursor's state lives beside its message */
+#define HC_ON(r) ((r)->hc ? (r)->hc->on : 0)
+#define HC_WAIT(r) ((r)->hc ? (r)->hc->wait : 0)
+struct vr_hc {
+    struct HappyCursorMsg m; /* reused; mn_ReplyPort made by the drawing task, hm_X..hm_Height the cell shown */
+    BYTE on;                 /* 1: HappyCursor draws this cursor; -1: it refused this window */
+    BYTE wait;               /* m is out at HappyCursor, not replied yet */
+};
 
 /* a stock pen the copper reloads on some row is never drawn as a stock colour (ca_spare): borrowed pens can be any
    other program's, and vr_pen_best shares them */
@@ -977,9 +987,18 @@ void vr_set_pad_extend(vr_render *r, int on)
     r->pad_dirty = (UBYTE)(on != 0);
 }
 
+static void hc_hide(vr_render *r);
+static void hc_collect(vr_render *r);
+
 void vr_free(vr_render *r)
 {
     int i;
+    if (r->win)
+        hc_hide(r);
+    hc_collect(r);
+    if (r->hc)
+        DeleteMsgPort(r->hc->m.hm_Msg.mn_ReplyPort);
+    FreeVec(r->hc);
     ca_drop(r);
     if (r->cm)
         for (i = 0; i < 256; i++)
@@ -4447,7 +4466,7 @@ int vr_blink_tick(vr_render *r, ULONG us)
     int slow, fast, y, x, n, cursor;
     if (!r->win)
         return 0; /* no window (before vr_init, after vr_free) */
-    cursor = vr_cursor_blinks(r);
+    cursor = vr_cursor_blinks(r) && HC_ON(r) <= 0; /* HappyCursor's cursor: its effect, not this blink */
     if ((!r->has_blink && !cursor) || r->hidden || r->view)
         return 0;
     slow = blink_due(&r->blink_slow_us, us, VR_BLINK_SLOW_US);
@@ -4808,6 +4827,111 @@ static void raw_scroll_blit(vr_render *r, int top, int bottom, int n)
  * depended on the palette (a blue block on a 16-colour Workbench; rig
  * 2026-10-03, 32 pens: black in pen 17 inverted to 14, a cyan cursor);
  * only a double-size row's block is still inverted. Off repaints the cell. */
+/* HappyCursor (render/happycursor.h): when its port is up, it draws the
+ * focused block cursor with its effects and vtcon draws none. One message,
+ * reused; the reply port belongs to the task that draws (each con process
+ * its own vr_render). The same client as DOpus's (happycursor_client.c). */
+static void hc_reply(vr_render *r)
+{
+    r->hc->wait = 0;
+    if (r->hc->m.hm_Type == HC_SHOW && r->hc->m.hm_Result != HCERR_OK && HC_ON(r) > 0) {
+        /* refused (its table full): vtcon draws this window's cursor from the
+         * next pass on, and asks no more (hc_on -1) until vr_free */
+        r->hc->on = -1;
+        r->cursor_drawn = 0;
+    }
+}
+
+static void hc_collect(vr_render *r)
+{
+    if (!HC_WAIT(r))
+        return;
+    WaitPort(r->hc->m.hm_Msg.mn_ReplyPort);
+    GetMsg(r->hc->m.hm_Msg.mn_ReplyPort);
+    hc_reply(r);
+}
+
+/* Send m's type for the cell; a SHOW goes out without waiting (the next send
+ * or vr_cursor_off collects its reply), a HIDE waits: the cell is drawn into next. */
+static int hc_send(vr_render *r, UWORD type, WORD x, WORD y, WORD w, WORD h, WORD bg, WORD fg)
+{
+    struct HappyCursorMsg *m;
+    struct MsgPort *port;
+    if (!HC_WAIT(r) && !FindPort((STRPTR)HC_PORTNAME))
+        return 0; /* no HappyCursor: the cheap common case */
+    if (!r->hc) {
+        struct vr_hc *h = (struct vr_hc *)AllocVec(sizeof(*h), MEMF_PUBLIC | MEMF_CLEAR);
+        if (!h)
+            return 0;
+        if (!(h->m.hm_Msg.mn_ReplyPort = CreateMsgPort())) {
+            FreeVec(h);
+            return 0;
+        }
+        r->hc = h;
+    }
+    hc_collect(r);
+    m = &r->hc->m;
+    m->hm_Msg.mn_Length = sizeof(*m);
+    m->hm_Magic = HC_MAGIC;
+    m->hm_Version = HC_VERSION;
+    m->hm_Type = type;
+    m->hm_Window = r->win;
+    m->hm_X = x;
+    m->hm_Y = y;
+    m->hm_Width = w;
+    m->hm_Height = h;
+    m->hm_BgPen = bg;
+    m->hm_FgPen = fg;
+    m->hm_Result = HCERR_OK;
+    Forbid();
+    port = FindPort((STRPTR)HC_PORTNAME);
+    if (port)
+        PutMsg(port, &m->hm_Msg);
+    Permit();
+    if (!port)
+        return 0;
+    r->hc->wait = 1;
+    if (type != HC_SHOW)
+        hc_collect(r);
+    return 1;
+}
+
+/* HappyCursor's cursor off, its cell named: another pane's SHOW may have come first */
+static void hc_hide(vr_render *r)
+{
+    if (HC_ON(r) <= 0)
+        return;
+    r->hc->on = 0;
+    hc_send(r, HC_HIDE, r->hc->m.hm_X, r->hc->m.hm_Y, r->hc->m.hm_Width, r->hc->m.hm_Height, -1, -1); /* the cell the SHOW left */
+}
+
+static WORD hc_pen(vr_render *r, ULONG ink)
+{
+    ink = ink_solid(ink);
+    return (WORD)(ink & VR_INK_RGB ? nearest_pen(r, ink & 0xFFFFFFUL) : (UBYTE)ink);
+}
+
+/* Hand the focused block cursor to HappyCursor: 1 when it took it */
+static int hc_show(vr_render *r, WORD px, WORD py, WORD x1, WORD y1)
+{
+    int ncells;
+    const vt_cell *c;
+    WORD bg = hc_pen(r, r->pen_default_bg), fg = hc_pen(r, r->pen_default_fg);
+    if (r->cursor_hollow || r->off || HC_ON(r) < 0 || x1 - px >= HC_MAXCELL || y1 - py >= HC_MAXCELL)
+        return 0;
+    c = vt_row(r->t, r->cursor_y + r->jump, &ncells);
+    if (c && r->cursor_x < ncells) {
+        vr_style st;
+        cell_style(r, &c[r->cursor_x], 0, &st);
+        bg = hc_pen(r, st.bgf);
+        fg = hc_pen(r, st.fg);
+    }
+    if (!hc_send(r, HC_SHOW, px, py, (WORD)(x1 - px + 1), (WORD)(y1 - py + 1), bg, fg))
+        return 0;
+    r->hc->on = 1;
+    return 1;
+}
+
 static void cursor_draw_run(vr_render *r, int on)
 {
     int wide = !r->view && vt_row_size(r->t, r->cursor_y + r->jump) ? 2 : 1; /* a double-size row (the grid row, not the screen's: jump) */
@@ -4839,6 +4963,8 @@ static void cursor_draw_run(vr_render *r, int on)
         }
         return;
     }
+    if (hc_show(r, px, py, x1, y1))
+        return; /* HappyCursor draws it */
     c = vt_row(r->t, r->cursor_y + r->jump, &ncells); /* grid row = screen row + jump */
     have = c && r->cursor_x < ncells;
     fillink = r->cursor_ink != VR_KEEP ? r->cursor_ink : r->pen_default_fg;
@@ -4943,6 +5069,11 @@ void vr_cursor_off(vr_render *r)
 {
     if (!r->win)
         return; /* no window (before vr_init, after vr_free) */
+    if (HC_ON(r) > 0) {
+        hc_hide(r); /* HappyCursor restores the cell itself, also for a tab gone off */
+        r->cursor_drawn = 0;
+        return;
+    }
     if (r->off) {
         r->cursor_drawn = 0; /* another tab owns the pixels now */
         return;
@@ -4981,6 +5112,8 @@ static void cursor_on_now(vr_render *r)
     int x, y;
     if (!r->win)
         return; /* no window (before vr_init, after vr_free) */
+    if (HC_WAIT(r) && GetMsg(r->hc->m.hm_Msg.mn_ReplyPort))
+        hc_reply(r); /* the last SHOW's answer: a refusal draws vtcon's own below */
     if (r->hidden)
         return;
     vt_cursor(r->t, &x, &y);

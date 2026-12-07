@@ -129,6 +129,8 @@ struct vr_dither {
     ULONG tmpl_size;
 };
 
+struct vr_hc;
+
 typedef struct vr_render {
     struct Window *win;
     struct RastPort *rp;
@@ -161,6 +163,7 @@ typedef struct vr_render {
     /* blinking: a blinking cell was drawn; the off phases; the microseconds
      * each rate's phase has lasted (vr_blink_tick) */
     BYTE has_blink, blink_slow_off, blink_fast_off;
+    UBYTE copper_k;       /* (beside the blink bytes: no padding) low nibble: copper pens per text row, 2, 4 or 8; high nibble: the copper refusal last said (vr_set_copper) */
     ULONG blink_slow_us, blink_fast_us;
     BYTE bell_flash;      /* the visual bell's reversed frame */
     /* Speed on planar screens (ledger S1, after the ROM console and CCON):
@@ -179,11 +182,14 @@ typedef struct vr_render {
     UBYTE dither_on;      /* W-T9: a screen of few pens dithers colours no pen shows closely (1, default); 0 the nearest pen only */
     UBYTE pad_extend;     /* W-T14: the strips beside the grid take their nearest edge cell's colour (0: the window background) */
     UBYTE pad_dirty;      /* cells were drawn since the strips were extended */
-    UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
+    UBYTE view_stale;     /* (beside the bytes above: no padding) live output reached the grid while the view was back: the screen is not the scrollback's */
     WORD cursor_x, cursor_y;
     BYTE cursor_drawn;
     BYTE cursor_colorful;  /* the cursor cell was filled with the profile colour */
     BYTE cursor_hollow;    /* NS3.4: another pane of the window has the keys: a block cursor is its outline */
+    UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
+    struct vr_hc *hc;      /* HappyCursor (its port API, render/happycursor.h) draws this cursor: its message
+                            * and state, made by the drawing task on the first message (0: none yet) */
     ULONG cursor_ink;      /* the profile's cursor colour (a pen, or VR_INK_RGB on
                               * true colour), or VR_KEEP: the inverted cell */
     ULONG sel_ink[2];      /* the profile's selection foreground and background: a
@@ -206,8 +212,6 @@ typedef struct vr_render {
     WORD rect_x, rect_y, rect_w, rect_h;
     /* scrollback view: screen row y shows grid row y - view (0 = live) */
     WORD view;
-    UBYTE view_stale;      /* live output reached the grid while the view was back: the screen is not the scrollback's */
-    UBYTE copper_k;       /* low nibble: copper pens per text row, 2, 4 or 8; high nibble: the copper refusal last said (vr_set_copper) */
     WORD jump;             /* jump scroll: screen row s shows grid row s + jump (vr_scroll) */
     WORD jump_step;        /* the spare rows the next jump leaves; doubles while scrolls keep coming */
     UBYTE whole_frame;     /* this pass draws a ?2026 frame the program ended: settled at vr_compose_end */
@@ -223,7 +227,6 @@ typedef struct vr_render {
     ULONG n_direct, n_text;
     struct BitMap *chip_bm;       /* planes_ok's bitmap check, made once a bitmap (S1) */
     PLANEPTR chip_plane0;
-    UBYTE chip_ok;
     /* the outline font for the cells the bitmap font cannot show (F1),
      * 0 for none; the owner opens and closes it (vr_set_outline) */
     struct vo_font *outline;
@@ -238,6 +241,7 @@ typedef struct vr_render {
     ULONG aa_buf_size;
     UBYTE blend_dest;             /* outline-blend-dest (1, default; vr_set_blend_dest): AA edges over a dithered bg
                                    * are shaded against the pen under each pixel (R6.A) */
+    UBYTE chip_ok;                /* planes_ok's verdict on chip_bm; beside blend_dest: no padding */
     ULONG aa_tile_ink;            /* the dither ink aa_tile_bits draws */
     ULONG n_aa_tile;              /* glyphs drawn through the tile path: R6.A's sentinel */
     ULONG n_aa;                   /* glyphs drawn antialiased: the reachability sentinel */
