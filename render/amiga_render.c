@@ -1434,19 +1434,13 @@ void vr_mask_begin(vr_render *r)
     r->in_pass = 1;   /* one flush: what a default blank looks like is worked out once (draw_rows) */
     r->whole_frame = 0;
     r->bs_valid = 0;
-    /* jump scroll: a pass right after one that scrolled moves twice as far
-     * (up to a quarter screen); a pass that did not scroll resets the step.
-     * SCROLL-WRAPS-TOP (owner 2026-12-07): the cap was a screenful less one row,
-     * so one line a pass blitted the whole screen away and the text refilled it
-     * from row 0 -- output past the last row looked like it wrapped to the top */
-    if (r->scrolled_pass) {
-        int h = vis_rows(r) / 4;
-        r->jump_step = r->jump_step ? r->jump_step * 2 : 2;
-        if (r->jump_step > h)
-            r->jump_step = h;
-    } else {
-        r->jump_step = 0;
-    }
+    /* SCROLL-ROOTCAUSE (owner 2026-12-07, rig 8 with the step capped at a quarter
+     * screen: "it still redraws from the top no scroll"): no jump overshoot. A
+     * step moved the screen further than the grid and left blank rows below the
+     * text, which the next lines filled downwards, so a full window looked like
+     * it drew from the top. The engine already batches a flush's scrolls into
+     * one vr_scroll, so a flood still costs one blit a pass. */
+    r->jump_step = 0;
     r->scrolled_pass = 0;
     if (!r->win || !r->planar)
         return;
@@ -3540,13 +3534,17 @@ static int back_copy(vr_render *r)
         b0 = b1;
     }
 #endif
+    /* the window's blits so far (the cursor, a scroll) are in the planes first. Before
+     * the check, not after it: Intuition can move TopEdge while we wait, and the copy
+     * must use the TopEdge screen_planes_ok checked (SCROLL-ROOTCAUSE: a scroll in a
+     * composed pass wrote past the bitmap's last row, guard test top 0 h 256 race) */
+    WaitBlit();
     LockLayer(0, layer);
     ok = screen_planes_ok(r, 0);
     if (ok) {
         LONG sbase;
         bm = r->rp->BitMap;
         sbase = (LONG)(w->LeftEdge >> 5) << 2; /* the screen byte of the composed planes' byte 0 */
-        WaitBlit(); /* the window's blits so far (the cursor, a scroll) are in the planes first */
         for (i = 0; i < k->n; i++) {
             const WORD *b = k->rect[i];
             LONG bx0 = k->phase + b[0], bx1 = k->phase + b[2];

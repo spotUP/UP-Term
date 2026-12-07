@@ -283,29 +283,30 @@ static void scrollback_view_move_blits_and_draws_only_the_exposed_rows(void)
     close_term();
 }
 
-/* G5: with jump scroll the cursor's glyph is the grid row's (screen row + jump), at the cursor's screen cell. */
+/* G5: the cursor's glyph is the grid row's, at the cursor's cell, on a pass right after one that scrolled
+ * (no jump overshoot since SCROLL-ROOTCAUSE: the screen row is the grid row). */
 static void cursor_glyph_is_drawn_at_the_cursor_cell_from_the_grid_row(void)
 {
     const gf_call *t, *f;
     open_term(12);
-    pass("\r\n");   /* a pass that scrolls: the next pass moves further (jump_step) */
+    pass("\r\n");   /* a pass that scrolls: the next pass used to move further (jump_step) */
     vr_mask_begin(&rn);
     vr_cursor_off(&rn);
     vt_feed(term, (const vt_u8 *)"\r\nABCD\x1b[2D", 10); /* scrolls one row; the cursor is on the C */
     vt_flush(term);
-    CHECK_INT(rn.jump, 2);                                  /* the screen is two rows ahead of the grid */
+    CHECK_INT(rn.jump, 0);                                  /* the screen is the grid */
     gf_clear_log();
     vr_cursor_on(&rn);
     vr_mask_end(&rn);
     CHECK_INT(rn.cursor_x, 2);
-    CHECK_INT(rn.cursor_y, ROWS - 1 - 2);                   /* grid row 7, screen row 5 */
+    CHECK_INT(rn.cursor_y, ROWS - 1);                       /* grid row 7, screen row 7 */
     f = gf_find(GF_RECT, 0);
     t = gf_find(GF_TEXT, 0);
     CHECK_INT(gf_count(GF_TEXT), 1);
     CHECK(f != 0 && t != 0);
     if (f && t) {
-        CHECK(f->a == 2 * CW && f->b == 5 * CH && f->c == 3 * CW - 1 && f->d == 6 * CH - 1); /* the cell filled */
-        CHECK(t->a == 2 * CW && t->b == 5 * CH);                                               /* the glyph in it */
+        CHECK(f->a == 2 * CW && f->b == 7 * CH && f->c == 3 * CW - 1 && f->d == 8 * CH - 1); /* the cell filled */
+        CHECK(t->a == 2 * CW && t->b == 7 * CH);                                               /* the glyph in it */
         CHECK_STR(t->str, "C");
     }
     close_term();
@@ -675,9 +676,9 @@ static void a_synchronized_frame_that_scrolls_is_not_left_for_settle(void)
         vr_redraw(&rn);          /* the grid, drawn in full */
         CHECK(same_as_snapshot());
     }
-    pass("\r\n");               /* plain output that scrolls, pass after pass: jump scroll */
+    pass("\r\n");               /* plain output that scrolls, pass after pass: the screen stays the grid (SCROLL-ROOTCAUSE) */
     pass("\r\n");
-    CHECK(rn.jump > 0);
+    CHECK_INT(rn.jump, 0);
     pass(synced("\r\nEnd"));
     CHECK_INT(rn.jump, 0);
     snapshot();
@@ -686,11 +687,12 @@ static void a_synchronized_frame_that_scrolls_is_not_left_for_settle(void)
     close_term();
 }
 
-/* SCROLL-WRAPS-TOP (owner 2026-12-07: "when the term is filled with text and more text comes so it needs to scroll,
- * instead of scrolling it draws from the top again"): output one line a pass, the way a listing reaches a window on
- * the frame clock. The jump scroll's step doubled up to a screenful less one row, so a pass blitted the whole screen
- * away and the new lines filled it again from row 0. The newest line stays in the bottom quarter, the rows above it
- * hold the text before it, and the settled window is the grid. */
+/* SCROLL-WRAPS-TOP / SCROLL-ROOTCAUSE (owner 2026-12-07: "when the term is filled with text and more text comes so
+ * it needs to scroll, instead of scrolling it draws from the top again"; rig 8 still failed with the step capped at a
+ * quarter screen): output one line a pass, the way a listing reaches a window on the frame clock. The jump scroll
+ * moved the screen further than the grid and left blank rows below the text for the next lines to fill downwards.
+ * A window scrolls as a terminal does: the newest line on the bottom row every pass, the rows above it the lines
+ * before it, the screen the grid. */
 static void output_past_the_last_row_scrolls_and_never_draws_from_the_top(void)
 {
     int k, y;
@@ -704,7 +706,7 @@ static void output_past_the_last_row_scrolls_and_never_draws_from_the_top(void)
         scr = gf_screen();
         snprintf(b, sizeof b, "L%02d ", k);
         y = strstr(scr, b) ? (int)(strstr(scr, b) - scr) / 21 : -1; /* rows of 20 columns and a '|' */
-        CHECK(y >= ROWS - 1 - ROWS / 4);
+        CHECK_INT(y, ROWS - 1); /* open_term fills the window: the newest line is on the bottom row every pass */
         if (k >= ROWS) {
             snprintf(b, sizeof b, "L%02d ", k - y); /* the top row: the line y rows before the newest */
             CHECK(strncmp(scr, b, 4) == 0);
