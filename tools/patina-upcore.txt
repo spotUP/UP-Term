@@ -20,6 +20,10 @@ config/upconf.c
 config/upconf.h
 config/win_core.c
 config/win_core.h
+copper/cband.c
+copper/cband.h
+copper/piccopper.c
+copper/piccopper.h
 demo/updemo.h
 device/romspan.h
 dist/instssblock.sh
