@@ -2385,12 +2385,16 @@ def owns_rig(vtc):
     except (OSError, ValueError, KeyError, TypeError):
         return False
 
-def foreign_owner(rec, purpose, gone=None):
+def foreign_owner(rec, purpose, gone=None, caller_pid=None):
     """The purpose text of the live owner in owner.json record `rec` when it is not the caller (--purpose `purpose`),
     else None. No record, no recorded purpose, the same purpose, or an owner session pid that no longer runs (owner_gone)
     count as the caller's own (RIG16-SHARED, 2026-11-26: two chains on rig 16 stopped each other's runs). The pid alone
-    does not decide: one session runs several chains."""
+    does not decide: one session runs several chains. But a caller WITHOUT --purpose from the owner's own session
+    (caller_pid == recorded pid) is the owner: a plain `rig.py stop` by the agent that started the rig was refused as
+    "owned by" its own purpose and needed --force (RIG-TOOL-GAPS, 2026-12-07)."""
     if not isinstance(rec, dict) or not rec.get("purpose") or rec["purpose"] == purpose:
+        return None
+    if purpose is None and caller_pid and caller_pid == rec.get("pid"):
         return None
     return None if (gone or owner_gone)(rec.get("pid")) else rec["purpose"]
 
@@ -2400,7 +2404,7 @@ def refuse_foreign_owner():
         rec = json.loads(OWNER_FILE.read_text())
     except (OSError, ValueError):
         return
-    who = foreign_owner(rec, PURPOSE)
+    who = foreign_owner(rec, PURPOSE, caller_pid=session_pid())
     if who:
         sys.exit("[ERROR] rig %d owned by %s" % (paths.RIG_N, who))
 

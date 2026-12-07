@@ -28,6 +28,17 @@ class ForeignOwner(unittest.TestCase):
     def test_caller_without_purpose_is_refused(self):
         self.assertEqual(rig.foreign_owner({"purpose": "b: blink", "pid": 5}, None, alive), "b: blink")
 
+    def test_caller_without_purpose_from_owner_session_is_own(self):
+        # RIG-TOOL-GAPS: the starting agent's plain `rig.py stop` (no --purpose) must not need --force
+        self.assertIsNone(rig.foreign_owner({"purpose": "b: blink", "pid": 5}, None, alive, caller_pid=5))
+
+    def test_caller_without_purpose_from_other_session_is_refused(self):
+        self.assertEqual(rig.foreign_owner({"purpose": "b: blink", "pid": 5}, None, alive, caller_pid=6), "b: blink")
+
+    def test_other_purpose_in_owner_session_is_refused(self):
+        # one session, two chains: an explicit other --purpose stays foreign even with the same session pid
+        self.assertEqual(rig.foreign_owner({"purpose": "b: blink", "pid": 5}, "b: 060 hunt", alive, caller_pid=5), "b: blink")
+
     def test_real_owner_gone_on_dead_pid(self):
         self.assertIsNone(rig.foreign_owner({"purpose": "b: blink", "pid": 2 ** 22 + 12345}, "other"))
 
@@ -51,6 +62,10 @@ class Refuse(unittest.TestCase):
 
     def test_no_file_passes(self):
         self.run_refuse(None, "x")
+
+    def test_plain_stop_from_owner_session_passes(self):
+        with mock.patch.object(rig, "session_pid", lambda: os.getpid()):
+            self.run_refuse({"purpose": "b: blink", "pid": os.getpid()}, None)
 
 
 if __name__ == "__main__":
