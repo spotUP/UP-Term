@@ -37,9 +37,9 @@ int main(void)
            cu->cu_XMax, cu->cu_YMax, cu->cu_XCP, cu->cu_YCP);
     printf("FONT unit=%dx%d", cu->cu_Font ? cu->cu_Font->tf_XSize : -1, cu->cu_Font ? cu->cu_Font->tf_YSize : -1);
     if (win)
-        printf(" WIN w=%d h=%d bl=%d bt=%d br=%d bb=%d rpfont=%dx%d\n", win->Width, win->Height, win->BorderLeft,
-               win->BorderTop, win->BorderRight, win->BorderBottom, win->RPort->Font->tf_XSize,
-               win->RPort->Font->tf_YSize);
+        printf(" WIN w=%d h=%d bl=%d bt=%d br=%d bb=%d rpfont=%dx%d\n", (int)win->Width, (int)win->Height, (int)win->BorderLeft,
+               (int)win->BorderTop, (int)win->BorderRight, (int)win->BorderBottom, (int)win->RPort->Font->tf_XSize,
+               (int)win->RPort->Font->tf_YSize);
     else
         printf(" WIN none\n");
     FreeMem(id, sizeof(*id));
