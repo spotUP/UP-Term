@@ -55,12 +55,12 @@ static UBYTE lock_ready;
 static ca_win *wins;
 static struct Process *worker;
 
-/* the colours off: pcpClose while the list is ours, pcpDrop when it was lost (follower fOff) */
-static void off(ca_win *c, WORD lost)
+/* the colours off. Always pcpClose, lost list or not: every caller runs with the window, so its screen, still
+   open (ca_close waits for the worker before it closes), and pcpDrop is only for a screen CloseScreen already freed.
+   pcpDrop on a live screen left the registry's list orphaned on UCopIns (W233; follower fOff takes the same rule) */
+static void off(ca_win *c)
 {
-    if (c->slot >= 0) {
-        if (lost) pcpDrop(c->slot); else pcpClose(c->slot);
-    }
+    if (c->slot >= 0) pcpClose(c->slot);
     c->slot = -1;
     if (c->on) c->flip = 1;
     c->on = 0;
@@ -86,7 +86,7 @@ static void look(ca_win *c)
     c->lx = w->LeftEdge; c->ly = w->TopEdge; c->lsy = s->TopEdge; c->lfront = IntuitionBase->FirstScreen;
     UnlockIBase(lk);
 
-    if (busy) { off(c, lost); return; }
+    if (busy) { off(c); return; }
     if (c->on || ++c->quiet < CA_QUIET || c->rows <= 0) return;
     c->slot = pcpOpen(&s->ViewPort);
     if (c->slot < 0) { c->quiet = 0; return; }   /* registry full or another program's list: tried again later */
@@ -111,7 +111,7 @@ static void send(ca_win *c)
     if ((LONG)rows * c->ch * 2 * c->k > c->ecap) return;
     n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, (UWORD)hb, (UWORD)he, c->pen, c->k, c->rgb,
                 c->stock, (WORD)((vp->Modes & LACE) != 0), c->held, c->e);
-    if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c, 0);
+    if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c);
 }
 
 /* shortcut: the worker reads a row while its task may be writing it; a torn row shows one look and the
@@ -124,7 +124,7 @@ static void __saveds worker_main(void)
         ObtainSemaphore(&lock);
         if (!wins) { worker = NULL; ReleaseSemaphore(&lock); return; }
         for (pp = &wins; (c = *pp) != NULL;) {
-            if (c->dead) { off(c, c->slot >= 0 && pcpLost()); *pp = c->next; c->gone = 1; continue; }
+            if (c->dead) { off(c); *pp = c->next; c->gone = 1; continue; }
             if (pass % CA_LOOK == 0) look(c);
             if (c->on && c->dirty) send(c);
             pp = &c->next;
