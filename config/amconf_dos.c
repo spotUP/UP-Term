@@ -4,18 +4,29 @@
 #include <proto/dos.h>
 #include <proto/exec.h>
 #include "amconf_dos.h"
+#include <dos/dosextens.h>
 #include "../prefs/prefs_dos.h"
 
+/* Reads and listings run with requesters off (pr_WindowPtr -1, as upassign.h does): a path on an unassigned
+ * volume (Flat: after `Assign Flat: REMOVE`) is a missing file, not a "Please insert volume" requester that
+ * hangs the caller (PFP-18). */
 static long dos_read(void *ctx, const char *path, char *buf, long cap)
 {
-    BPTR f = Open((STRPTR)path, MODE_OLDFILE);
-    LONG got;
+    struct Process *me = (struct Process *)FindTask(0);
+    APTR oldwin = me->pr_WindowPtr;
+    BPTR f;
+    LONG got = -1;
     (void)ctx;
-    if (!f)
-        return -1;
-    got = Read(f, buf, cap);
-    Close(f);
-    return got < 0 ? 0 : got;
+    me->pr_WindowPtr = (APTR)-1;
+    f = Open((STRPTR)path, MODE_OLDFILE);
+    if (f) {
+        got = Read(f, buf, cap);
+        Close(f);
+        if (got < 0)
+            got = 0;
+    }
+    me->pr_WindowPtr = oldwin;
+    return got;
 }
 
 static int dos_dir(const prefs_paths *p, int t)
@@ -25,22 +36,27 @@ static int dos_dir(const prefs_paths *p, int t)
 
 static int dos_list(const char *dir, void (*add)(void *ud, const char *file), void *ud)
 {
-    BPTR lock = Lock((STRPTR)dir, ACCESS_READ);
+    struct Process *me = (struct Process *)FindTask(0);
+    APTR oldwin = me->pr_WindowPtr;
+    BPTR lock;
     struct FileInfoBlock *fib;
     int ok = 0;
-    if (!lock)
-        return 0;
-    fib = (struct FileInfoBlock *)AllocDosObject(DOS_FIB, 0);
-    if (fib) {
-        if (Examine(lock, fib)) {
-            ok = 1;
-            while (ExNext(lock, fib))
-                if (fib->fib_DirEntryType < 0)
-                    add(ud, (const char *)fib->fib_FileName);
+    me->pr_WindowPtr = (APTR)-1;
+    lock = Lock((STRPTR)dir, ACCESS_READ);
+    if (lock) {
+        fib = (struct FileInfoBlock *)AllocDosObject(DOS_FIB, 0);
+        if (fib) {
+            if (Examine(lock, fib)) {
+                ok = 1;
+                while (ExNext(lock, fib))
+                    if (fib->fib_DirEntryType < 0)
+                        add(ud, (const char *)fib->fib_FileName);
+            }
+            FreeDosObject(DOS_FIB, fib);
         }
-        FreeDosObject(DOS_FIB, fib);
+        UnLock(lock);
     }
-    UnLock(lock);
+    me->pr_WindowPtr = oldwin;
     return ok;
 }
 
