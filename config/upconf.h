@@ -138,6 +138,10 @@ int  upconf_rows(const char *buf, long len, const char *section, upconf_row_fn f
 #define UC_ICONS_NONE     2
 int  upconf_app_icons(const char *value);
 int  upconf_menu_style(const char *buf, long len);
+/* "scroll-mode = lines | pages" in the default profile, the last row wins, case-insensitive: 1 for pages, else 0.
+ * For console.device units (a program's own window), which hold no profile table; the handler reads it through
+ * sd_conf_key_index. */
+int  upconf_scroll_pages(const char *buf, long len);
 /* One menu-style value to UC_MENU_*: the single parser the rows above and the Prefs editor share. */
 int  upconf_menu_style_value(const char *value);
 /* "menu-in-terminal = text | graphical" (absent or anything else: text): the menu style Super+Space opens while the

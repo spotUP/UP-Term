@@ -22,6 +22,7 @@
 #include <proto/dos.h>
 #include <proto/intuition.h>
 #include "upcon.h"
+#include "../config/upconf.h"
 
 /* ---- the unit's input stream (vtwin_host) ---------------------------------- */
 
@@ -63,6 +64,36 @@ static int h_raw(void *user)
 }
 
 static void fill_conunit(struct upc_unit *u);
+
+/* The profile's scroll-mode, read once at unit open: ENV: first, ENVARC: when
+ * ENV: has none, as the handler's read_conf. Runs in the unit's process; no
+ * requester when ENV: is not assigned yet. Only the default profile's rows are
+ * walked, so no upconf table (16 KB) is held. */
+static int read_scroll_pages(struct Process *me)
+{
+    APTR oldwin = me->pr_WindowPtr;
+    BPTR f;
+    char *buf;
+    int pages = 0;
+    me->pr_WindowPtr = (APTR)-1;
+    f = Open((STRPTR)"ENV:up-term/up-term", MODE_OLDFILE);
+    if (!f)
+        f = Open((STRPTR)"ENVARC:up-term/up-term", MODE_OLDFILE);
+    me->pr_WindowPtr = oldwin;
+    if (!f)
+        return 0;
+    buf = (char *)AllocVec(UC_MAX_FILE + 1, MEMF_ANY);
+    if (buf) {
+        LONG got = Read(f, buf, UC_MAX_FILE);
+        if (got < 0)
+            got = 0;
+        buf[got] = 0;
+        pages = upconf_scroll_pages(buf, got);
+        FreeVec(buf);
+    }
+    Close(f);
+    return pages;
+}
 static void fill_after_write(struct upc_unit *u);
 
 static void h_resized(void *user)
@@ -285,6 +316,7 @@ void upc_unit_entry(void)
     u->w.no_clipboard = u->unitno != CONU_SNIPMAP; /* DD10 */
     u->w.foreign_window = 1;
     vtwin_init(&u->w, &host, u);
+    u->w.scroll_pages = read_scroll_pages(me); /* Prefs > Keyboard "Scroll mode", as the handler's windows */
     u->w.reflow = u->unitno != CONU_STANDARD; /* the ROM's charmap units re-wrap (DP4), raw ones do not */
     if (!vtwin_attach(&u->w, u->win)) {
         vtwin_cleanup(&u->w);

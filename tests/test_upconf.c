@@ -428,6 +428,17 @@ static void rows_in_file_order(void)
 
 /* A tab opened after a Patina theme switch starts in that theme: the active theme's colours beat the up-term profile's
  * (owner 2026-10-29); no theme file, or text that is not a theme, leaves the profile's. */
+static void scroll_pages_key(void)
+{
+    static const char pages[] = "[profile ansi]\nscroll-mode = pages\n[profile default]\nscroll-mode = lines\nscroll-mode = Pages\n";
+    static const char other[] = "[profile ansi]\nscroll-mode = pages\n[default]\nscroll-mode = lines\n";
+    static const char junk[] = "scroll-mode = sideways\n";
+    CHECK_INT(upconf_scroll_pages(pages, (long)strlen(pages)), 1); /* last row wins, any case */
+    CHECK_INT(upconf_scroll_pages(other, (long)strlen(other)), 0); /* another profile's value is not the default's */
+    CHECK_INT(upconf_scroll_pages(junk, (long)strlen(junk)), 0);
+    CHECK_INT(upconf_scroll_pages(0, 0), 0);                        /* no file: lines */
+}
+
 static void theme_beats_profile(void)
 {
     static upconf prof, theme, junk;
@@ -809,4 +820,5 @@ void suite_upconf(void)
     comments_kept();
     packed_table();
     rows_in_file_order();
+    scroll_pages_key();
 }

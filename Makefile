@@ -1515,8 +1515,8 @@ $(BUILD)/amiga/ttyprobe: tests/amiga/ttyprobe.c handler/vtcon_packets.h tty/ldis
 # UP-Term's console.device (console plan D1.6): upcon_rom.o first (the
 # RomTag and the ROM forwards), no C startup, as the handler.
 DEVICE_SRC := device/upcon_device.c device/upcon_unit.c device/upcon_input.c device/upc_core.c \
-              render/vtwin.c render/vtmusic.c render/vtmusic.h render/vtinput.c render/sbar.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c render/aa_ink.h render/aa_ink_rule.h render/pens_amiga.h render/painter.c render/glyphmap.c render/unifont.c render/emoji.c render/fontpair.c render/outline.c render/otag.c render/ttf.c handler/clip.c handler/clipfmt.c handler/be32.c $(ENGINE)
-DEVICE_HDR := device/upcon.h device/upc_public.h device/upc_core.h render/vtwin.h render/vtinput.h render/sbar.h render/amiga_render.h render/painter.h render/glyphmap.h render/unifont.h render/emoji.h \
+              render/vtwin.c render/vtmusic.c render/vtmusic.h render/vtinput.c render/sbar.c render/amiga_render.c render/pens_amiga.c render/aa_ink.c render/aa_ink.h render/aa_ink_rule.h render/pens_amiga.h render/painter.c render/glyphmap.c render/unifont.c render/emoji.c render/fontpair.c render/outline.c render/otag.c render/ttf.c handler/clip.c handler/clipfmt.c handler/be32.c config/upconf_rows.c $(ENGINE)
+DEVICE_HDR := config/upconf.h config/upconf_lex.h device/upcon.h device/upc_public.h device/upc_core.h render/vtwin.h render/vtinput.h render/sbar.h render/amiga_render.h render/painter.h render/glyphmap.h render/unifont.h render/emoji.h \
               render/glyph_tables.inc handler/clip.h handler/clipfmt.h engine/vtengine.h engine/vtwidth.h
 DEVICE_FLAGS := DEBUG=$(DEBUG)
 DEVICE_FLAGS_OLD := $(shell cat $(BUILD)/amiga/device.flags 2>/dev/null)
@@ -1552,13 +1552,14 @@ $(BUILD)/amiga/up-console.device: device/upcon_rom.s $(DEVICE_SRC) $(DEVICE_HDR)
 	$(VC) -c -o $(BUILD)/amiga/devobj/clip.o handler/clip.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/clipfmt.o handler/clipfmt.c
 	$(VC) -c -o $(BUILD)/amiga/devobj/be32.o handler/be32.c
+	$(VC) -c -o $(BUILD)/amiga/devobj/upconf_rows.o config/upconf_rows.c
 	$(VC) -DVT_AMIGA_EXEC_ALLOC -c -o $(BUILD)/amiga/devobj/vtengine.o $(ENGINE)
 	vlink -bamigahunk -x -Bstatic -Cvbcc -nostdlib -s -o $@ $(BUILD)/amiga/devobj/upcon_rom.o \
 	  $(BUILD)/amiga/devobj/upcon_device.o $(BUILD)/amiga/devobj/upcon_unit.o $(BUILD)/amiga/devobj/upcon_input.o \
 	  $(BUILD)/amiga/devobj/upc_core.o $(BUILD)/amiga/devobj/vtwin.o $(BUILD)/amiga/devobj/vtmusic.o $(BUILD)/amiga/devobj/vtinput.o $(BUILD)/amiga/devobj/sbar.o $(BUILD)/amiga/devobj/amiga_render.o $(BUILD)/amiga/devobj/ca.o $(BUILD)/amiga/devobj/ca_amiga.o $(BUILD)/amiga/devobj/piccopper.o \
 	  $(BUILD)/amiga/devobj/glyphmap.o $(BUILD)/amiga/devobj/unifont.o $(BUILD)/amiga/devobj/emoji.o $(BUILD)/amiga/devobj/outline.o $(BUILD)/amiga/devobj/otag.o $(BUILD)/amiga/devobj/ttf.o \
 	  $(BUILD)/amiga/devobj/fontpair.o $(BUILD)/amiga/devobj/painter.o $(BUILD)/amiga/devobj/pens_amiga.o $(BUILD)/amiga/devobj/aa_ink.o \
-	  $(BUILD)/amiga/devobj/clip.o $(BUILD)/amiga/devobj/clipfmt.o $(BUILD)/amiga/devobj/be32.o $(BUILD)/amiga/devobj/vtengine.o \
+	  $(BUILD)/amiga/devobj/clip.o $(BUILD)/amiga/devobj/clipfmt.o $(BUILD)/amiga/devobj/be32.o $(BUILD)/amiga/devobj/upconf_rows.o $(BUILD)/amiga/devobj/vtengine.o \
 	  -L$(VBCC_PREFIX)/targets/m68k-amigaos/lib -lvc -lamiga
 
 # C:UPTerm: the slash commands from scripts (ledger C1)

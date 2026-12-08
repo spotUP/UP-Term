@@ -168,6 +168,20 @@ int upconf_app_icons(const char *value)
     return UC_ICONS_GENERIC;
 }
 
+static int scroll_mode_row(void *ud, int lineno, const char *key, const char *value)
+{
+    if (uc_ieq(key, "scroll-mode"))
+        *(int *)ud = uc_ieq(value, "pages");
+    return lineno < 0; /* never stops the walk; see menu_style_row */
+}
+
+int upconf_scroll_pages(const char *buf, long len)
+{
+    int pages = 0;
+    upconf_rows(buf, len, "default", scroll_mode_row, &pages, 0);
+    return pages;
+}
+
 int upconf_menu_style(const char *buf, long len)
 {
     int style = UC_MENU_GRAPHICAL;
