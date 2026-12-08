@@ -57,6 +57,9 @@
 #include "../render/vtwin.h"
 #include "../render/painter.h"
 #include "../render/vtinput.h"
+#include "../render/own_pens.h"
+#define PEN_ORDER 3 /* con.pen_opts: the OP_* pen-order bits */
+#define PEN_EIGHT 4 /* con.pen_opts: eight-color-screen = on */
 #include "../device/upc_public.h"
 #include "../device/upc_core.h"
 #define UPASSIGN_DOS
@@ -344,6 +347,7 @@ typedef struct con {
     UBYTE title_on;              /* the setting: profile window-title = on | off (with the border off), Settings > Window title bar, /titlebar */
     UBYTE border_want;           /* screen_pending reopens the window with or without its border */
     UBYTE knob_last_valid;       /* knob_last holds a knob (packed here, see sbar_on) */
+    UBYTE pen_opts;              /* bits 0-1 pen-order (theme or profile, OP_* in render/own_pens.h), PEN_EIGHT eight-color-screen = on; one byte: the con size bound has no room left */
     UWORD border_bits;           /* the gadget flags (all in the low word) the border took away, given back when it returns */
     sbar_gad sbar;
     sbar_knob knob_last;         /* the knob the window shows, for a scroll bar turned on */
@@ -1657,6 +1661,12 @@ static void apply_colours_rest(con *c, const upconf *cf, const char *p, int them
     /* either key alone is enough: whichever is unset keeps the swapped value */
     c->w.sel_fg_rgb = upconf_rgb(cf, p, "selection-fg", VR_KEEP);
     c->w.sel_bg_rgb = upconf_rgb(cf, p, "selection-bg", VR_KEEP);
+    /* the own screen's pens 1-2 (own_pens.h): stock or text-first; unset follows the theme's darkness */
+    v = upconf_str(cf, p, "pen-order", 0);
+    if (v)
+        c->pen_opts = (UBYTE)((c->pen_opts & PEN_EIGHT) | (str_ieq(v, "stock") ? OP_STOCK : str_ieq(v, "text-first") ? OP_TEXT : OP_AUTO));
+    else if (theme)
+        c->pen_opts &= PEN_EIGHT; /* OP_AUTO */
     v = upconf_str(cf, p, "palette", 0);
     if (theme)
         for (i = 0; i < 16; i++)
@@ -1771,6 +1781,8 @@ static void apply_profile(con *c)
     /* font-aspect = off: the font as asked on every screen (P2) */
     v = upconf_str(c->conf, p, "font-aspect", 0);
     c->w.aspect_off = v && str_ieq(v, "off");
+    v = upconf_str(c->conf, p, "eight-color-screen", 0);
+    c->pen_opts = (UBYTE)((c->pen_opts & PEN_ORDER) | (v && str_ieq(v, "on") ? PEN_EIGHT : 0));
     apply_profile_colours(c, p, t);
     if (t)
         FreeVec(t);
@@ -3283,15 +3295,20 @@ static void pens_tell(con *c)
     vt_set_screen_colors(c->w.t, depth >= 8 ? 256 : 1 << depth);
 }
 
+/* The pen of the own screen's i-th colour: past 4 planes 17-19 are the
+ * pointer's sprite colours (pointer prefs), so the colours past 16 go
+ * from 20 (THEME-PENS-VTCON e). */
+#define OWN_PEN(i, depth) ((depth) > 4 && (i) > 16 ? (i) + 3 : (i))
+
 /* Intuition's pens for a screen of our own, from the Workbench's: each of
- * its DrawInfo pens with the colour it has there. cols holds the 16 ANSI
- * colours (SA_Colors32, 32-bit components); with room past them (more
- * than 4 planes) each Workbench colour gets a pen of its own after them,
- * else the nearest ANSI pen. pens: the SA_Pens array (NUMDRIPENS + 1),
- * ~0-ended.
- * The number of pens added past the 16; without a Workbench, a grey look
+ * its DrawInfo pens with the colour it has there (the unthemed look: no
+ * fg/bg set). rgb holds the 16 ANSI colours (0xRRGGBB); with room past them
+ * (more than 4 planes) each Workbench colour gets a pen of its own after
+ * them, else the nearest ANSI pen (pm_dist). pens: the SA_Pens array
+ * (NUMDRIPENS + 1), ~0-ended.
+ * The number of colours added past the 16; without a Workbench, a grey look
  * from the ANSI colours. */
-static int wb_pens(struct Screen *wb, int depth, ULONG *cols, UWORD *pens)
+static int wb_pens(struct Screen *wb, int depth, ULONG *rgb, UWORD *pens)
 {
     static const UWORD grey[] = { 0, 7, 0, 15, 0, 7, 0, 8, 15, 0, 7, 0, (UWORD)~0 };
     struct DrawInfo *di = wb ? GetScreenDrawInfo(wb) : 0;
@@ -3304,7 +3321,7 @@ static int wb_pens(struct Screen *wb, int depth, ULONG *cols, UWORD *pens)
     }
     np = di->dri_NumPens < NUMDRIPENS ? di->dri_NumPens : NUMDRIPENS;
     for (i = 0; i < np; i++) {
-        ULONG rgb[3];
+        ULONG c3[3], col;
         UWORD wp = di->dri_Pens[i];
         for (j = 0; j < i; j++)
             if (from[j] == wp)
@@ -3314,26 +3331,23 @@ static int wb_pens(struct Screen *wb, int depth, ULONG *cols, UWORD *pens)
             pens[i] = pens[j]; /* the same Workbench pen: the same one here */
             continue;
         }
-        GetRGB32(wb->ViewPort.ColorMap, wp, 1, rgb);
+        GetRGB32(wb->ViewPort.ColorMap, wp, 1, c3);
+        col = ((c3[0] >> 24) << 16) | ((c3[1] >> 24) << 8) | (c3[2] >> 24);
         if (depth > 4) {
-            cols[1 + (16 + n) * 3] = rgb[0];
-            cols[2 + (16 + n) * 3] = rgb[1];
-            cols[3 + (16 + n) * 3] = rgb[2];
-            pens[i] = (UWORD)(16 + n++);
+            rgb[16 + n] = col;
+            pens[i] = (UWORD)OWN_PEN(16 + n, depth);
+            n++;
         } else {
-            /* 16 pens, all ANSI: the nearest of them */
-            ULONG best = ~0UL;
+            /* 16 pens, all ANSI: the one that looks nearest */
+            pm_target t;
+            long best = -1, d;
             int k;
-            for (k = 0; k < 16; k++) {
-                LONG dr = (LONG)(cols[1 + k * 3] >> 24) - (LONG)(rgb[0] >> 24);
-                LONG dg = (LONG)(cols[2 + k * 3] >> 24) - (LONG)(rgb[1] >> 24);
-                LONG db = (LONG)(cols[3 + k * 3] >> 24) - (LONG)(rgb[2] >> 24);
-                ULONG d = (ULONG)(dr * dr + dg * dg + db * db);
-                if (d < best) {
+            pm_aim(col, &t);
+            for (k = 0; k < 16; k++)
+                if ((d = pm_dist(&t, rgb[k])) < best || best < 0) {
                     best = d;
                     pens[i] = (UWORD)k;
                 }
-            }
         }
     }
     pens[np] = (UWORD)~0; /* the pens this Intuition knows; it fills the rest */
@@ -3341,22 +3355,62 @@ static int wb_pens(struct Screen *wb, int depth, ULONG *cols, UWORD *pens)
     return n;
 }
 
+/* A themed own screen (fg and bg set): its palette from the theme
+ * (own_pens.h: background, foreground, the ANSI colours, merged to what
+ * the depth holds, pens 0-3 ordered by pen-order) and the frames in the
+ * theme's colours (owner 2026-12-02, over the 2026-10-03 Workbench-colours
+ * rule, on the own screen only). The number of colours in rgb. */
+static int theme_pens(con *c, int depth, const ULONG *ansi, ULONG *rgb, UWORD *pens)
+{
+    op_roles r;
+    int n = op_build(c->w.bg_rgb & 0xFFFFFFUL, c->w.fg_rgb & 0xFFFFFFUL, ansi, c->pen_opts & PEN_ORDER,
+                     depth >= 5 ? OP_MAX : 1 << depth, rgb, &r);
+    pens[DETAILPEN] = pens[BACKGROUNDPEN] = pens[BARBLOCKPEN] = (UWORD)OWN_PEN(r.bg, depth);
+    pens[BLOCKPEN] = pens[TEXTPEN] = pens[FILLTEXTPEN] = pens[BARDETAILPEN] = (UWORD)OWN_PEN(r.fg, depth);
+    pens[SHINEPEN] = pens[HIGHLIGHTTEXTPEN] = (UWORD)OWN_PEN(r.shine, depth);
+    pens[SHADOWPEN] = pens[BARTRIMPEN] = (UWORD)OWN_PEN(r.shadow, depth);
+    pens[FILLPEN] = (UWORD)OWN_PEN(r.fill, depth);
+    pens[BARTRIMPEN + 1] = (UWORD)~0; /* Intuition fills the rest */
+    return n;
+}
+
+/* SA_Colors32 of n colours (0xRRGGBB) at OWN_PEN(0..n-1): one run per
+ * stretch of pens in a row, then the end. */
+static void own_cols(const ULONG *rgb, int n, int depth, ULONG *cols)
+{
+    int i, h = 0, k = 0;
+    for (i = 0; i < n; i++) {
+        ULONG pen = (ULONG)OWN_PEN(i, depth);
+        if (!i || pen != (ULONG)OWN_PEN(i - 1, depth) + 1) {
+            h = k;
+            cols[k++] = pen;
+        }
+        cols[h] += 1UL << 16;
+        cols[k++] = ((rgb[i] >> 16) & 0xFF) * 0x01010101UL;
+        cols[k++] = ((rgb[i] >> 8) & 0xFF) * 0x01010101UL;
+        cols[k++] = (rgb[i] & 0xFF) * 0x01010101UL;
+    }
+    cols[k] = 0;
+}
+
 /* The screen for OWNSCREEN / FULLSCREEN / PUBSCREEN: the Workbench's mode
  * and size unless SCREENMODE says otherwise, 32 colours on an AGA screen
- * (16 on ECS, 8 planes on a graphics card), its first 16 pens the
- * terminal's ANSI colours (the profile's palette over xterm's) so every
- * colour has its exact pen, the next the Workbench's colours for
- * Intuition's frames and bars (wb_pens). Public, so programs can
+ * (16 on ECS, 8 planes on a graphics card, 8 colours with
+ * eight-color-screen). Themed (fg and bg set): the theme's colours
+ * (theme_pens, pen 0 the background) and frames in them; else the 16 ANSI
+ * colours and the Workbench's for Intuition's frames and bars (wb_pens).
+ * Past 4 planes pens 17-19 stay the pointer's. Public, so programs can
  * open on it: the name given, else "UP-Term", "UP-Term.2" ... Locked for
  * the window as a public screen is (c->locked). */
 static struct Screen *own_screen_open(con *c)
 {
-    ULONG cols[1 + (16 + NUMDRIPENS) * 3 + 1];
+    ULONG cols[2 + (16 + NUMDRIPENS) * 3 + 1], ansi[16], rgb[16 + NUMDRIPENS];
     UWORD pens[NUMDRIPENS + 1];
     struct TagItem t[20];
     struct Screen *wb, *scr = 0;
     ULONG mode = c->mode_id, err = 0;
-    int depth = c->depth, i, n, k, extra;
+    int depth = c->depth, i, n, k, ncol;
+    int themed = c->w.fg_rgb != VR_KEEP && c->w.bg_rgb != VR_KEEP;
     char name[32];
     wb = ipd_lock_pub_screen("Workbench"); /* FRONTSCR-PUB-LOCK: guarded, a closed or still private Workbench is 0 */
     if (wb && mode == (ULONG)INVALID_ID)
@@ -3383,24 +3437,27 @@ static struct Screen *own_screen_open(con *c)
                 depth = 5; /* AGA: the Workbench's own colours past the 16 (wb_pens) */
         }
     }
-    if (depth < 4)
+    if (themed && (c->pen_opts & PEN_EIGHT) && depth <= 5)
+        depth = 3; /* eight-color-screen: bg, fg and the 6 nearest, the dither covers the rest */
+    else if (depth < 4)
         depth = 4; /* 16 pens: the ANSI colours */
     if (depth > 8)
         depth = 8;
-    for (i = 0; i < 16; i++) {
-        ULONG rgb = (c->w.pal16[i] & 0x01000000UL) ? (c->w.pal16[i] & 0xFFFFFFUL) : vt_palette_rgb(0, i);
-        cols[1 + i * 3] = ((rgb >> 16) & 0xFF) * 0x01010101UL;
-        cols[2 + i * 3] = ((rgb >> 8) & 0xFF) * 0x01010101UL;
-        cols[3 + i * 3] = (rgb & 0xFF) * 0x01010101UL;
+    for (i = 0; i < 16; i++)
+        ansi[i] = (c->w.pal16[i] & 0x01000000UL) ? (c->w.pal16[i] & 0xFFFFFFUL) : vt_palette_rgb(0, i);
+    if (themed) {
+        ncol = theme_pens(c, depth, ansi, rgb, pens);
+    } else {
+        /* no theme: the frames, title bars and menus in the user's Workbench
+         * colours (owner 2026-10-03: "they should use the colors from the
+         * users wb settings") */
+        for (i = 0; i < 16; i++)
+            rgb[i] = ansi[i];
+        ncol = 16 + wb_pens(wb, depth, rgb, pens);
     }
-    /* the frames, title bars and menus in the user's Workbench colours
-     * (owner 2026-10-03: "they should use the colors from the users wb
-     * settings") */
-    extra = wb_pens(wb, depth, cols, pens);
     if (wb)
         UnlockPubScreen(0, wb);
-    cols[0] = ((ULONG)(16 + extra) << 16) | 0;
-    cols[1 + (16 + extra) * 3] = 0;
+    own_cols(rgb, ncol, depth, cols);
     for (k = 1; k <= 9 && !scr; k++) {
         if (c->pubname[0])
             copy_str(name, c->pubname, sizeof(name));
@@ -3441,8 +3498,13 @@ static struct Screen *own_screen_open(con *c)
      * only allocated pens and otherwise takes a free one and sets ITS
      * colour -- the first requests overwrote the palette (rig, PAL hires
      * 4 planes: 9 of the 16 colours moved) */
-    for (i = 0; i < 16 + extra; i++)
-        ObtainPen(scr->ViewPort.ColorMap, (ULONG)i, cols[1 + i * 3], cols[2 + i * 3], cols[3 + i * 3], 0);
+    for (i = 0; i < ncol; i++)
+        ObtainPen(scr->ViewPort.ColorMap, (ULONG)OWN_PEN(i, depth), ((rgb[i] >> 16) & 0xFF) * 0x01010101UL,
+                  ((rgb[i] >> 8) & 0xFF) * 0x01010101UL, (rgb[i] & 0xFF) * 0x01010101UL, 0);
+    /* the pointer's colours (17-19) kept from any pen request that would set them */
+    if (depth > 4)
+        for (i = 17; i <= 19; i++)
+            ObtainPen(scr->ViewPort.ColorMap, (ULONG)i, 0, 0, 0, PEN_EXCLUSIVE | PEN_NO_SETCOLOR);
     PubScreenStatus(scr, 0); /* public now: programs may open on it */
     copy_str(c->pubname, name, sizeof(c->pubname));
     c->myscreen = scr;
