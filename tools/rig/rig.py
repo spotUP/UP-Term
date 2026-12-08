@@ -424,7 +424,7 @@ KIT_PATINA_BLOCK = ";BEGIN UP-Term Patina"
 # RIG-BLACK-SCREEN: the boot CLI writes to BOOTX:boot.console (bootcap), so nothing opened a screen before LoadWB and
 # the window stayed black for the whole pass. BOOT-ECHO-WINDOW-FAILS: CON: is vtcon-handler here, and it never opens a
 # closed Workbench (handler/pubscr.c, BOOT-31-WB-DEADLOCK), so the Echo's window alone failed. patina-flat PENS opens the
-# Workbench first (OpenWorkBench, after IPrefs: right mode), as the kit's Patina-Pens block does at this boot point;
+# Workbench first (OpenWorkBench, after IPrefs: right mode), as the kit's Flat-Pens block does at this boot point;
 # LoadWB itself must stay after the pass, it starts WBStartup's Patina. The shadow rows say bare `Copy`, which the
 # shell finds on the resident list, so C:Copy is loaded once instead of once per row (~550 rows).
 _SHADOWS_UP_TEMPLATE = """FailAt 21
@@ -1222,9 +1222,9 @@ def user_startup_with_rig_blocks(data):
 
 # PENS-BEFORE-LISTER (S92e): the kit block install.dos appends to S:User-Startup (same text). A clone of an image installed by
 # an older kit lacks it, so the rig appends it like a fresh Install would (RIG-KIT-DERIVE: the clone boots what the build installs).
-KIT_PENS_BLOCK = "UP-Term Patina-Pens"
-KIT_PENS_BLOCK_TEXT = (";BEGIN UP-Term Patina-Pens\nAssign >NIL: UP-Term: EXISTS\nIf NOT WARN\n  If EXISTS UP-Term:bin/patina-flat\n"
-                       "    UP-Term:bin/patina-flat PENS\n  EndIf\nEndIf\n;END UP-Term Patina-Pens\n")
+KIT_PENS_BLOCK = "UP-Term Flat-Pens"
+KIT_PENS_BLOCK_TEXT = (";BEGIN UP-Term Flat-Pens\nAssign >NIL: Flat: EXISTS\nIf NOT WARN\n  If EXISTS Flat:patina-flat\n"
+                       "    Flat:patina-flat PENS\n  EndIf\nEndIf\n;END UP-Term Flat-Pens\n")
 
 
 def user_startup_with_kit_pens_block(data):
@@ -1342,7 +1342,7 @@ def sys_hdf_a500(image):
     only after the boot. A real 68000 never has them: the base Installer refuses the 68000. The master is never touched.
     Since Leg W Patina and patina-index also start from SYS:WBStartup icons and the Startup-Sequence Patina-Flat block:
     those go too (patina-index #80000004 at boot on rig 29, ST2-A500-CRASH 2026-11-27). Runs after sys_hdf_shadows_block,
-    which appends the kit's Patina-Pens block (patina-flat, 68020) again."""
+    which appends the kit's Flat-Pens block (patina-flat, 68020) again."""
     strip_user_startup_blocks(image, "UP-Term")
     sys_hdf_strip_file_blocks(image, "S/Startup-Sequence", "UP-Term")
     xdf = shutil.which("xdftool") or str(pathlib.Path.home() / ".local/bin/xdftool")
@@ -3035,7 +3035,7 @@ def _start(retries):
             sys_hdf_shadows_block(RIG / "sys.hdf")
         with phase("sys_hdf_loadresource"):
             sys_hdf_edit_file(RIG / "sys.hdf", "S/Startup-Sequence", loadresource_from_sys)
-        if A500:   # after the shadows block, which appends the kit's Patina-Pens block
+        if A500:   # after the shadows block, which appends the kit's Flat-Pens block
             with phase("sys_hdf_a500"):
                 sys_hdf_a500(RIG / "sys.hdf")
         with phase("sys_hdf_skip_blocks"):
@@ -3063,7 +3063,7 @@ def _start(retries):
             sys_hdf_shadows_block(RIG / "sys.hdf")
         with phase("sys_hdf_loadresource"):
             sys_hdf_edit_file(RIG / "sys.hdf", "S/Startup-Sequence", loadresource_from_sys)
-        if A500:   # after the shadows block, which appends the kit's Patina-Pens block
+        if A500:   # after the shadows block, which appends the kit's Flat-Pens block
             with phase("sys_hdf_a500"):
                 sys_hdf_a500(RIG / "sys.hdf")
         with phase("sys_hdf_skip_blocks"):
