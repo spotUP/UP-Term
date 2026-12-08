@@ -298,7 +298,7 @@ class EveryAddOn(unittest.TestCase):
         for r in ADDONS:
             if r['needs-base'] == '-':
                 self.assertNotIn(r['record'], base.replace('ENVARC:upkg/up-claude\n', '').replace('ENVARC:upkg/up-pi\n', '')
-                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', '').replace('ENVARC:upkg/Flat\n', ''), r['id'])
+                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', '').replace('ENVARC:upkg/up-flat\n', ''), r['id'])
             else:
                 self.assertIn('Execute %s/Uninstall' % r['record'], base)
 
