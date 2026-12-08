@@ -21,6 +21,7 @@ import paths   # the workspace layout: a worktree's sibling checkouts are the ma
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TABLE = pathlib.Path(os.environ.get('UPTERM_PACKAGES_TXT') or ROOT / 'dist/packages.txt')   # the env var: a test's fixture table for the CLI
+DEPENDS = ROOT / 'dist/package-depends.txt'
 RENAMES = ROOT / 'dist/package-renames.txt'
 COLUMNS = ('id', 'archive', 'version', 'needs-base', 'ixemul', 'record', 'handed', 'consumes', 'launch')
 
@@ -158,15 +159,17 @@ SUMMARY = {
     'python': 'Python 3.14 in SYS:Python3',
     'dopus': 'Directory Opus 5 5.104 (the 68k build for the CPU), through its own installer',
     'uhc': 'the UHC tools (aget, UHCSearch and the get/search scripts) in SYS:UHC',
-    'patina': 'Patina, the flat Workbench look: title-bar glyphs, drawn menus, icon sets and colour themes',
+    'patina': 'Patina, the Workbench desktop layer: drawn menus, key actions, app index, notifier and AmTile',
+    'flat': 'Flat, the flat Workbench look: window frames, gadgets, icon sets and colour themes (needs no UP-Term)',
 }
 # Packages that never had another name (born as up-<x>, 2026-10-25 up-bitchx): they have no line in
 # dist/package-renames.txt and no old record to migrate. tests/test_dist_packages.py holds both facts.
 # Derived: the archive (committed dist/packages.txt, not UPTERM_PACKAGES_TXT: a test's fixture table has no slim ids;
 # an archive is not always up-<id>: hexedit ships as up-hexed) of every slim package (dist/slim.txt) with no old name.
-# up-dopus is no slim package: born as up-dopus (2026-10-26), the one hand-written package without an old record (up-uhc, 2026-10-26, the second).
+# up-dopus is no slim package: born as up-dopus (2026-10-26), the one hand-written package without an old record (up-uhc, 2026-10-26, the second;
+# Flat, PFP-4 2026-12-08, the newest).
 NEW_PACKAGES = tuple(r['archive'] for r in rows(ROOT / 'dist/packages.txt')
-                    if r['id'] in slim.ids() and not old_names(r['archive'])) + ('up-dopus', 'up-uhc', 'up-patina')
+                    if r['id'] in slim.ids() and not old_names(r['archive'])) + ('up-dopus', 'up-uhc', 'up-patina', 'Flat')
 EPOCH = 0
 
 
@@ -211,11 +214,25 @@ def depends(pkg_id):
     """The runtime packages one package needs, as opkg package names: the recipe's <id>_RUNTIME_DEPENDS in
     $UPTERM_PORTS (pkg_rows.read_field, the one reader, as for summary()). Not _DEPS: those are the static
     libraries linked at build time and are inside the program. No recipe or no value: none."""
+    own = table_depends().get(pkg_id, [])
     ports = paths.ports()
     if not (ports / 'pkgs' / pkg_id / 'recipe.mk').is_file():
-        return []
+        return own
     import pkg_rows
-    return pkg_rows.read_field(ports, pkg_id, 'RUNTIME_DEPENDS').replace(',', ' ').split()
+    return own + pkg_rows.read_field(ports, pkg_id, 'RUNTIME_DEPENDS').replace(',', ' ').split()
+
+
+def table_depends(path=DEPENDS):
+    """{id: [opkg names]} of dist/package-depends.txt ("id name..." a line, # comments): the runtime packages a
+    package of this repo needs that has no ports recipe (up-patina needs Flat, PFP-4)."""
+    if not pathlib.Path(path).is_file():
+        return {}
+    out = {}
+    for line in pathlib.Path(path).read_text(encoding='utf-8').splitlines():
+        f = line.split()
+        if f and not f[0].startswith('#'):
+            out[f[0]] = f[1:]
+    return out
 
 
 def _depends_fields(r):

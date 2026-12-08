@@ -25,14 +25,14 @@ PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "too
 
 
 def addon_dir(pid):
-    """An add-on's drawer: up-patina's lives in the pinned Patina source (patina split S9), the rest here."""
-    return PATINA_SRC / "dist/addons/patina" if pid == "patina" else ROOT / "dist/addons" / pid
+    """An add-on's drawer: up-patina's and Flat's live in the pinned Patina source (patina split S9, PFP-4), the rest here."""
+    return PATINA_SRC / "dist/addons" / pid if pid in ("patina", "flat") else ROOT / "dist/addons" / pid
 
 sys.path.insert(0, str(ROOT / "tools"))
 import mkinstaller as mi
 # vtcon's mkinstaller assembles up-patina's scripts only here, for these checks; its parts.txt is in the pin too
 _parts_file = mi.kitsize.parts_file
-mi.kitsize.parts_file = lambda pid: addon_dir(pid) / "parts.txt" if pid == "patina" else _parts_file(pid)
+mi.kitsize.parts_file = lambda pid: addon_dir(pid) / "parts.txt" if pid in ("patina", "flat") else _parts_file(pid)
 INSTALLER = mi.build(ROOT / "dist/Install.installer", "base")
 DOS = mi.build(ROOT / "dist/install.dos", "base")
 

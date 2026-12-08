@@ -5,3 +5,6 @@ tag         pending
 commit      642fd858f1e0a92ad839ab1ae8f4050623de279f
 lha_sha256  pending
 ipk_sha256  pending
+# Flat (PFP-4): the release's Flat.lha and Flat_*.ipk; drop both lines to pin a release older than Flat
+flat_lha_sha256  pending
+flat_ipk_sha256  pending

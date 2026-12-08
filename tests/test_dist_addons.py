@@ -19,11 +19,11 @@ import test_dist_installer as ti
 
 ADDONS = [r for r in pkgs.rows() if r['id'] != 'base']
 # up-patina's drawer and its script assembler live in Patina (patina split S9): its scripts are Patina's to check
-DRAWERS = [r for r in ADDONS if r['id'] != 'patina']
+DRAWERS = [r for r in ADDONS if r['id'] not in ('patina', 'flat')]   # Flat's too (PFP-4)
 
 
 def scripts(pkg_id):
-    a = ROOT / 'dist/addons' / pkg_id
+    a = ti.addon_dir(pkg_id)   # Flat's (PFP-4) and up-patina's from the Patina pin
     return {'installer': mi.build(a / 'Install.installer', pkg_id),
             'dos': mi.build(a / 'install.dos', pkg_id),
             'uninstall': mi.build(ROOT / 'dist/common/uninstall-addon.dos', pkg_id)}
@@ -40,7 +40,7 @@ class EveryAddOn(unittest.TestCase):
 
     def test_every_add_on_row_has_its_drawer_and_every_slim_package_is_one(self):
         """One loop over the whole table: the add-ons are the hand-written six plus every slim package."""
-        hand = ['claude', 'dopus', 'nvim', 'patina', 'pi', 'python', 'uhc']
+        hand = ['claude', 'dopus', 'flat', 'nvim', 'patina', 'pi', 'python', 'uhc']
         self.assertEqual(sorted(r['id'] for r in ADDONS), sorted(hand + slim.ids()))
 
     def test_a_failed_write_ends_the_install_with_rc_20_before_the_success_line(self):
@@ -298,7 +298,7 @@ class EveryAddOn(unittest.TestCase):
         for r in ADDONS:
             if r['needs-base'] == '-':
                 self.assertNotIn(r['record'], base.replace('ENVARC:upkg/up-claude\n', '').replace('ENVARC:upkg/up-pi\n', '')
-                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', ''), r['id'])
+                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', '').replace('ENVARC:upkg/Flat\n', ''), r['id'])
             else:
                 self.assertIn('Execute %s/Uninstall' % r['record'], base)
 
