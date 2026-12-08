@@ -127,10 +127,10 @@ int main(int argc, char **argv)
     if (argc >= 3 && !strcmp(argv[2], "pens")) {
         unsigned char want[DK_SLOTS];
         int i;
-        if (argc > 3 && !strcmp(argv[3], "flat"))
-            desk_pens_flat(want);
+        if (argc > 3 && !strcmp(argv[3], "flat"))   /* no theme here: the dark mode's pens (Patina 1.3 adds light) */
+            desk_pens_flat(0, want);
         else
-            desk_pens(want);
+            desk_pens(0, want);
         printf("pens:");
         for (i = 0; i < 12; i++) {
             int v = want[i];
@@ -182,11 +182,12 @@ int main(int argc, char **argv)
     }
     if (!strcmp(argv[2], "palette")) {
         unsigned char pens[DK_SLOTS];
-        if (argc > 4 && !strcmp(argv[4], "flat"))
-            desk_pens_flat(pens);
+        int flat = argc > 4 && !strcmp(argv[4], "flat");
+        if (flat)
+            desk_pens_flat(th.light, pens);
         else
-            desk_pens(pens);
-        n = desk_palette(&th, atoi(argv[3]), pens, buf, sizeof buf);
+            desk_pens(th.light, pens);
+        n = desk_palette(&th, flat, atoi(argv[3]), pens, buf, sizeof buf);
         if (n > 0 && argc > 4 && !strcmp(argv[4], "31")) {   /* OS below 47: the form desk_core writes there, 12 pens then ffff per list */
             static unsigned char safe[sizeof buf];
             n = desk_palette_31safe(buf, n, safe, sizeof safe);
@@ -202,7 +203,7 @@ int main(int argc, char **argv)
             return 3;
     } else if (!strcmp(argv[2], "font") && argc > 4) {
         n = strcmp(argv[3], "-") ? slurp(argv[3], buf, sizeof buf) : desk_font_default(buf, sizeof buf);
-        if (n < 0 || desk_font_pens(buf, n, argc > 5 ? atoi(argv[5]) : DK_ICONTEXT_PLAIN) < 0 || desk_font_name(&th, buf, n, exists, argv[4]) < 0)
+        if (n < 0 || desk_font_pens(th.light, buf, n, argc > 5 ? atoi(argv[5]) : DK_ICONTEXT_PLAIN) < 0 || desk_font_name(&th, buf, n, exists, argv[4]) < 0)
             return 3;
     } else
         return 2;

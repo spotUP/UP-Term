@@ -1,12 +1,14 @@
-"""LEGW-W2: the Patina-Flat start entry is a marked block in S:Startup-Sequence (before IPrefs), not in S:User-Startup.
-Install writes it through the one inserter (instssblock.sh) with the absolute install path, unstartup.sh strips it by
-name (and a plain strip of the sequence removes it), the base Uninstall runs the strips, and the kit ships the binary."""
+"""LEGW-W2: the flat look's start entry is a marked block in S:Startup-Sequence (before IPrefs), not in S:User-Startup.
+Since PFP-4 the stand-alone Flat package owns it: Flat's install writes the Flat block through patina-flat SSBLOCK ADD
+with the absolute install path (assigning Flat: itself) and takes out up-patina 1.2's old Patina-Flat block, Flat's
+uninstall strips the Flat block, unstartup.sh still strips an old Patina-Flat block by name (and plainly), and Flat's
+kit ships the binary."""
 import pathlib, re, subprocess, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# up-patina's drawer and its kit rule are in the pinned Patina source (patina split S9)
+# Flat's drawer and its kit rule are in the pinned Patina source (patina split S9, PFP-4)
 PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
-ADDON = PATINA_SRC / "dist/addons/patina"
+ADDON = PATINA_SRC / "dist/addons/flat"
 DOS = (ADDON / "install.dos").read_text()
 BLOCK = [";BEGIN UP-Term Patina-Flat", "If EXISTS Work:UP-Term/bin/patina-flat",
          "  Run >NIL: Work:UP-Term/bin/patina-flat BOOT", "EndIf", ";END UP-Term Patina-Flat"]
@@ -25,23 +27,22 @@ class FlatStartupBlock(unittest.TestCase):
         self.assertNotRegex(DOS, r'Echo >>S:User-Startup "\s*(Run >NIL: )?\S*patina-flat(\s+BOOT)?"')
 
     def test_install_inserts_the_block_before_iprefs_with_the_absolute_path(self):
-        self.assertRegex(DOS, r'vsh instssblock\.sh Patina-Flat IPrefs "If EXISTS \$upflatdir/bin/patina-flat" '
-                              r'"  Run >NIL: \$upflatdir/bin/patina-flat BOOT" "EndIf"')
-        self.assertIn("ENVARC:up-term/Dir", DOS)
+        self.assertIn('Flat:patina-flat SSBLOCK ADD Flat IPrefs "If EXISTS $UPTOPTDEST/patina-flat" '
+                      '"  Assign >NIL: Flat: $UPTOPTDEST" "  Run >NIL: Flat:patina-flat BOOT" "EndIf"', DOS)
+        self.assertIn("Flat:patina-flat SSBLOCK DEL Patina-Flat S:Startup-Sequence", DOS)  # up-patina 1.2's block
 
     def test_install_still_strips_the_old_user_startup_block(self):
         # the base install keeps stripping it (an old kit's copy), whether or not the add-on is installed
         self.assertIn('vsh unstartup.sh "Patina-Flat"', (ROOT / "dist/install.dos").read_text())
 
     def test_kit_ships_the_binary(self):
-        self.assertRegex((ADDON / "parts.txt").read_text(), r"(?m)^patina\s+Files/patina-flat$")
-        # the kit copy rule is Patina's dist-patina (patina.mk) since S9
-        self.assertRegex(DOS, r"(?m)^Copy Patina .*\bpatina-flat\b.* UPTREAL:bin CLONE")
+        self.assertRegex((ADDON / "parts.txt").read_text(), r"(?m)^flat\s+Files/patina-flat$")
+        self.assertRegex(DOS, r"(?m)^Copy patina-flat .*Flat: CLONE")
 
     def test_uninstall_strips_the_block_from_both_files(self):
         u = (ADDON / "uninstall-body.dos").read_text()
-        self.assertIn("unstartup.sh Patina-Flat S:Startup-Sequence", u)
-        self.assertIn("S:User-Startup", u)  # an old kit's User-Startup copy
+        self.assertIn('"$flatdir/patina-flat" SSBLOCK DEL Flat S:Startup-Sequence', u)
+        self.assertIn('"$flatdir/patina-flat" SSBLOCK DEL Flat-Pens S:User-Startup', u)
 
     def test_unstartup_strips_the_block_from_the_sequence_by_name_and_plainly(self):
         keep = "; stock\nEcho keep\n"

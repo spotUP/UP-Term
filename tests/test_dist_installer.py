@@ -433,25 +433,24 @@ class OffersAReboot(unittest.TestCase):
 
 
 class LucideDatShipped(unittest.TestCase):
-    """patina-icons reads UP-Term:Patina/Icons/lucide.dat (patina/iconapply_core.h IA_DAT). The kit must build it
-    (Patina's make lucide-dat, a prerequisite of its dist-patina), stage it in Files/lucide, list it in parts.txt, and install.dos
-    must copy it to that path. A rig 8 kit install lacked it."""
+    """patina-icons reads Flat:Icons/lucide.dat (patina/iconapply_core.h IA_FLAT_DAT; UP-Term:Patina/Icons only as the
+    pre-Flat fallback). Flat's kit (Patina's make dist-flat, PFP-4) must build it, stage it in Files/lucide, list it in
+    parts.txt, and Flat's install.dos must copy it to that path. A rig 8 kit install lacked it."""
 
     def test_icons_c_path_is_what_install_dos_copies_to(self):
         h = (PATINA_SRC / "patina/iconapply_core.h").read_text()
-        self.assertIn('#define IA_DAT        "UP-Term:Patina/Icons/lucide.dat"', h)
-        self.assertIn("Copy lucide/lucide.dat UPTREAL:Patina/Icons CLONE QUIET", (addon_dir("patina") / "install.dos").read_text())
-        self.assertIn('#define IA_DAT_OUTLINE "UP-Term:Patina/Icons/outline.dat"', h)
-        self.assertIn("Copy lucide/outline.dat UPTREAL:Patina/Icons CLONE QUIET", (addon_dir("patina") / "install.dos").read_text())
+        self.assertIn('#define IA_FLAT_DAT        "Flat:Icons/lucide.dat"', h)
+        self.assertIn('#define IA_FLAT_DAT_OUTLINE "Flat:Icons/outline.dat"', h)
+        self.assertIn("Copy lucide/lucide.dat lucide/outline.dat Flat:Icons CLONE QUIET", (addon_dir("flat") / "install.dos").read_text())
 
     def test_kit_lists_and_builds_lucide_dat(self):
-        self.assertRegex((addon_dir("patina") / "parts.txt").read_text(), r"(?m)^\S+\s+Files/lucide$")
-        mk = (PATINA_SRC / "Makefile").read_text()  # Patina's own dist-patina builds up-patina (S9)
-        base = re.search(r"(?m)^dist-patina:([^\n]*)", mk).group(1)
+        self.assertRegex((addon_dir("flat") / "parts.txt").read_text(), r"(?m)^\S+\s+Files/lucide$")
+        mk = (PATINA_SRC / "Makefile").read_text()  # Patina's own dist-flat builds Flat (PFP-4)
+        base = re.search(r"(?m)^dist-flat:([^\n]*)", mk).group(1)
         self.assertIn("$(LUCIDE_DAT)", base.split())
         self.assertIn("$(OUTLINE_DAT)", base.split())
-        self.assertIn("cp $(LUCIDE_DAT) $(OUTLINE_DAT) dist/lucide/LICENSE dist/lucide/SOURCE.txt $(KIT_patina)/Files/lucide/", mk)
-        self.assertIn("cp dist/phosphor/LICENSE dist/phosphor/SOURCE.txt $(KIT_patina)/Files/phosphor/", mk)
+        self.assertIn("cp $(LUCIDE_DAT) $(OUTLINE_DAT) dist/lucide/LICENSE dist/lucide/SOURCE.txt $(KIT_flat)/Files/lucide/", mk)
+        self.assertIn("cp dist/phosphor/LICENSE dist/phosphor/SOURCE.txt $(KIT_flat)/Files/phosphor/", mk)
 
 
 class AmiSSLPart(unittest.TestCase):
