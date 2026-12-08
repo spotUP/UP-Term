@@ -1847,7 +1847,7 @@ KIT_python := $(BUILD)/dist/up-python
 KIT_dopus := $(BUILD)/dist/up-dopus
 KIT_uhc := $(BUILD)/dist/up-uhc
 KIT_patina := $(BUILD)/dist/up-patina
-KIT_flat := $(BUILD)/dist/Flat
+KIT_flat := $(BUILD)/dist/up-flat
 # the upkg-only packages: every id of dist/slim.txt (git, perl, vim, bitchx, vbcc and the application ports); one stage
 # drawer and one dist-<id> target each, from the table, no target per package
 SLIM_IDS := $(shell python3 tools/slim.py ids)
@@ -2088,8 +2088,8 @@ dist-patina: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONT
 dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
 	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
 		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-flat
-	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/Flat $(KIT_flat)
-	cp $(PATINA_SRC_BUILD)/Flat.lha $(PATINA_SRC_BUILD)/Flat.readme $(BUILD)/
+	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-flat $(KIT_flat)
+	cp $(PATINA_SRC_BUILD)/up-flat.lha $(PATINA_SRC_BUILD)/up-flat.readme $(BUILD)/
 # one Patina program from the pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
 # changes under its commit, so the program is current once built
 $(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp
