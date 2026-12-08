@@ -1847,6 +1847,7 @@ KIT_python := $(BUILD)/dist/up-python
 KIT_dopus := $(BUILD)/dist/up-dopus
 KIT_uhc := $(BUILD)/dist/up-uhc
 KIT_patina := $(BUILD)/dist/up-patina
+KIT_flat := $(BUILD)/dist/Flat
 # the upkg-only packages: every id of dist/slim.txt (git, perl, vim, bitchx, vbcc and the application ports); one stage
 # drawer and one dist-<id> target each, from the table, no target per package
 SLIM_IDS := $(shell python3 tools/slim.py ids)
@@ -1907,7 +1908,7 @@ AMIGA_PI_SKILLS := $(AMIGA_PI)/skills
 .PHONY: amiga-pi-bin
 amiga-pi-bin:
 	$(MAKE) -C $(AMIGA_PI) UPTERM_ROOT=$(UPTERM_ROOT) amiga
-dist: dist-base dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST) dist-src dist-index dist-ipk
+dist: dist-base dist-flat dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST) dist-src dist-index dist-ipk
 
 # every archive of dist/packages.txt, and the source archive
 # the base archive build/up-term.lha: the terminal, vsh, the Unix userland, the network tools. Neovim,
@@ -2007,7 +2008,7 @@ pkg = $(shell python3 tools/pkgs.py get $(1) $(2))
 LAUNCHER = mkdir -p "$(1)/Files/launch" && cp "$(2)" "$(1)/Files/launch/$(3)" \
 	&& python3 tools/mkicon.py "$(1)/Files/launch/$(3).info" --tool C:IconX \
 	  --tooltype "WINDOW=XCON:0/12/$(4)/$(3)/CLOSE"
-.PHONY: dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
+.PHONY: dist-flat dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
 dist-claude: $(BUILD)/amiga/Claude $(BUILD)/amiga/uptelnet $(BUILD)/amiga/upupdate $(BUILD)/wasabi/.stamp-$(WASABI_REV) $(LHA)
 	$(call ADDON_STAGE,claude)
 	cp $(BUILD)/amiga/Claude $(BUILD)/amiga/uptelnet $(KIT_claude)/Files/
@@ -2082,6 +2083,13 @@ dist-patina: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONT
 		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-patina
 	rm -rf $(KIT_patina) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-patina $(KIT_patina)
 	cp $(PATINA_SRC_BUILD)/up-patina.lha $(PATINA_SRC_BUILD)/up-patina.readme $(BUILD)/
+# Flat (PFP-4): the flat look as its own stand-alone package, split out of up-patina, which needs it (dist/package-depends.txt).
+# Same route as dist-patina: Patina's own dist-flat in the pin (needs a pin at or after Patina 4bd6750).
+dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
+	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
+		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-flat
+	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/Flat $(KIT_flat)
+	cp $(PATINA_SRC_BUILD)/Flat.lha $(PATINA_SRC_BUILD)/Flat.readme $(BUILD)/
 # one Patina program from the pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
 # changes under its commit, so the program is current once built
 $(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp
@@ -2189,7 +2197,7 @@ dist-boot: $(LHA)
 # complete source of GNU coreutils (GPL v2 section 3: the same place as the binaries)
 .PHONY: dist-base dist-src dist-index dist-ipk
 # upkg's index (upkg plan D1): released next to the archives it names
-dist-index: dist-base dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
+dist-index: dist-base dist-flat dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
 	python3 tools/pkgs.py prune $(BUILD)
 	python3 tools/pkgs.py index $(BUILD) > $(BUILD)/upkg-index.txt
 # the .ipk feed for the opkg-based upkg (P10.4): build/ipk/*.ipk, Packages, Packages.gz from the staged trees.

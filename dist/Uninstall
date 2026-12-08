@@ -239,6 +239,11 @@ UnSet upwait
 ; patina-flat (the flat UI patch), when its BOOT start left it resident: Leg W starts it from S:Startup-Sequence by the
 ; absolute drawer path, so Status knows it under that name. Ctrl-C ends it (it puts back its patches when the slot is
 ; still its own), and until it is gone it holds the drawer (an empty UP-Term/bin was left behind, rig, 2026-11-08).
+; Flat (PFP-4), the stand-alone flat look: its patina-flat runs as Flat:patina-flat and is its own Uninstall's to stop;
+; the bare-name checks below would Break it
+If EXISTS ENVARC:upkg/Flat
+  Skip flatdone
+EndIf
 Status >ENV:upw COM "$updest/bin/patina-flat"
 If WARN
   If EXISTS ENV:upflatdir
@@ -275,6 +280,7 @@ If NOT WARN
   EndIf
 EndIf
 UnSet upwait
+Lab flatdone
 Delete >NIL: ENV:upflatdir QUIET
 ; Your data lives in UP-Term:var (asked above): on No everything else goes
 ; and var stays where it is.
