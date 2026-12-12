@@ -26,7 +26,6 @@ copper/piccopper.c
 copper/piccopper.h
 demo/updemo.h
 device/romspan.h
-dist/instssblock.sh
 dist/keymap
 engine/vtengine.h
 handler/be32.c

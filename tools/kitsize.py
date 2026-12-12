@@ -85,13 +85,14 @@ def option_files(files, name):
     return out
 
 
-# Patina split (S9): up-patina's drawer lives in the pinned Patina source tools/patina.rev names (make patina-src)
+# Patina split (S9): up-patina's and Flat's (PFP-4) drawers live in the pinned Patina source tools/patina.rev names (make patina-src)
 PATINA_SRC = ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / 'tools/patina.rev').read_text().splitlines()
                                           if l.strip() and not l.startswith('#'))['commit'].strip() / 'src'
+PATINA_IDS = ('patina', 'flat')
 
 
 def addon_dir(pkg_id):
-    return PATINA_SRC / 'dist/addons/patina' if pkg_id == 'patina' else ROOT / 'dist/addons' / pkg_id
+    return PATINA_SRC / 'dist/addons' / pkg_id if pkg_id in PATINA_IDS else ROOT / 'dist/addons' / pkg_id
 
 
 def source(rel):

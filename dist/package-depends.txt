@@ -1,0 +1,4 @@
+# Runtime dependencies of the packages in dist/packages.txt (mirrors Patina dist/package-depends.txt) (tools/pkgs.py table_depends): the .ipk control
+# file's Depends field, so upkg (opkg) installs them first and keeps them while the package is installed.
+# id     opkg package names (an archive column of dist/package.txt or of vtcon dist/packages.txt)
+patina   up-flat

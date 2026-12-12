@@ -75,8 +75,8 @@ class Packages(unittest.TestCase):
                 self.assertFalse(r['archive'].lower().startswith('up-term'), r['id'])
             else:
                 self.assertTrue(r['archive'].startswith('up-'), r['id'])
-        self.assertEqual({r['id'] for r in ROWS[1:] if r['needs-base'] == '-'}, {'claude', 'dopus', 'pi', 'python'})
-        self.assertEqual([r['archive'] for r in ROWS], ['up-term', 'up-claude', 'up-pi', 'up-nvim', 'up-python', 'up-dopus', 'up-uhc', 'up-patina'])
+        self.assertEqual({r['id'] for r in ROWS[1:] if r['needs-base'] == '-'}, {'claude', 'dopus', 'pi', 'python', 'flat'})
+        self.assertEqual([r['archive'] for r in ROWS], ['up-term', 'up-claude', 'up-pi', 'up-nvim', 'up-python', 'up-dopus', 'up-uhc', 'up-flat', 'up-patina'])
 
     def test_a_stand_alone_archive_with_an_ixemul_version_carries_the_library(self):
         for r in ROWS[1:]:
@@ -114,7 +114,7 @@ class Renames(unittest.TestCase):
     def test_every_new_name_is_a_package_and_no_old_name_is(self):
         archives = {r['archive'] for r in pkgs.rows()}
         pairs = pkgs.renames()
-        self.assertEqual(len(pairs), 10)
+        self.assertEqual(len(pairs), 11)
         for old, new in pairs:
             self.assertIn(new, archives)
             self.assertNotIn(old, archives)
@@ -129,7 +129,7 @@ class Renames(unittest.TestCase):
         at the same version `upkg upgrade` says everything is up to date and the old package stays."""
         ver = {r['archive']: r['version'] for r in pkgs.rows()}
         olds = pkgs.rename_old_versions()
-        self.assertEqual(sorted(olds), ['up-hexed', 'up-picom', 'up-sqlite'])
+        self.assertEqual(sorted(olds), ['up-flat', 'up-hexed', 'up-picom', 'up-sqlite'])
         num = lambda v: tuple(int(x) for x in v.split('.'))
         for new, old_v in olds.items():
             self.assertGreater(num(ver[new]), num(old_v), '%s %s is not newer than its old name at %s' % (new, ver[new], old_v))
@@ -160,7 +160,7 @@ class Renames(unittest.TestCase):
 
 class Readme(unittest.TestCase):
     """K2-9: the Aminet readme of every archive (dist/aminet/<id>.readme.in, tools/mkreadme.py)."""
-    IDS = [r['id'] for r in ROWS if r['id'] != 'patina'] + ['src']   # up-patina's readme.in is Patina's (S9)
+    IDS = [r['id'] for r in ROWS if r['id'] not in ('patina', 'flat')] + ['src']   # up-patina's and Flat's readme.in are Patina's (S9, PFP-4)
 
     def test_every_archive_has_a_readme_with_every_field_in_order(self):
         for i in self.IDS:
@@ -175,7 +175,7 @@ class Readme(unittest.TestCase):
 
     def test_version_is_the_one_of_packages_txt(self):
         for r in ROWS:
-            if r['id'] == 'patina':
+            if r['id'] in ('patina', 'flat'):
                 continue
             self.assertEqual(mr.fields(mr.build(r['id'])[1])['Version'], r['version'])
         bumped = [dict(r, version='2.7') if r['id'] == 'nvim' else dict(r) for r in ROWS]
@@ -184,7 +184,7 @@ class Readme(unittest.TestCase):
 
     def test_an_add_on_requires_the_base_at_the_version_packages_txt_names(self):
         for r in ROWS[1:]:
-            if r['id'] == 'patina':   # up-patina's readme.in is Patina's (S9)
+            if r['id'] in ('patina', 'flat'):   # up-patina's and Flat's readme.in are Patina's (S9, PFP-4)
                 continue
             req = mr.fields(mr.build(r['id'])[1])['Requires']
             if r['needs-base'] == '-':

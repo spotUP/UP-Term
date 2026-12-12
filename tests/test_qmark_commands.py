@@ -122,7 +122,11 @@ for n in sorted(COMMANDS):
     check(call is not None, '%s: its main calls the helper' % n)
     if 'ReadArgs(' in src and call:
         main_at = src.find('int main(')
-        check(main_at >= 0 and src.find('qmark_', main_at) < src.find('ReadArgs(', main_at),
+        ra = src.find('ReadArgs(', main_at)
+        if ra < 0:   # ReadArgs only in a static helper above main (patina-flat's SSBLOCK form): main's call to that helper
+            fn = re.findall(r'(?m)^static\s+\w+\s+(\w+)\(', src[:src.find('ReadArgs(')])[-1]
+            ra = src.find(fn + '(', main_at)
+        check(main_at >= 0 and 0 <= main_at + src[main_at:].find(body[call.start():call.end()]) < ra,
               '%s: the helper runs before ReadArgs (which would prompt)' % n)
 
 print('%d commands, %d excluded, %d failures' % (len(COMMANDS), len(EXCLUDED), fails))

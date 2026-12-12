@@ -1,7 +1,10 @@
 # The Patina pin (patina split S8): the Patina commit vtcon compiles the 14 moved files from (tools/patina-move-set.txt)
 # and checks tools/patina-upcore.txt against. tag and the two sha256 are filled by S10, the first Patina release;
 # `make patina-assets` refuses while the tag is pending.
-tag         pending
-commit      642fd858f1e0a92ad839ab1ae8f4050623de279f
-lha_sha256  pending
-ipk_sha256  pending
+tag         v1.4
+commit      73425598f27b3a7e04c3c86eee6bd8cf52651e27
+lha_sha256  d4e11eb2c396e8e0fce96009a06e395f77dd28bc632873f0bdba5f24bedd89fa
+ipk_sha256  9132eea2c4a05256fbae91aa2a28c4e43151644f275db1c814cff008de4eeafd
+# Flat (PFP-4): the release's up-flat.lha and up-flat_*.ipk; drop both lines to pin a release older than Flat
+flat_lha_sha256  de0644d6abab8f4b31f60bd585a7d2f4d33e5bbfd1ef3d9b07f06a62a1d0e453
+flat_ipk_sha256  626ea2eb4af4ac1008ba3ca39ab0e7921e8b8ba02f183b4916ef300e384fb57f

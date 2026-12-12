@@ -84,6 +84,15 @@ EndIf
 If EXISTS ENVARC:up-term/unstartup.sh
   Set unst ENVARC:up-term/unstartup.sh
 EndIf
+; the up-flat package (its record was Flat before PFP-14) owns the ";BEGIN UP-Term Flat" and "Flat-Pens" blocks:
+; they stay while it is installed (unstartup.sh keeps the blocks its third argument names, PFP-20)
+Set unkeep ""
+If EXISTS ENVARC:upkg/up-flat
+  Set unkeep Flat
+EndIf
+If EXISTS ENVARC:upkg/Flat
+  Set unkeep Flat
+EndIf
 Set unvsh C:vsh
 Assign >NIL: UP-Term: EXISTS
 If NOT WARN
@@ -108,7 +117,7 @@ If NOT EXISTS ENVARC:up-term/wasabid
 EndIf
 If NOT "$unst" EQ ""
   If EXISTS S:User-Startup
-    $unvsh "$unst"
+    $unvsh "$unst" "" S:User-Startup "$unkeep"
     If EXISTS T:User-Startup.up-term
       Copy T:User-Startup.up-term S:User-Startup CLONE QUIET
       Delete >NIL: T:User-Startup.up-term QUIET
@@ -128,7 +137,7 @@ If NOT "$unst" EQ ""
   ; with Install's IconLib option, RemLib (its own output file as below)
   If EXISTS S:Startup-Sequence
     Delete >NIL: T:Startup-Sequence.up-term QUIET
-    $unvsh "$unst" "" S:Startup-Sequence
+    $unvsh "$unst" "" S:Startup-Sequence "$unkeep"
     If EXISTS T:Startup-Sequence.up-term
       Copy T:Startup-Sequence.up-term S:Startup-Sequence CLONE QUIET
       Delete >NIL: T:Startup-Sequence.up-term QUIET
@@ -239,6 +248,11 @@ UnSet upwait
 ; patina-flat (the flat UI patch), when its BOOT start left it resident: Leg W starts it from S:Startup-Sequence by the
 ; absolute drawer path, so Status knows it under that name. Ctrl-C ends it (it puts back its patches when the slot is
 ; still its own), and until it is gone it holds the drawer (an empty UP-Term/bin was left behind, rig, 2026-11-08).
+; Flat (PFP-4), the stand-alone flat look: its patina-flat runs as Flat:patina-flat and is its own Uninstall's to stop;
+; the bare-name checks below would Break it
+If NOT "$unkeep" EQ ""
+  Skip flatdone
+EndIf
 Status >ENV:upw COM "$updest/bin/patina-flat"
 If WARN
   If EXISTS ENV:upflatdir
@@ -275,6 +289,8 @@ If NOT WARN
   EndIf
 EndIf
 UnSet upwait
+Lab flatdone
+UnSet unkeep
 Delete >NIL: ENV:upflatdir QUIET
 ; Your data lives in UP-Term:var (asked above): on No everything else goes
 ; and var stays where it is.
