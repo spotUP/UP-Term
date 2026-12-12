@@ -54,6 +54,26 @@ class FlatStartupBlock(unittest.TestCase):
             run("unstartup.sh", ["", "S_Startup-Sequence"], t)
             self.assertEqual(pathlib.Path(t, "T_Startup-Sequence.up-term").read_text(), keep + "IPrefs\n")
 
+    def test_base_uninstall_keeps_flats_blocks_while_up_flat_is_installed(self):
+        # PFP-20: the base's plain unstartup.sh call stripped Flat's blocks, so Flat did not start after the reboot
+        flat = [";BEGIN UP-Term Flat", "Run >NIL: Flat:patina-flat BOOT", ";END UP-Term Flat",
+                ";BEGIN UP-Term Flat-Pens", "Flat:patina-flat PENS", ";END UP-Term Flat-Pens"]
+        ours = [";BEGIN UP-Term", "Assign GG: UP-Term:", ";END UP-Term"]
+        text = "\n".join(["; stock"] + ours + flat + BLOCK + ["IPrefs"]) + "\n"
+        with tempfile.TemporaryDirectory() as t:
+            pathlib.Path(t, "S_Startup-Sequence").write_text(text)
+            run("unstartup.sh", ["", "S_Startup-Sequence", "Flat"], t)
+            self.assertEqual(pathlib.Path(t, "T_Startup-Sequence.up-term").read_text(),
+                             "\n".join(["; stock"] + flat + ["IPrefs"]) + "\n")
+            run("unstartup.sh", ["", "S_Startup-Sequence"], t)
+            self.assertEqual(pathlib.Path(t, "T_Startup-Sequence.up-term").read_text(), "; stock\nIPrefs\n")
+        u = (ROOT / "dist/Uninstall").read_text()
+        self.assertIn("If EXISTS ENVARC:upkg/up-flat\n  Set unkeep Flat\n", u)
+        self.assertIn('$unvsh "$unst" "" S:User-Startup "$unkeep"\n', u)
+        self.assertIn('$unvsh "$unst" "" S:Startup-Sequence "$unkeep"\n', u)
+        self.assertNotIn("If EXISTS ENVARC:upkg/Flat\n  Skip flatdone", u)
+        self.assertIn('If NOT "$unkeep" EQ ""\n  Skip flatdone\n', u)
+
 
 if __name__ == "__main__":
     unittest.main()

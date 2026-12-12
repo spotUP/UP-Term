@@ -639,7 +639,7 @@ class WasabiDaemonOption(unittest.TestCase):
         # wasabid with no boot line; a plain one takes the block's place (the owner, 2026-10-25).
         un = mi.build(ROOT / "dist/Uninstall", "base")
         decide = un.index('Set unwasabi ""')
-        strip = un.index('$unvsh "$unst"\n')
+        strip = un.index('$unvsh "$unst" "" S:User-Startup')
         self.assertLess(decide, strip)
         cond = un[decide:strip]
         for need in ("If NOT EXISTS ENVARC:up-term/wasabid", "If EXISTS C:wasabid",
