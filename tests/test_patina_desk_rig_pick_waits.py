@@ -19,7 +19,7 @@ menu closes nothing. A pick is correct when the menu is closed at the end. Exit 
 import pathlib, sys, time, types
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'tools' / 'rig'))
-for name in ('paths', 'ami', 'condev_rig', 'stage_rig', 'patina_window_rig', 'upkg_rig',
+for name in ('ami', 'condev_rig', 'stage_rig', 'patina_window_rig', 'upkg_rig',
              'patina_gui_rig', 'patina_tile_rig', 'patina_rig'):
     sys.modules.setdefault(name, types.ModuleType(name))
 g = sys.modules['patina_gui_rig']

@@ -30,7 +30,7 @@ STABLE_READS = 2
 POLL = 0.5
 OPEN_SECS = 60
 STEP_SECS = 30
-SHIPPED = 'UP-Term:Patina/Themes'
+SHIPPED = ('UP-Term:Patina/Themes', 'Flat:Themes')   # the rig kit's drawer, then the up-flat package's
 PREFS = ('ENV:Patina/prefs', 'ENVARC:Patina/prefs')
 APPLY_DONE = 'PATINA_WBCLOSES'   # lf_gt_select (patina/leaf.c) writes it once gt_dos_select, desk_dos_apply included, returned
 APPLY_SECS = 60
@@ -173,9 +173,14 @@ def theme_line(path):
 
 
 def shipped_themes():
-    """Themes the rig boot copied from VTC:patina-themes (rig.py stages them at install)."""
-    rc, out = c.run('List %s LFORMAT=%%n' % SHIPPED)
-    return [l for l in out.splitlines() if l.strip().endswith('.theme')] if rc == 0 else []
+    """Themes the rig boot copied from VTC:patina-themes (rig.py stages them at install), or those of up-flat."""
+    have = []
+    for drawer in SHIPPED:
+        rc, out = c.run('List %s LFORMAT=%%n' % drawer)
+        have = [l for l in out.splitlines() if l.strip().endswith('.theme')] if rc == 0 else []
+        if len(have) >= NEED_THEMES:
+            break
+    return have
 
 
 def stem(title):
@@ -226,15 +231,17 @@ def theme_accent(name):
 
 
 def theme_roles(name):
-    """The colours 0-3 desk_palette writes for theme `name` (desk_role DK_BG, DK_MUTED, DK_FG, DK_ACCENT) as 'rrggbb',
+    """The colours 0-3 desk_palette writes for theme `name` (desk_pen_rgb of pens 0-3) as 'rrggbb',
     printed by the host build of desk_core (desk_expect roles): the C stays the one source of the role maths."""
     import patina_desk_rig as d
     return d.expect(name, 'roles', []).decode().split()
 
 
 def workbench_cols():
-    """Palette entries 0-3 of the Workbench screen (VTCX:Apps/bin/dripens 'cols:' line, put there by hand), as 'rrggbb' strings."""
-    for l in c.run('VTCX:Apps/bin/dripens Workbench')[1].splitlines():
+    """Palette entries 0-3 of the Workbench screen (build/amiga/dripens 'cols:' line, put to T: as patina_desk_rig does), as 'rrggbb' strings."""
+    ami.put(str(paths.VTCON / 'build/amiga/dripens'), 'T:dripens')
+    c.run('Protect T:dripens +e')
+    for l in c.run('T:dripens Workbench')[1].splitlines():
         if l.startswith('cols:'):
             return [x.lower() for x in l.split()[1:]]
     return []
@@ -259,15 +266,23 @@ def dopus_pens_reset():
         dopus_reply('dopus set pens %s %s' % (key, '2 2 2 2 2 2' if key == 'icons' else '2 2'))
 
 
+def pens_applied(wbpens, deskmask):
+    """Patina gthemes_dos.c gt_dos_apply_saved: the native desktop theme (desktop-theme = on, the default) writes pens
+    0-3 through the Palette editor and sets DT_PALETTE (bit 0) in PATINA_DESKMASK; only when that is off or refused
+    does the SetRGB32 fallback run and PATINA_WBPENS count. Either path is a pen apply."""
+    return int(wbpens or 0) >= 1 or bool(int(deskmask or 0) & 1)
+
+
 def wb_pens_check(name):
     """The pen apply after the pick (D14 + Workbench pens, owner 2026-10-29): the sentinel counted it, Workbench
-    colours 0-3 are the theme's bg/dim/fg/accent, and the Directory Opus listers read back the theme pens.
+    colours 0-3 are the ones desk_palette writes for the theme, and the Directory Opus listers read back the theme pens.
     Returns a failure text or None."""
-    got, refused = env('PATINA_WBPENS'), env('PATINA_WBREFUSED')
-    print('  [INFO] %s: PATINA_WBPENS=%s PATINA_WBREFUSED=%s' % (name, got or '-', refused or '-'))
-    if not got or int(got) < 1:
-        return 'PATINA_WBPENS did not rise after picking %s (refused=%s)' % (name, refused or '-')
-    # S84-WB-TITLE-PENS: role order (gthemes_core.h DK_BG, DK_MUTED, DK_FG, DK_ACCENT), the order desk_palette writes
+    got, refused, mask = env('PATINA_WBPENS'), env('PATINA_WBREFUSED'), env('PATINA_DESKMASK')
+    print('  [INFO] %s: PATINA_WBPENS=%s PATINA_WBREFUSED=%s PATINA_DESKMASK=%s' % (name, got or '-', refused or '-', mask or '-'))
+    if not pens_applied(got, mask):
+        return 'no pen apply after picking %s: PATINA_WBPENS=%s, PATINA_DESKMASK=%s without DT_PALETTE (refused=%s)' % (
+            name, got or '-', mask or '-', refused or '-')
+    # S84-WB-TITLE-PENS: the stock pen order desk_palette writes (gthemes_core.c pen_role_tab), dark pen 1 below the face
     want = theme_roles(name)
     cols = workbench_cols()
     print('  [INFO] %s: Workbench colours 0-3 %s, theme %s' % (name, cols, want))
@@ -502,9 +517,9 @@ def main():
     have = shipped_themes()
     if len(have) < NEED_THEMES:
         print('[FAIL] %s holds %d themes, need %d: rebuild the rig kit (rig.py stages '
-              'dist/patina-themes at install, the boot copies them)' % (SHIPPED, len(have), NEED_THEMES))
+              'dist/patina-themes at install, the boot copies them)' % (' and '.join(SHIPPED), len(have), NEED_THEMES))
         return 1
-    print('[INFO] %s holds %d themes' % (SHIPPED, len(have)))
+    print('[INFO] %d shipped themes' % len(have))
     if not g.patina_up():
         print('[FAIL] the Patina commodity is not running')
         return 1

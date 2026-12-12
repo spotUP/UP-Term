@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rig case for the Patina theme editor, plan row TE-9.1 (reachability): patina-gui > Settings > Theme Editor >
-duplicate tokyo-night as te-test, set a swatch to #ff8800, Save, then assert the saved file, both prefs files, the
-gt_dos_edit_applies sentinel and the measured title bar pixels. One [OK]/[FAIL] line per assert, each verdict appended to
+open tokyo-night, Save As te-test, Apply it, set a swatch to #ff8800 (the editor autosaves), Apply again, then assert
+the saved file, both prefs files, the gt_dos_edit_applies sentinel and the measured title bar pixels. One [OK]/[FAIL] line per assert, each verdict appended to
 the log as it completes; exit 1 on any FAIL.  Run: UPTERM_RIG=<n> python3 tools/rig/patina_theme_editor_rig.py --case te91"""
 import argparse, collections, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,11 +16,11 @@ FILE = 'ENVARC:Patina/themes/te-test.theme'
 PREFS = ('ENV:Patina/prefs', 'ENVARC:Patina/prefs')
 SENTINEL = 'PATINA_EDIT_APPLIES'
 SWATCH = 'background'
-PRESETS_INDEX = 16
-EDIT_INDEX = 4
-SAVE_INDEX = 5
+OPEN_OTHER_INDEX = 5
+SAVE_AS_INDEX = 6
 APPLY_INDEX = 8
 SWATCHES_INDEX = 9
+CUSTOM_INDEX = 19       # swatch picker (Patina menu_tree.c choice_rows): Red, Green, Blue bars, palette 0-15, Custom...
 
 
 def case(name):
@@ -145,9 +145,9 @@ def enter_te():
 def goto(index, what):
     """Return on child `index` of the Theme Editor level. ENV:PATINA_ROWS is capped at 256 bytes (gui.c sentinel_rows),
     so the late rows (Presets and Files and the rest) cannot be found by label: Up to the top, `index` Downs, checked
-    against PATINA_SEL. Child order (dist/keymap settings.theme.*): Mode, Base Theme, Contrast, Pen Budget,
-    Edit Theme, Save, Save As, Revert, Apply to Desktop, Swatches, Groups, Elements, Type, Shape, States, Desktop,
-    Presets and Files, Screens."""
+    against PATINA_SEL. Child order (Patina gthemes_core.c, the editor autosaves since S87 so there is no Save row):
+    Mode, Base Theme, Contrast, Pen Budget, Edit Current Theme, Open Other Theme..., Save As..., Revert,
+    Apply to Desktop, Swatches, Groups, Elements, Type, Shape, States, Desktop, Presets and Files, Screens."""
     for _ in range(25):
         ami.key(g.UP)
         time.sleep(.15)
@@ -166,28 +166,19 @@ def case_te91(args):
     c.run('Delete >NIL: ' + FILE + ' QUIET')
     if not enter_te():
         return False
-    goto(EDIT_INDEX, 'Edit Theme...')           # Duplicate and Save are skipped (GTP_SKIP) until an editor is open
+    goto(OPEN_OTHER_INDEX, 'Open Other Theme...')
     prompt_set('tokyo-night', raw=True)
     if not enter_te():
         return False
-    goto(PRESETS_INDEX, 'Presets and Files')
-    rows = level()
-    if not any(r.startswith('Duplicate Theme') for r in rows):
-        return say(False, 'step: Presets and Files (child %d) did not open the file actions: %s' % (PRESETS_INDEX, rows))
-    if not walk('Duplicate Theme'):
-        return say(False, 'step: Duplicate Theme... not reachable')
-    time.sleep(2)
+    goto(SAVE_AS_INDEX, 'Save As...')           # skipped (GTP_SKIP) unless an editor is open
     prompt_set('te-test', raw=True)
-    print('  copy present: %s' % (ami.read_file(FILE) is not None), flush=True)
-    if not enter_te():
-        return False
-    goto(EDIT_INDEX, 'Edit Theme... te-test')
-    prompt_set('te-test', raw=True)
+    print('  ' + c.run('List ' + FILE)[1].strip().replace('\n', ' ; '), flush=True)
+    say(ami.read_file(FILE) is not None, '0: Save As te-test wrote %s' % FILE)
     if not enter_te():
         return False
     goto(APPLY_INDEX, 'Apply to Desktop')
     time.sleep(4)
-    args.before = getenv('PATINA_EDIT_APPLIES')
+    args.before = getenv(SENTINEL)
     print('  sentinel before: %s' % args.before, flush=True)
     if not enter_te():
         return False
@@ -197,16 +188,14 @@ def case_te91(args):
     if not g.walk_to(SWATCH, rows):
         return say(False, 'step: swatch row "%s" not reachable' % SWATCH)
     time.sleep(1)
-    rows = level()
-    if not g.walk_to('Custom', rows):
-        return say(False, 'step: Custom... not reachable')
-    time.sleep(2)
+    level()
+    goto(CUSTOM_INDEX, 'Custom...')             # PATINA_ROWS (256 bytes) cuts the picker before Custom...: go by index
     prompt_set('ff8800')
     time.sleep(2)
     level()
-    if not enter_te():
+    if not enter_te():                          # the autosave applied the current theme; Apply publishes the sentinel
         return False
-    goto(SAVE_INDEX, 'Save')
+    goto(APPLY_INDEX, 'Apply to Desktop')
     time.sleep(5)
     shot('te91-after-save')
     return True
@@ -227,7 +216,7 @@ def finish(args):
         up = int(after) - int(args.before)
     except (TypeError, ValueError):
         up = None
-    say(up == 1, '3: sentinel %s went up by exactly 1 across Save (before=%s after=%s)' % (SENTINEL, args.before, after))
+    say(up == 1, '3: sentinel %s went up by exactly 1 across the autosaved edit (before=%s after=%s)' % (SENTINEL, args.before, after))
     rgb, box, n = title_bar_colour(None)
     say(rgb == (0xff, 0x88, 0x00), '4: active title bar modal pixel #%02x%02x%02x (%d px of window strip %s), want #ff8800' % (rgb + (n, box)) if False else
         '4: active title bar modal pixel #%02x%02x%02x (%d px in strip %s), want #ff8800' % (rgb[0], rgb[1], rgb[2], n, box))
