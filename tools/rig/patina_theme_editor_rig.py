@@ -3,7 +3,7 @@
 open tokyo-night, Save As te-test, Apply it, set a swatch to #ff8800 (the editor autosaves), Apply again, then assert
 the saved file, both prefs files, the gt_dos_edit_applies sentinel and the measured title bar pixels. One [OK]/[FAIL] line per assert, each verdict appended to
 the log as it completes; exit 1 on any FAIL.  Run: UPTERM_RIG=<n> python3 tools/rig/patina_theme_editor_rig.py --case te91"""
-import argparse, collections, os, sys, time
+import argparse, collections, os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ami
 import condev_rig as c
@@ -88,13 +88,14 @@ def title_bar_colour(shot):
     if not w:
         return (0, 0, 0), None, 0
     left, top, ww, hh = g.box_of(s, w)
-    _, _, rows = ami.grab((left, top, ww, 12))
+    # only the band's top row: below it the strip is window content in the text pen
+    _, _, rows = ami.grab((left, top, ww, 1))
     cnt = collections.Counter()
     for r in rows:
         for x in range(0, len(r) - 2, 3):
             cnt[tuple(r[x:x + 3])] += 1
     rgb, n = cnt.most_common(1)[0]
-    return rgb, (left, top, ww, 12), n
+    return rgb, (left, top, ww, 1), n
 
 
 def back():
@@ -265,10 +266,14 @@ def finish(args):
     except (TypeError, ValueError):
         up = None
     say(up == 1, '3: sentinel %s went up by exactly 1 across the autosaved edit (before=%s after=%s)' % (SENTINEL, args.before, after))
+    # Patina draws the active title band in the ACCENT role pen (render/desk_core.c FILLPEN and pen_outline,
+    # render/flat_core.c flat_title_decide), never the surface; and a background edit is reset-bound (gte_close asks
+    # for a Workbench reset), so the band shows the theme's accent, not #ff8800
+    m = re.search(r'^\s*accent\s*=\s*"?#([0-9a-fA-F]{6})', text, re.M)
+    want = tuple(int(m.group(1)[i:i + 2], 16) for i in (0, 2, 4)) if m else None
     rgb, box, n = title_bar_colour(None)
-    say(rgb == (0xff, 0x88, 0x00), '4: active title bar modal pixel #%02x%02x%02x (%d px of window strip %s), want #ff8800' % (rgb + (n, box)) if False else
-        '4: active title bar modal pixel #%02x%02x%02x (%d px in strip %s), want #ff8800' % (rgb[0], rgb[1], rgb[2], n, box))
-
+    say(want is not None and rgb == want, '4: active title band modal pixel #%02x%02x%02x (%d px in strip %s), want theme accent %s' %
+        (rgb[0], rgb[1], rgb[2], n, box, ('#' + m.group(1)) if m else 'MISSING from ' + FILE))
 
 def main(argv):
     ap = argparse.ArgumentParser()
