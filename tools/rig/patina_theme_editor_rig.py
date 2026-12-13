@@ -161,16 +161,47 @@ def goto(index, what):
     time.sleep(2)
 
 
+THEME_DIRS = ('Flat:Themes', 'UP-Term:Patina/Themes', 'ENVARC:Patina/themes')   # Patina gthemes_core.c gt_scan
+
+
+def theme_row(name):
+    """The row of `name` in Open Other's pick list: gt_scan's names (*.theme of THEME_DIRS), one per name, sorted
+    without case (gt_list_add). None when the rig has no such theme."""
+    seen = {}
+    for d in THEME_DIRS:
+        rc, out = c.run('List >NIL: %s ; List %s PAT=#?.theme LFORMAT %%N QUIET' % (d, d))
+        for f in out.split():
+            if f.lower().endswith('.theme'):
+                seen.setdefault(f[:-6].lower(), f[:-6])
+    names = sorted(seen, key=str.lower)
+    print('  pick list (%d): %s' % (len(names), ' '.join(names)), flush=True)
+    return names.index(name.lower()) if name.lower() in seen else None
+
+
+def pick(row):
+    """Open Other's pick list (patina-gui M_PICK) ignores typed letters: cursor to the top, `row` Downs, Return."""
+    for _ in range(66):                     # GT_MAX 64 rows; pick_sel clamps at the top
+        ami.key(g.UP)
+        time.sleep(.1)
+    for _ in range(row):
+        ami.key(g.DOWN)
+        time.sleep(.3)
+    ami.key(g.RETURN)
+    time.sleep(2)
+
+
 @case("te91")
 def case_te91(args):
     c.run('Delete >NIL: ' + FILE + ' QUIET')
+    row = theme_row('tokyo-night')
+    if row is None:
+        return say(False, 'step: no tokyo-night.theme in %s' % ', '.join(THEME_DIRS))
     if not enter_te():
         return False
+    # Open Other and Save As in one drawn-menu session: reopening by hotkey can land in the text menu
     goto(OPEN_OTHER_INDEX, 'Open Other Theme...')
-    prompt_set('tokyo-night', raw=True)
-    if not enter_te():
-        return False
-    goto(SAVE_AS_INDEX, 'Save As...')           # skipped (GTP_SKIP) unless an editor is open
+    pick(row)
+    goto(SAVE_AS_INDEX, 'Save As...')           # refused ("no theme is open") unless Open Other opened the editor
     prompt_set('te-test', raw=True)
     print('  ' + c.run('List ' + FILE)[1].strip().replace('\n', ' ; '), flush=True)
     say(ami.read_file(FILE) is not None, '0: Save As te-test wrote %s' % FILE)
