@@ -115,12 +115,12 @@ Build one package and index a feed directory (run from a vtcon checkout, Python 
 
 build-ipk prints the path of the .ipk it wrote; both exit non-zero with a message on a rule break.
 
-Local dry-run feed (no network, not in git): `/Users/spot/Code/UP-Term/vtcon/build/upkg-feed-dryrun`,
+Local dry-run feed (no network, not in git): `/Users/spot/Code/UP-Term/build/upkg-feed-dryrun`,
 seeded with a sample package `hello_1.0_all.ipk`:
 
     python3 tools/pkgs.py build-ipk --stage /path/stage --control /path/control \
-        --out /Users/spot/Code/UP-Term/vtcon/build/upkg-feed-dryrun
-    python3 tools/pkgs.py feed-index /Users/spot/Code/UP-Term/vtcon/build/upkg-feed-dryrun
+        --out /Users/spot/Code/UP-Term/build/upkg-feed-dryrun
+    python3 tools/pkgs.py feed-index /Users/spot/Code/UP-Term/build/upkg-feed-dryrun
 
 ## Publish (after the owner created the repository)
 

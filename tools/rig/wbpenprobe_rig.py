@@ -1,6 +1,6 @@
 """usage: drive.py <tag> [apply]  -- probe SYS: window pens on rig $UPTERM_RIG; out to scratchpad/ic/<tag>.txt"""
 import os, sys, time
-WT = '/Users/spot/Code/UP-Term/vtcon/.claude/worktrees/s28-icon-colours'
+WT = '/Users/spot/Code/UP-Term/.claude/worktrees/s28-icon-colours'
 sys.path.insert(0, WT + '/tools/rig')
 import ami, condev_rig as c
 OUT = os.path.dirname(os.path.abspath(__file__))

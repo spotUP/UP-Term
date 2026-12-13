@@ -44,7 +44,7 @@ import ami
 import install_rig as ir
 import upkg_rig
 
-DEFAULT_UPKG = '/Users/spot/Code/UP-Term/upterm-ports-wbui/build/obj/opkg/src/upkg'
+DEFAULT_UPKG = '/Users/spot/Code/UP-Term-workspace/upterm-ports-wbui/build/obj/opkg/src/upkg'
 DEFAULT_FEED = ir.ROOT / 'build/ipk'
 SENTINEL = re.compile(r'^window opened, (\d+) rows$', re.M)
 LOG = 'UP-Term:log/upkg-wb.log'

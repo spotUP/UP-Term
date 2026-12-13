@@ -202,7 +202,7 @@ class MakeOnly(unittest.TestCase):
 
 
 STAGED = ROOT / 'build/dist/up-bitchx'
-MAIN_STAGED = pathlib.Path('/Users/spot/Code/UP-Term/vtcon/build/dist/up-bitchx')
+MAIN_STAGED = pathlib.Path('/Users/spot/Code/UP-Term/build/dist/up-bitchx')
 
 
 class NoPortsCheckout(unittest.TestCase):
