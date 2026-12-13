@@ -798,7 +798,7 @@ class UhcAddOn(unittest.TestCase):
                 st.pop()
         return st
 
-    def test_the_package_is_1_5_with_no_stubs_and_ships_unstartup_sh(self):
+    def test_the_package_is_1_6_with_no_stubs_and_ships_unstartup_sh(self):
         self.assertFalse((self.A / 'archives.txt').exists())
         self.assertFalse((self.A / 'stubs').exists())
         self.assertIn('fetch-uhc       Files/unstartup-uhc.sh', (self.A / 'parts.txt').read_text())
@@ -808,7 +808,7 @@ class UhcAddOn(unittest.TestCase):
         rule = mk[mk.index('\ndist-uhc:'):mk.index('\ndist-uhc:') + 700]
         self.assertIn('cp dist/unstartup.sh $(KIT_uhc)/Files/unstartup-uhc.sh', rule)
         self.assertNotIn('stubs', rule)
-        self.assertEqual(pkgs.get('uhc', 'version'), '1.5')
+        self.assertEqual(pkgs.get('uhc', 'version'), '1.6')
         self.assertEqual(pkgs.get('uhc', 'handed'), 'Files/unstartup-uhc.sh')
 
     def test_the_postinst_fetches_over_plain_http_because_the_kit_curl_has_no_tls(self):
