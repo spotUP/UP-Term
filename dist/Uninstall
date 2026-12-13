@@ -481,11 +481,18 @@ If EXISTS ENVARC:TERM
     Delete >NIL: ENVARC:TERM QUIET
   EndIf
 EndIf
+; (Type fails on a drawer: kits up to 1.2 could keep the old kit's one there)
 If EXISTS ENVARC:up-term-orig/env
-  Copy ENVARC:up-term-orig/env ENV:TERMINFO CLONE
+  Type >NIL: ENVARC:up-term-orig/env
+  If NOT ERROR
+    Copy ENVARC:up-term-orig/env ENV:TERMINFO CLONE
+  EndIf
 EndIf
 If EXISTS ENVARC:up-term-orig/envarc
-  Copy ENVARC:up-term-orig/envarc ENVARC:TERMINFO CLONE
+  Type >NIL: ENVARC:up-term-orig/envarc
+  If NOT ERROR
+    Copy ENVARC:up-term-orig/envarc ENVARC:TERMINFO CLONE
+  EndIf
 EndIf
 ; the Shell icon as it was before Install (SHELLICON)
 If EXISTS ENVARC:up-term-orig/Shell.info

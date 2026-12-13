@@ -693,6 +693,20 @@ class AmigaDosVariableNames(unittest.TestCase):
         self.assertIn('Set optdest "$UPTOPTDEST"', DOS)
 
 
+class KeptTerminfoIsAFile(unittest.TestCase):
+    """C:Search gives 5 for a drawer too (measured, Search 40.1), so only Type tells the old kit's ENV:terminfo drawer
+    from the user's TERMINFO value."""
+
+    def test_type_guards_every_copy(self):
+        for name, pairs in (("install.dos", (("ENV:TERMINFO", "ENVARC:up-term-orig/env"),
+                                             ("ENVARC:TERMINFO", "ENVARC:up-term-orig/envarc"))),
+                            ("Uninstall", (("ENVARC:up-term-orig/env", "ENV:TERMINFO"),
+                                           ("ENVARC:up-term-orig/envarc", "ENVARC:TERMINFO")))):
+            text = re.sub(r"(?m)^ +", "", (ROOT / "dist" / name).read_text(encoding="latin-1"))
+            for src, dst in pairs:
+                self.assertIn("Type >NIL: %s\nIf NOT ERROR\nCopy %s %s CLONE\n" % (src, src, dst), text)
+
+
 class ReturnCodeChecks(unittest.TestCase):
     """EndIf, Else and Lab are commands that succeed: the return code after one is 0 (measured on OS 3.2,
     thoughts/shared/research/s60-evidence/case7-run.md item 6). So is an If whose condition holds (read in the
