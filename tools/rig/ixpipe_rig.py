@@ -8,6 +8,8 @@ child (tests/amiga/ixpipeprobe; GNU screen's printcmd does this):
   2. IXPIPE: mounted: the line arrives in an ixemul child (A), in an
      ixemul program behind vsh -c (B: vsh used to hand it its console
      instead of the pipe) and in vsh itself (C).
+  3. Two pipes at once (G): a signal to the IXPIPE: handlers loses no line
+     and hangs nobody. A window resize sends 28, and once froze `upkg`.
 
 Rig up with a fresh boot for part 1 (it is skipped, and says so, when
 IXPIPE: is already mounted)."""
@@ -42,6 +44,14 @@ def main():
     check(rc == 0, 'every child ends', log)
     check(probe.count('stdin=printed') == 2, 'A and B: the ixemul program reads the line', probe)
     check('got=printed' in log, 'C: vsh reads the line', log)
+    # last: a handler that fails this stays hung until the next boot
+    for sig, what in ((0, 'no signal'), (28, 'window size'), (2, 'interrupt')):
+        run('Delete RAM:ixpipeprobe.log QUIET')
+        rc, out = run('VTC:ixpipeprobe G %d' % sig, 40)
+        log = run('Type RAM:ixpipeprobe.log')[1]
+        check(rc == 0 and 'both lines' in log and 'handlers signalled 2' in log, 'G: two pipes, %s: both lines arrive' % what, log)
+        if rc:
+            break
     print('ixpipe_rig: passed %d of %d' % (install_rig.passed, install_rig.total))
     return 0 if install_rig.passed == install_rig.total else 1
 
