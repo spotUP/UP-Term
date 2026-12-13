@@ -172,6 +172,22 @@ static long lend_pen(void *u, WORD pen)
     return pen;
 }
 
+/* the pens the window's border columns show over its inner rows (every 2nd line), never copper pens: the copper's
+   lead runs from the left edge and the put-backs past the text's right end over the scroll bar and right border,
+   and Patina flat draws those in shared pens that are no DrawInfo pens (knob, frame band). RA-15e.
+   shortcut: a pen the frame shows only when inactive (Patina's inbar pen) is missed when the window is active at
+   open; read Patina's flat_pens if that is seen */
+static ULONG frame_pens(struct Window *w)
+{
+    ULONG m = 0;
+    WORD x, y;
+    for (y = w->BorderTop; y < w->Height - w->BorderBottom; y += 2) {
+        for (x = 0; x < w->BorderLeft; x++) m |= ca_pen_bit(ReadPixel(w->RPort, x, y));
+        for (x = w->Width - w->BorderRight; x < w->Width; x++) m |= ca_pen_bit(ReadPixel(w->RPort, x, y));
+    }
+    return m;
+}
+
 ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why)
 {
     struct Screen *s = w->WScreen;
@@ -197,7 +213,7 @@ ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why)
         unsigned held;
         pk.cm = vp->ColorMap;
         pk.dri = GetScreenDrawInfo(s);
-        k = ca_pick(take_pen, lend_pen, &pk, n, k, own, c->pen, &held);
+        k = ca_pick(take_pen, lend_pen, &pk, n, k, own | frame_pens(w), c->pen, &held);
         if (pk.dri) FreeScreenDrawInfo(s, pk.dri);
         c->held = (UBYTE)held;
     }

@@ -178,6 +178,15 @@ static void t_pick(void)
     k = ca_pick(m_take, m_lend, &m, 16, 2, 1UL << 15 | 1UL << 13, out, &held);
     check(k == 2 && out[0] == 9 && out[1] == 14 && held == 1 && !m.held[15],
           "ca_pick: a copper pen is never one of the window's own pens (free)");
+    /* RA-15e: the border's pens join own, so a borrowed copper pen never recolours the window frame */
+    check(ca_pen_bit(5) == 1UL << 5 && ca_pen_bit(31) == 1UL << 31, "ca_pen_bit: a border pen 1..31 joins own");
+    check(ca_pen_bit(-1) == 0 && ca_pen_bit(0) == 0 && ca_pen_bit(32) == 0,
+          "ca_pen_bit: off the raster, pen 0 and bank 1+ add nothing");
+    memset(m.held, 1, sizeof m.held);
+    m.depth = 4;
+    k = ca_pick(m_take, m_lend, &m, 16, 4, ca_pen_bit(15) | ca_pen_bit(14) | ca_pen_bit(-1), out, &held);
+    check(k == 4 && out[0] == 10 && out[3] == 13 && held == 0,
+          "ca_pick: all pens held, never borrows a pen the window frame shows");
 }
 
 /* rig 3 (RA-15c): PAL lace, rows below screen line 422 had no copper colours and the row on it was half coloured.

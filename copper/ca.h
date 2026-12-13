@@ -47,6 +47,10 @@ typedef long (*ca_take_fn)(void *u, WORD pen);
    borrowed, or the row colours would show behind the text and in every default-coloured glyph */
 WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned long own, unsigned char *out,
              unsigned *held);
+/* ca_pick's own bit for a pen a ReadPixel returned: bit pen for pens 1..31, else 0 (-1 off the raster, pen 0, bank 1+).
+   ca_open folds the pens its window's border shows on the text rows into own (RA-15e: a borrowed pen recolours the
+   frame in the copper's lead and put-back span) */
+unsigned long ca_pen_bit(long pen);
 /* the stock pen (of n, colours stock[] in 12 bits) nearest to rgb12 that is none of the k copper pens cop[], or -1 */
 WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12);
 /* 1 when stock pen pen (of n) shows rgb12 exactly and is none of the k copper pens cop[]: ca_assign's exact[]. A pen

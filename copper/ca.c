@@ -87,6 +87,8 @@ WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned
     return got;
 }
 
+unsigned long ca_pen_bit(long pen) { return pen > 0 && pen < 32 ? 1UL << pen : 0; }
+
 WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12)
 {
     WORD p, i, best = -1;
