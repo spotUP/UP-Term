@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ami
 import condev_rig as c
 import patina_gui_rig as g
+import keymap_rig
 
 CASES = {}
 FAILS = []
@@ -16,6 +17,8 @@ FILE = 'ENVARC:Patina/themes/te-test.theme'
 PREFS = ('ENV:Patina/prefs', 'ENVARC:Patina/prefs')
 SENTINEL = 'PATINA_EDIT_APPLIES'
 SWATCH = 'background'
+PEN_BUDGET_INDEX = 3
+TE_LAST_INDEX = 17     # Screens, the last Theme Editor child when no Pen Share row shows
 OPEN_OTHER_INDEX = 5
 SAVE_AS_INDEX = 6
 APPLY_INDEX = 8
@@ -68,9 +71,10 @@ def prompt_set(text, back=40, raw=False):
     """Return on the focused row opened a prompt: wipe the prefilled text, type `text`, Return (0x44)."""
     for _ in range(back):
         ami.key(0x41)
-    if raw:                                 # ami._type drops '-' at this prompt: raw Amiga US key codes
+    if raw:                                 # ami._type drops '-' at this prompt: raw keys, '-' from the rig's keymap
+        minus = keymap_rig.symbol_raw('minus')[0] or 0x0B     # Swedish 0x0B is '+': it saved te+test.theme
         for ch in text:
-            ami.key(0x0B if ch == '-' else g.RAW_KEYS[ch])
+            ami.key(minus if ch == '-' else g.RAW_KEYS[ch])
             time.sleep(.3)
     else:
         type_text(text)
@@ -142,13 +146,26 @@ def enter_te():
     return say(False, 'step: menu path Settings > Theme Editor not reachable')
 
 
-def goto(index, what):
+def goto(index, what, te=True):
     """Return on child `index` of the Theme Editor level. ENV:PATINA_ROWS is capped at 256 bytes (gui.c sentinel_rows),
     so the late rows (Presets and Files and the rest) cannot be found by label: Up to the top, `index` Downs, checked
     against PATINA_SEL. Child order (Patina gthemes_core.c, the editor autosaves since S87 so there is no Save row):
     Mode, Base Theme, Contrast, Pen Budget, Edit Current Theme, Open Other Theme..., Save As..., Revert,
-    Apply to Desktop, Swatches, Groups, Elements, Type, Shape, States, Desktop, Presets and Files, Screens."""
-    for _ in range(25):
+    Apply to Desktop, Swatches, Groups, Elements, Type, Shape, States, Desktop, Presets and Files, Screens.
+    Pen Share rows (gthemes_core.c er_build, TE-8.3) come and go after Pen Budget: shown only for the groups that share
+    a pen on a shallow screen, so an opened theme (tokyo-night on 4 colours) shifts every later child. `te`: count them
+    from the last row's PATINA_SEL and step past them; te=False for a level without them (the swatch picker)."""
+    if te and index > PEN_BUDGET_INDEX:
+        for _ in range(45):                 # 18 fixed children + at most one Pen Share row per group; set_sel clamps
+            ami.key(g.DOWN)
+            time.sleep(.15)
+        time.sleep(1)
+        last = getenv('PATINA_SEL')
+        shares = int(last) - TE_LAST_INDEX if last and last.strip().isdigit() else 0
+        if shares:
+            print('  goto %s: %d Pen Share rows (last child %s)' % (what, shares, last), flush=True)
+        index += max(shares, 0)
+    for _ in range(45):
         ami.key(g.UP)
         time.sleep(.15)
     for _ in range(index):
@@ -220,7 +237,7 @@ def case_te91(args):
         return say(False, 'step: swatch row "%s" not reachable' % SWATCH)
     time.sleep(1)
     level()
-    goto(CUSTOM_INDEX, 'Custom...')             # PATINA_ROWS (256 bytes) cuts the picker before Custom...: go by index
+    goto(CUSTOM_INDEX, 'Custom...', te=False)           # PATINA_ROWS (256 bytes) cuts the picker before Custom...: go by index
     prompt_set('ff8800')
     time.sleep(2)
     level()
