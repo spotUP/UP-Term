@@ -938,9 +938,10 @@ static void settings(vtwin *w)
     vr_set_antialias(&w->r, w->outline_aa);
     vr_set_blend_dest(&w->r, w->blend_dest);
     vr_set_dither(&w->r, w->dither); /* before the defaults: a change gives the pens back */
+    vr_set_defaults(&w->r, w->fg_rgb, w->bg_rgb);
+    /* after the defaults: the copper must know the paper and ink pens to keep off them (ca_pick own) */
     vr_set_copper(&w->r, w->copper, 2 << w->copper_pens);
     vr_set_pad_extend(&w->r, w->pad_extend);
-    vr_set_defaults(&w->r, w->fg_rgb, w->bg_rgb);
     report_defaults(w);
     /* after report_defaults(): the default colours must be in place so a
      * palette change can re-derive the pens through cb_colors() */

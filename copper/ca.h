@@ -29,8 +29,11 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
    20+ columns late (aga256 artefacts 2026-12-06). lace: h > 0 entries on even lines only (piccopper.h: a second wait
    at a passed column runs late on the field's line pair).
    e holds (r1 - r0 + 1) * rowh * 2 * k entries at most; returns the count, sorted for pcpValid */
+/* wrap: the first screen line on beam line 255 (a line no row reaches: none). A borrowed pen's put-back that
+   would end past CA_WRAPH there is left out (ca.c) */
+#define CA_WRAPH 0xdc
 LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
-             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, struct PcpEnt *e);
+             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, WORD wrap, struct PcpEnt *e);
 /* the window's copper pens (owner 2026-12-06): any free pens, not only a top run. take(u, pen) obtains pen for this
    window alone and answers it, or -1 when another program holds it or the screen's reserve keeps it (pen_rule.h
    vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;
@@ -40,7 +43,10 @@ typedef long (*ca_take_fn)(void *u, WORD pen);
    are borrowed from pens other programs hold, where lend allows (lend may be 0). Pens 1..31 only on any depth
    (colour bank 0, the registers ca_frag writes). *held gets bit i for each out[i]
    take obtained: only those go back with ReleasePen */
-WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held);
+/* own: bit p set for a pen the window itself draws with (its default paper and ink): never a copper pen, held or
+   borrowed, or the row colours would show behind the text and in every default-coloured glyph */
+WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned long own, unsigned char *out,
+             unsigned *held);
 /* the stock pen (of n, colours stock[] in 12 bits) nearest to rgb12 that is none of the k copper pens cop[], or -1 */
 WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12);
 /* 1 when stock pen pen (of n) shows rgb12 exactly and is none of the k copper pens cop[]: ca_assign's exact[]. A pen

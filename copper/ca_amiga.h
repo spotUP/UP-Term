@@ -18,7 +18,8 @@ typedef struct ca_win ca_win;
    super hires, a screen whose fetch leaves no slot for mid-line MOVEs (ca_mode_why: hires 4+ or low resolution 7+
    planes without AGA 4x fetch, finding 3; no line-wide tier, owner V4), or no pen at all: free pens first (obtained, exclusive), then pens other programs hold are borrowed, never pen 0
    and never one of the screen's DrawInfo pens (ca_k gives the count) */
-ca_win *ca_open(struct Window *w, WORD k, WORD *why);
+/* own: bit p for each pen the window draws its default paper and ink with (never copper pens, ca_pick) */
+ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why);
 /* the text grid: first cell at (ox, oy) in the window, cells cw x ch, cols x rows. Rows past the old count start
    blank; a change re-places the fragment */
 void ca_geometry(ca_win *c, WORD ox, WORD oy, WORD cw, WORD ch, WORD cols, WORD rows);

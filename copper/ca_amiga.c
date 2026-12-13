@@ -103,6 +103,7 @@ static void send(ca_win *c)
     WORD hb = PCP_WAITH(diw, x, res) - (c->k - 1) * PCP_MOVE;
     WORD lw = ((PCP_BEAMX(diw, w->LeftEdge, res) - PCP_LEAD + 3) >> 2) << 1;
     WORD he = ((PCP_BEAMX(diw, x + c->cols * c->cw, res) - PCP_LEAD + 3) >> 2) << 1;
+    WORD lace = (WORD)((vp->Modes & LACE) != 0);
     LONG n;
 
     c->dirty = 0;
@@ -110,7 +111,7 @@ static void send(ca_win *c)
     if (he <= hb) he = hb + 2;
     if ((LONG)rows * c->ch * 2 * c->k > c->ecap) return;
     n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, (UWORD)hb, (UWORD)he, c->pen, c->k, c->rgb,
-                c->stock, (WORD)((vp->Modes & LACE) != 0), c->held, c->e);
+                c->stock, lace, c->held, (WORD)(((255 - GfxBase->ActiView->DyOffset) << lace) - vp->DyOffset), c->e);
     if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c);
 }
 
@@ -171,7 +172,7 @@ static long lend_pen(void *u, WORD pen)
     return pen;
 }
 
-ca_win *ca_open(struct Window *w, WORD k, WORD *why)
+ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why)
 {
     struct Screen *s = w->WScreen;
     struct ViewPort *vp = &s->ViewPort;
@@ -196,7 +197,7 @@ ca_win *ca_open(struct Window *w, WORD k, WORD *why)
         unsigned held;
         pk.cm = vp->ColorMap;
         pk.dri = GetScreenDrawInfo(s);
-        k = ca_pick(take_pen, lend_pen, &pk, n, k, c->pen, &held);
+        k = ca_pick(take_pen, lend_pen, &pk, n, k, own, c->pen, &held);
         if (pk.dri) FreeScreenDrawInfo(s, pk.dri);
         c->held = (UBYTE)held;
     }

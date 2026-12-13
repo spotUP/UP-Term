@@ -32,12 +32,13 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n)
 #define CENT(H, R, V, L) do { e[n].line = ln; e[n].h = (H); e[n].reg = (R); e[n].val = (V); e[n++].lo = (L); } while (0)
 
 LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
-             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, struct PcpEnt *e)
+             WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, WORD wrap, struct PcpEnt *e)
 {
     LONG n = 0;
-    WORD r, y, p, ln;
+    WORD r, y, p, ln, nb = 0;
     if (k > CA_MAXK) k = CA_MAXK;
     if (he > 0xe2) held = (1u << k) - 1;   /* whole width: every pen is held (one set per line at h 0) */
+    for (p = 0; p < k; p++) nb += !(held >> p & 1);
     for (r = r0; r <= r1; r++) {
         const struct CaRow *w = rows + r;
         for (y = 0; y < rowh; y++) {
@@ -51,6 +52,12 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
             for (p = 0; p < k; p++)
                 if (!(held >> p & 1))
                     CENT(hb, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+            /* beam line 255: the put-backs must end before graphics' wrap WAIT (255, 0xde), or the copper reaches
+               that WAIT on line 256 and the list is dead for the rest of the frame (bottom rows lose their colours).
+               No put-back there when it would run late: the register goes back at h 0 of the next line.
+               shortcut: 4 MOVEs per put-back assumed (AGA 24-bit, bank switch); piccopper's merge should own this
+               rule for every client, upgrade when SuperType's piccopper learns the wrap line */
+            if (ln >= wrap && ln <= wrap + (lace ? 1 : 0) && he + nb * 4 * PCP_MOVE > CA_WRAPH) continue;
             for (p = 0; p < k; p++)
                 if (!(held >> p & 1)) CENT(he, (UWORD)(0x180 + 2 * pen[p]), 0, PCP_REST);
         }
@@ -59,16 +66,17 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
 }
 #undef CENT
 
-WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held)
+WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned long own, unsigned char *out,
+             unsigned *held)
 {
     WORD got = 0, p, i, j;
     unsigned char t, h[CA_MAXK], used[32] = {0};
     if (k > CA_MAXK) k = CA_MAXK;
     if (n > 32) n = 32;   /* bank 0 only: ca_frag's registers 0x180..0x1be, piccopper's BPLCON3 keeps bank 0 */
     for (p = (WORD)(n - 1); p > 0 && got < k; p--)
-        if (take(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 1; used[p] = 1; }
+        if (!(own >> p & 1) && take(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 1; used[p] = 1; }
     for (p = (WORD)(n - 1); lend && p > 0 && got < k; p--)
-        if (!used[p] && lend(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 0; }
+        if (!used[p] && !(own >> p & 1) && lend(u, p) >= 0) { out[got] = (unsigned char)p; h[got++] = 0; }
     for (i = 1; i < got; i++)   /* ascending: ca_frag's registers per line */
         for (j = i; j > 0 && out[j - 1] > out[j]; j--) {
             t = out[j]; out[j] = out[j - 1]; out[j - 1] = t;

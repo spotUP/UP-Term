@@ -66,24 +66,24 @@ static void t_frag(void)
     for (i = 0; i < 4; i++) ca_assign(cnt, 0, 16, 4, rows + i);
     rows[2].n = 0;
     for (k = 2; k <= 8; k *= 2) {
-        n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, pen, k, rgb, stock, 0, 0, e);
+        n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, pen, k, rgb, stock, 0, 0, -9, e);
         check(n == 4 * 8 * k && pcpValid(e, n), "ca_frag: whole width, one set per line at h 0, valid");
         check(e[0].h == 0 && e[0].line == 44 && e[0].reg == 0x190 && e[0].val == rgb[11], "ca_frag: first pen, heaviest colour");
         check(e[2 * 8 * k + 0].val == 0x0f0, "ca_frag: an unassigned row puts the stock colour back");
-        n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, 0, e);
+        n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, 0, -9, e);
         check(n == 4 * 8 * 2 * k && pcpValid(e, n), "ca_frag: window, load at hb and PCP_REST at he on every line, valid");
-        n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, 0, e);
+        n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, 0, -9, e);
         check(n > 0 && pcpValid(e, n), "ca_frag: lace, valid");
         for (i = 0; i < n; i++) check(!(e[i].line & 1), "ca_frag: lace keeps h > 0 entries on even lines");
     }
-    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 0, e);
+    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 0, -9, e);
     check(n > 0 && pcpValid(e, n) && e[0].reg == 0x186 && e[1].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
     /* aga256 artefacts: held pens loaded at hb with a put-back on every line overran the line's copper time on hires
        8 planes and the loads landed 20+ columns late (first cells and a stripe in stock colours) */
-    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, e);
+    n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, -9, e);
     check(n == 4 * 8 * 2 && pcpValid(e, n), "ca_frag: held pens, one set per line and no put-back");
     for (i = 0; i < n; i++) check(e[i].h == 0 && !e[i].lo, "ca_frag: held pens load at h 0");
-    n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, gap, 2, rgb, stock, 1, 1, e);
+    n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, gap, 2, rgb, stock, 1, 1, -9, e);
     check(n == 28 * 1 + 14 * 2 && pcpValid(e, n), "ca_frag: one held, one borrowed pen, lace, valid");
     for (i = 0; i < n; i++) check(e[i].reg == 0x186 ? e[i].h == 0 : (e[i].h > 0 && !(e[i].line & 1)), "ca_frag: the borrowed pen keeps its span, even lines");
     /* aga256 first-cell pens (rig 44, e86b8258): held pens set at h 0 of the row's first line only; the merge puts
@@ -93,7 +93,7 @@ static void t_frag(void)
         WORD l, y, r, ok = 1;
         for (l = 0; l < 2; l++)
             for (k = 0; k <= 1; k++) {   /* k 0: both pens held, 1: pen 3 held, pen 13 borrowed */
-                n = ca_frag(rows, 0, 3, l0[l], 8, 0x40, 0xc0, gap, 2, rgb, stock, l, k ? 1 : 3, e);
+                n = ca_frag(rows, 0, 3, l0[l], 8, 0x40, 0xc0, gap, 2, rgb, stock, l, k ? 1 : 3, -9, e);
                 for (r = 0; r < 4; r++)
                     for (y = 0; y < 8; y++)
                         for (i = 0; i < 2 && !(l && ((l0[l] + y) & 1)); i++)   /* lace: an odd line runs as its even pair's field line */
@@ -132,41 +132,76 @@ static void t_pick(void)
     memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
     for (p = 0; p <= 8; p++) m.held[p] = 1;
     m.held[15] = m.held[14] = m.held[12] = 1;
-    k = ca_pick(m_take, 0, &m, 16, 4, out, &held);
+    k = ca_pick(m_take, 0, &m, 16, 4, 0, out, &held);
     check(k == 1 && out[0] == 13, "ca_pick: top pens held, takes the free pen 13 below them");
     check(m_free(&m) == VR_PEN_RESERVE, "ca_pick: 16 colours keep VR_PEN_RESERVE entries free");
     /* 32 colours (no reserve), held 31, 29, 28, 26: non-contiguous 30, 27, 25, 24 ascending */
     memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
     m.held[31] = m.held[29] = m.held[28] = m.held[26] = 1;
-    k = ca_pick(m_take, 0, &m, 32, 4, out, &held);
+    k = ca_pick(m_take, 0, &m, 32, 4, 0, out, &held);
     check(k == 4 && out[0] == 24 && out[1] == 25 && out[2] == 27 && out[3] == 30, "ca_pick: any free pens, not contiguous, ascending");
     /* 8 colours, only 3 free: all reserved for SuperType -> 0, copper off (CA_NOPENS) */
     memset(&m, 0, sizeof m); m.n = 8; m.depth = 3;
     for (p = 0; p < 5; p++) m.held[p] = 1;
-    k = ca_pick(m_take, 0, &m, 8, 4, out, &held);
+    k = ca_pick(m_take, 0, &m, 8, 4, 0, out, &held);
     check(k == 0 && m_free(&m) == 3, "ca_pick: no pen past the reserve gives 0, nothing kept");
     /* every pen held: 0 */
     memset(m.held, 1, sizeof m.held);
-    check(ca_pick(m_take, 0, &m, 8, 4, out, &held) == 0, "ca_pick: all pens held gives 0");
+    check(ca_pick(m_take, 0, &m, 8, 4, 0, out, &held) == 0, "ca_pick: all pens held gives 0");
     /* pen 0 is never taken */
     memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
     for (p = 1; p < 32; p++) m.held[p] = 1;
-    check(ca_pick(m_take, 0, &m, 32, 4, out, &held) == 0, "ca_pick: pen 0 (background) is never a copper pen");
+    check(ca_pick(m_take, 0, &m, 32, 4, 0, out, &held) == 0, "ca_pick: pen 0 (background) is never a copper pen");
     /* 16-colour Workbench, every pen held (Workbench, DOpus, IPrefs): borrows 15..12, none obtained */
     memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
     memset(m.held, 1, sizeof m.held);
-    k = ca_pick(m_take, m_lend, &m, 16, 4, out, &held);
+    k = ca_pick(m_take, m_lend, &m, 16, 4, 0, out, &held);
     check(k == 4 && out[0] == 12 && out[3] == 15 && held == 0, "ca_pick: all pens held, borrows 4 top pens");
     /* 32 colours (no reserve), only pen 30 free: 30 obtained, 31, 29, 28 borrowed */
     memset(&m, 0, sizeof m); m.n = 32; m.depth = 5;
     memset(m.held, 1, sizeof m.held); m.held[30] = 0;
-    k = ca_pick(m_take, m_lend, &m, 32, 4, out, &held);
+    k = ca_pick(m_take, m_lend, &m, 32, 4, 0, out, &held);
     check(k == 4 && out[0] == 28 && out[1] == 29 && out[2] == 30 && out[3] == 31 && held == 4,
           "ca_pick: free pen first and marked held, borrowed fill-up, ascending");
     /* lend refuses DrawInfo pens 1..3 and pen 0 is never asked: 4 colours, 2 asked -> none */
     memset(&m, 0, sizeof m); m.n = 4; m.depth = 2;
     memset(m.held, 1, sizeof m.held);
-    check(ca_pick(m_take, m_lend, &m, 4, 2, out, &held) == 0, "ca_pick: never borrows pen 0 or a DrawInfo pen");
+    check(ca_pick(m_take, m_lend, &m, 4, 2, 0, out, &held) == 0, "ca_pick: never borrows pen 0 or a DrawInfo pen");
+    /* rig 3 (RA-15c): the window's paper and ink sat on pens the copper borrowed, so the row colours showed behind
+       the text. own = pens 15 (paper) and 13 (ink), every pen held: borrows 14, 12, 11, 10 */
+    memset(&m, 0, sizeof m); m.n = 16; m.depth = 4;
+    memset(m.held, 1, sizeof m.held);
+    k = ca_pick(m_take, m_lend, &m, 16, 4, 1UL << 15 | 1UL << 13, out, &held);
+    check(k == 4 && out[0] == 10 && out[1] == 11 && out[2] == 12 && out[3] == 14 && held == 0,
+          "ca_pick: a copper pen is never one of the window's own pens (borrowed)");
+    m.held[15] = 0; m.held[9] = 0; m.depth = 5;   /* no reserve: free pens 15 and 9, 15 is the window's */
+    k = ca_pick(m_take, m_lend, &m, 16, 2, 1UL << 15 | 1UL << 13, out, &held);
+    check(k == 2 && out[0] == 9 && out[1] == 14 && held == 1 && !m.held[15],
+          "ca_pick: a copper pen is never one of the window's own pens (free)");
+}
+
+/* rig 3 (RA-15c): PAL lace, rows below screen line 422 had no copper colours and the row on it was half coloured.
+   Beam line 255: put-backs that run past the line end miss graphics' wrap WAIT and the list dies for the frame */
+static void t_wrap(void)
+{
+    static struct PcpEnt e[4 * 16 * 2 * 4];
+    struct CaRow rows[4]; unsigned char pen[2] = {3, 13}; UWORD rgb[16] = {0}, stock[32] = {0};
+    LONG n, i; int late = 0, load = 0, rest = 0;
+    memset(rows, 0, sizeof rows);
+    /* 4 rows of 16 lines from line 400, lace, wrap at 422/423; pen 3 held, pen 13 borrowed, full-width put-back */
+    n = ca_frag(rows, 0, 3, 400, 16, 0x40, 0xe0, pen, 2, rgb, stock, 1, 1, 422, e);
+    check(n > 0 && pcpValid(e, n), "wrap: valid");
+    for (i = 0; i < n; i++) {
+        if (e[i].line == 422 || e[i].line == 423) { late += e[i].h > 0x40; load += e[i].h == 0x40; }
+        else rest += e[i].lo == PCP_REST;
+    }
+    check(!late, "wrap: no put-back at the end of beam line 255 (rows below keep their colours)");
+    check(load == 1, "wrap: the wrap line still loads its borrowed pen");
+    check(rest == 31, "wrap: every other even line keeps its put-back");
+    /* a narrow window's put-back ends in time: kept */
+    n = ca_frag(rows, 0, 3, 400, 16, 0x40, 0x80, pen, 2, rgb, stock, 1, 1, 422, e);
+    for (rest = 0, i = 0; i < n; i++) rest += e[i].lo == PCP_REST;
+    check(rest == 32, "wrap: a put-back that ends before the wrap WAIT stays");
 }
 
 /* 8 planes: copper pens stay in colour bank 0 (pens 1..31) whatever the screen's pen count */
@@ -177,7 +212,7 @@ static void t_deep(void)
     struct map m; unsigned char out[CA_MAXK]; WORD k, p; unsigned held;
     memset(&m, 0, sizeof m); m.n = 32; m.depth = 8;
     for (p = 0; p < 28; p++) m.held[p] = 1;   /* 28..31 free */
-    k = ca_pick(spy_take, 0, &m, 256, 8, out, &held);
+    k = ca_pick(spy_take, 0, &m, 256, 8, 0, out, &held);
     check(!asked_high, "ca_pick: 256 colours never asks a pen past 31 (bank 0)");
     check(k == 4 && out[0] == 28 && out[3] == 31 && held == 15, "ca_pick: 256 colours takes the free bank 0 pens");
     check(ca_mode_why(8, 1, 0, 0, 1) == CA_OK, "ca_mode_why: AGA hires 8 planes, 4x fetch runs");
@@ -245,16 +280,16 @@ static void t_order(void)
     for (p = 0; p < 8; p++) m.held[p] = 1;                       /* 8 free, as penprobe counted */
     n = m_ansi(&m, got);
     check(n == 5 && m_free(&m) == VR_PEN_RESERVE, "order: the renderer alone stops at VR_PEN_RESERVE free");
-    check(ca_pick(m_take, 0, &m, 16, 4, out, &held) == 0, "order: copper after the renderer's pens gets none");
+    check(ca_pick(m_take, 0, &m, 16, 4, 0, out, &held) == 0, "order: copper after the renderer's pens gets none");
     for (i = 0; i < n; i++) m_drop(&m, got[i]);                    /* vr_palette_changed */
-    check(ca_pick(m_take, 0, &m, 16, 4, out, &held) == 4, "order: renderer's pens given back first, copper gets 4 of 8 free");
+    check(ca_pick(m_take, 0, &m, 16, 4, 0, out, &held) == 4, "order: renderer's pens given back first, copper gets 4 of 8 free");
     m_ansi(&m, got);
     check(m_free(&m) == VR_PEN_RESERVE, "order: renderer and copper both active, VR_PEN_RESERVE stay free");
 }
 
 int main(void)
 {
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

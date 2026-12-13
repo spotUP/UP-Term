@@ -943,7 +943,10 @@ void vr_set_copper(vr_render *r, int mode, int k)
             /* copper before this window's own palette pens: those it already holds (copper switched on in an open
                window) go back first, so ca_open sees them free; they come back lazily under the reserve after it */
             vr_palette_changed(r);
-            s->ca = ca_open(r->win, k, &why);
+            /* shortcut: defaults a program changes later (OSC 10/11) are not checked against the copper pens,
+               reopen the copper in vr_set_defaults if that is ever seen */
+            s->ca = ca_open(r->win, k, (r->pen_default_fg < 32 ? 1UL << r->pen_default_fg : 0)
+                                           | (r->pen_default_bg < 32 ? 1UL << r->pen_default_bg : 0), &why);
             if (s->ca)
                 why = CA_OK;
             else {
