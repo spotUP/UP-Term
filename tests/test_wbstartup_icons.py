@@ -2,14 +2,19 @@
 Runs the Makefile's own mkicon rules and reads back the icon they write: a PROJECT icon (do_Type 4) whose default
 tool is UP-Term:bin/<program> (no binary is copied, so an Update leaves no stale twin), with DONOTWAIT, STARTPRI
 (Patina higher than the indexer) and, for the indexer, a low TOOLPRI. Also: the kit rows and the install/uninstall
-wiring (Install copies both icons into SYS:WBStartup, Uninstall deletes them)."""
+wiring (Install copies both icons into SYS:WBStartup, Uninstall deletes them). The icons ship in up-patina, so the rules,
+the kit row and the install line are read from the pinned Patina source; the base Uninstall here deletes them too."""
 import pathlib, re, shlex, struct, subprocess, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MAKEFILE = (ROOT / "Makefile").read_text()
-DOS = (ROOT / "dist/install.dos").read_text()
+sys.path.insert(0, str(ROOT / "tools"))
+from kitsize import PATINA_SRC  # noqa: E402
+
+MAKEFILE = (PATINA_SRC / "Makefile").read_text()
+DOS = (PATINA_SRC / "dist/addons/patina/install.dos").read_text()
 UNINSTALL = (ROOT / "dist/Uninstall").read_text()
-PARTS = (ROOT / "dist/parts.txt").read_text()
+PATINA_UNINSTALL = (PATINA_SRC / "dist/addons/patina/uninstall-body.dos").read_text()
+PARTS = (PATINA_SRC / "dist/addons/patina/parts.txt").read_text()
 
 
 def read_icon(data):
@@ -35,14 +40,14 @@ class WbStartupIcons(unittest.TestCase):
         out = {}
         with tempfile.TemporaryDirectory() as d:
             lines = [l.strip() for l in MAKEFILE.splitlines()
-                     if l.strip().startswith("python3 tools/mkicon.py $(KIT)/Files/wbstartup/")]
+                     if l.strip().startswith("python3 tools/mkicon.py $(KIT_patina)/Files/wbstartup/")]
             self.assertEqual(len(lines), 2, "one Makefile rule per WBStartup icon")
             for line in lines:
-                argv = shlex.split(line.replace("$(KIT)", d))
+                argv = shlex.split(line.replace("$(KIT_patina)", d))
                 argv[0] = sys.executable
-                argv[1] = str(ROOT / argv[1])
+                argv[1] = str(PATINA_SRC / argv[1])
                 pathlib.Path(d, "Files/wbstartup").mkdir(parents=True, exist_ok=True)
-                subprocess.run(argv, check=True, cwd=ROOT)
+                subprocess.run(argv, check=True, cwd=PATINA_SRC)
                 out[pathlib.Path(argv[2]).name] = read_icon(pathlib.Path(argv[2]).read_bytes())
         return out
 
@@ -59,10 +64,11 @@ class WbStartupIcons(unittest.TestCase):
         self.assertGreater(int(icons["Patina.info"][2][1].split("=")[1]), int(icons["patina-index.info"][2][1].split("=")[1]))
 
     def test_kit_row_install_copy_and_uninstall_delete(self):
-        self.assertRegex(PARTS, r"(?m)^desktop\s+Files/wbstartup$")
-        i = DOS.index("Lab desktop")
+        self.assertRegex(PARTS, r"(?m)^patina\s+Files/wbstartup$")
+        i = DOS.index("Lab patina")
         self.assertIn("Copy wbstartup/Patina.info wbstartup/patina-index.info SYS:WBStartup CLONE", DOS[i:])
-        self.assertIn("Delete >NIL: SYS:WBStartup/Patina.info SYS:WBStartup/patina-index.info QUIET", UNINSTALL)
+        for un in (UNINSTALL, PATINA_UNINSTALL):
+            self.assertIn("Delete >NIL: SYS:WBStartup/Patina.info SYS:WBStartup/patina-index.info QUIET", un)
 
 
 if __name__ == "__main__":
