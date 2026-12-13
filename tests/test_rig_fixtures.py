@@ -220,7 +220,7 @@ class InstallCases(unittest.TestCase):
             else:
                 self.assertIn('base' if name != 'nobase' else ir.based_ids()[0], pk, name)
             self.assertTrue(callable(fn), name)
-        self.assertEqual(ir.standalone_ids(), ['claude', 'pi', 'python', 'dopus'])
+        self.assertEqual(ir.standalone_ids(), ['claude', 'pi', 'python', 'dopus', 'flat'])
         self.assertEqual(ir.based_ids(), ['nvim', 'uhc', 'patina'])
 
     def test_a_pass_with_the_same_kit_is_skipped_and_a_changed_archive_runs_again(self):
@@ -622,7 +622,7 @@ class AddonCases(unittest.TestCase):
         self.assertEqual(ck.failed, [])
         self.assertEqual([l for l in sim.log if l.startswith('runinstall-')], ['runinstall-' + i for i in self.ids()])
         self.assertEqual([l for l in sim.log if l.startswith('rununinstall-')],
-                         ['rununinstall-python', 'rununinstall-claude', 'rununinstall-pi', 'rununinstall-dopus'],
+                         ['rununinstall-python', 'rununinstall-claude', 'rununinstall-pi', 'rununinstall-dopus', 'rununinstall-flat'],
                          'Python3 while the base is there; Claude and amiga-pi after it (stand-alone); nvim goes with the base')
         self.assertEqual(sim.files - {'ENVARC:Claude/remote', 'DOpus5:DirectoryOpus', 'SYS:UHC/C/aget'}, set(),
                          'the base Uninstall left files (only the user\'s ENVARC:Claude, Directory Opus and UHC stay)')
