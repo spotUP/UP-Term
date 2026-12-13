@@ -1568,21 +1568,30 @@ def addon_install(ck, pkg, with_base=True):
     addon_verify(ck, pkg, with_base=with_base)
 
 
+ADDON_NEEDS = {'patina': ['flat']}   # up-patina refuses without Flat ("needs Flat: install up-flat.lha first")
+
+
 def case_addon(ck, pkg):
-    """The base on its own, then the add-on: its Install, the base still whole, its Uninstall, the base still whole, base Uninstall."""
-    prepare(None, [pkg])
+    """The base on its own, then the add-on (after the add-ons it needs): its Install, the base still whole, its Uninstall, the base still whole, base Uninstall."""
+    needs = ADDON_NEEDS.get(pkg, [])
+    prepare(None, needs + [pkg])
     before = Before()
     plant(pkg)
     base_install(ck)
     addon_absent(ck, pkg, 'before its Install')
     if pkg == 'claude':
         plant_old_claude()
+    for n in needs:
+        addon_install(ck, n)
     addon_install(ck, pkg)
     installed = run('Type S:User-Startup')[1]
     base_whole(ck, 'with %s installed' % pkg)
     rc, out = run_long('rununinstall-' + pkg)
     ck(rc == 0, '%s: its Uninstall runs' % pkg, out)
     addon_gone(ck, pkg)
+    for n in reversed(needs):
+        rc, out = run_long('rununinstall-' + n)
+        ck(rc == 0, '%s: its Uninstall runs' % n, out)
     base_whole(ck, 'after %s\'s Uninstall' % pkg)
     base_uninstall(ck, before, leaves=startup_leaves([pkg]), installed_text=installed)
 
@@ -2116,7 +2125,7 @@ def case_table():
          'base-libs': (['base'], [], _libs_case),
          'base-var': (['base'], [], _global_pass(var_check))}
     for pkg in addon_ids():
-        t[pkg] = (['base', pkg], [], (lambda ck, pkg=pkg: case_addon(ck, pkg)))
+        t[pkg] = (['base'] + ADDON_NEEDS.get(pkg, []) + [pkg], [], (lambda ck, pkg=pkg: case_addon(ck, pkg)))
     for pkg in standalone_ids():
         t[pkg + '-bare'] = ([pkg], [], (lambda ck, pkg=pkg: case_bare(ck, pkg)))
     t['python-ixemul'] = (['python'], [], case_python_ixemul)
