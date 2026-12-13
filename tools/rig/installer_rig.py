@@ -1174,7 +1174,7 @@ def run_base_68000(case, pkg=None):
             click(gads[90][0])
         time.sleep(3)
     ck(not installer_running(inst), 'the Installer ended by itself after the refusal', '')
-    ck('68020' in text, 'the page says UP-Term needs a 68020 or better', text)
+    ck(re.search(r'[6$bS]8020', text) is not None, 'the page says UP-Term needs a 68020 or better', text)  # OCR reads the 6 as $ or b
     ck(ir.run('Assign >NIL: UP-Term: EXISTS')[0] != 0, 'no UP-Term: assign', '')
     ck(ir.run('List >NIL: VTCX:UP-Term')[0] != 0, 'no VTCX:UP-Term', '')
     ck(ir.run('Type S:User-Startup')[1] == startup_before, 'S:User-Startup as it was, byte for byte', '')
