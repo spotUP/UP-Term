@@ -292,6 +292,15 @@ class TheBaseNamesNoAddOn(unittest.TestCase):
         self.assertIn('If NOT EXISTS ENVARC:upkg/up-claude', legacy.split('Set unst')[0])
         self.assertIn('If NOT EXISTS ENVARC:upkg/up-pi', legacy.split('Set unst')[0])
 
+    def test_uninstall_never_takes_the_current_drawer_for_up_term(self):
+        """A second Uninstall meets the PATH assign the first left to the deleted drawer: CD UP-Term: fails, and the
+        CD that prints the drawer must not run then, or $updest is the current drawer and its files go (VTC:distkit)."""
+        un = mi.build(ROOT / "dist/Uninstall", "base")
+        self.assertIn('  CD >NIL: UP-Term:\n  If NOT WARN\n    CD >ENV:updir\n', un)
+        self.assertNotIn('  CD UP-Term:\n  CD >ENV:updir', un)
+        # the ENVARC:up-term/Dir fallback also covers that failed CD, not only a missing assign
+        self.assertIn('If "$updest" EQ "SYS:UP-Term"\n  If EXISTS ENVARC:up-term/Dir', un)
+
     def test_the_bases_uninstall_keeps_what_the_stand_alone_archives_share_with_it(self):
         """C:uptelnet is the base's and up-claude.lha's; Python3: is the base's old block's or up-python.lha's"""
         un = mi.build(ROOT / "dist/Uninstall", "base")
