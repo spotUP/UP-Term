@@ -695,7 +695,8 @@ class AmigaDosVariableNames(unittest.TestCase):
 
 class ReturnCodeChecks(unittest.TestCase):
     """EndIf, Else and Lab are commands that succeed: the return code after one is 0 (measured on OS 3.2,
-    thoughts/shared/research/s60-evidence/case7-run.md item 6). An `If WARN` there is never true and an `If NOT WARN`
+    thoughts/shared/research/s60-evidence/case7-run.md item 6). So is an If whose condition holds (read in the
+    Kickstart 3.2.3 ROM: If returns 0 and the Shell stores it). An `If WARN` there is never true and an `If NOT WARN`
     always, so Uninstall waited its full 10 s and sent Break without a process number. A check must directly follow
     the command whose code it reads, or the code must be kept in a variable."""
 
@@ -711,7 +712,7 @@ class ReturnCodeChecks(unittest.TestCase):
                     continue
                 if re.match(r"(?i)if\s+(not\s+)?(warn|error|fail)\b", line):
                     checks += 1
-                    if re.match(r"(?i)(endif|else|lab)\b", prev):
+                    if re.match(r"(?i)(if|endif|else|lab)\b", prev):
                         bad.append("%s:%d: %s after %s" % (p.relative_to(ROOT), n, line, prev))
                 prev = line
         self.assertGreater(checks, 100, "parser found no checks")
