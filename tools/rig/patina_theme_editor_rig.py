@@ -169,7 +169,7 @@ def theme_row(name):
     without case (gt_list_add). None when the rig has no such theme."""
     seen = {}
     for d in THEME_DIRS:
-        rc, out = c.run('List >NIL: %s ; List %s PAT=#?.theme LFORMAT %%N QUIET' % (d, d))
+        rc, out = c.run('List %s PAT=#?.theme LFORMAT %%N' % d)   # QUIET would suppress the LFORMAT lines; a missing drawer prints an error, no .theme name
         for f in out.split():
             if f.lower().endswith('.theme'):
                 seen.setdefault(f[:-6].lower(), f[:-6])
