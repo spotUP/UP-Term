@@ -1088,7 +1088,7 @@ class DrawerAsks:
         return self.n
 
 
-def reboot_patina_check(ck, log):
+def reboot_patina_check(ck, log, patina=True):
     """F1: after the install the rig is rebooted (once the Installer's writes are quiet); the startup block must
     have started Patina: its ARexx port answers STATUS, and Left Amiga + Space opens its menu (an XCON: window
     titled Patina)."""
@@ -1097,6 +1097,10 @@ def reboot_patina_check(ck, log):
     rig_reboot()    # DH0: kept: a stop + start clones it anew from the master and the install is gone
     ir._shown = None
     time.sleep(5)
+    if not patina:   # the pure base kit has no Patina (up-patina add-on since a60c6561): reboot only, no Patina checks
+        print('[SKIP] reboot Patina checks: up-patina is not staged in this case')
+        ir.stock_libs()
+        return
     m = ami._m()
     try:
         with ami._conn() as conn:
@@ -1311,7 +1315,7 @@ def run_base_case(case):
         # AmiSSL: drawer (assigned by it when none existed) must hold the libraries it copied
         for f in ('AmiSSL:Libs/amisslmaster.library', 'AmiSSL:Libs/AmiSSL/amissl_v362.library', 'AmiSSL:Certs'):
             ck(ir.run('List >NIL: %s' % f)[0] == 0, 'install-amissl.dos put %s there' % f)
-        reboot_patina_check(ck, log)
+        reboot_patina_check(ck, log, 'patina' in case_packages(case)[0])
         if KEEP_INSTALLED:
             ir.require_upterm_assign(ir.run, 'at the end of fresh-all (kit kept)')
             print('installer_rig fresh-all: INSTALLER_KEEP set, the kit stays installed (no Uninstall, no fixture restore)')
