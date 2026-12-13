@@ -5,6 +5,9 @@
  *   A  VTC:forkprobe read                    (ixemul child: no IXPIPE:)
  *   B  VTC:vsh -c "VTC:forkprobe read"       (native vsh on IXPIPE:, ixemul grandchild)
  *   C  VTC:vsh -c "read l; echo got=$l >>RAM:ixpipeprobe.log"   (vsh itself reads)
+ *   G  VTC:vsh -c "echo one; ...; echo two" with two pipes (stdout, stderr), so
+ *      two IXPIPE: handler processes; both get signal argv[2] (28 is the
+ *      window size one, 0 none) while they wait. Both lines must still arrive.
  * Each step is appended to RAM:ixpipeprobe.log as it happens, so a hang
  * shows where it stopped. */
 #include <stdio.h>
@@ -19,6 +22,8 @@
 #include <fcntl.h>
 #include <paths.h>
 #include <sys/time.h>
+#include <exec/execbase.h>
+#include <proto/exec.h>
 
 static void plog(const char *what, long v)
 {
@@ -170,6 +175,67 @@ static int run_missing(void)
     return i >= 50;
 }
 
+/* sends sig to every IXPIPE: handler process; how many there were */
+static int signal_handlers(int sig)
+{
+    struct Task *t[8];
+    struct Node *l;
+    int n = 0, i;
+    Forbid();
+    for (l = SysBase->TaskWait.lh_Head; l->ln_Succ && n < 8; l = l->ln_Succ)
+        if (l->ln_Name && !strcmp(l->ln_Name, "IXPIPE"))
+            t[n++] = (struct Task *)l;
+    Permit();
+    for (i = 0; i < n; i++)
+        if (kill((int)t[i], sig))
+            plog("kill failed", errno);
+    return n;
+}
+
+static int run_signal(int sig)
+{
+    static char *g[] = {"VTC:vsh", "-c", "echo one; echo err >&2; C:Wait 5; echo two", 0};
+    int out[2], err[2], pid, i, n, got = 0, eof = 0;
+    char buf[128];
+    plog("case G signal", sig);
+    if (pipe(out) || pipe(err)) {
+        plog("pipe failed", errno);
+        return 1;
+    }
+    pid = vfork();
+    if (pid == 0) {
+        dup2(out[1], 1);
+        dup2(err[1], 2);
+        close(out[0]);
+        close(out[1]);
+        close(err[0]);
+        close(err[1]);
+        execv(g[0], g);
+        _exit(127);
+    }
+    close(out[1]);
+    close(err[1]);
+    fcntl(out[0], F_SETFL, O_NONBLOCK);
+    for (i = 0; i < 150 && !eof; i++) {
+        if (i == 20)
+            plog("handlers signalled", signal_handlers(sig));
+        n = read(out[0], buf + got, sizeof buf - 1 - got);
+        if (n > 0)
+            got += n;
+        else if (n == 0)
+            eof = 1;
+        else
+            usleep(100000);
+    }
+    buf[got] = 0;
+    plog(eof ? "end of file after bytes" : "no end of file, bytes", got);
+    plog(strstr(buf, "one") && strstr(buf, "two") ? "both lines" : "a line is lost", got);
+    if (!eof)
+        return 1;
+    waitpid(pid, &i, 0);
+    return !(strstr(buf, "one") && strstr(buf, "two"));
+}
+
 int main(int argc, char **argv)
 {
     static char *a[] = {"VTC:forkprobe", "read", 0};
@@ -185,6 +251,8 @@ int main(int argc, char **argv)
         rc |= run("case C", c);
     if (strchr(which, 'D'))
         rc |= run_sock();
+    if (strchr(which, 'G'))
+        rc |= run_signal(argc > 2 ? atoi(argv[2]) : SIGWINCH);
     if (strchr(which, 'F'))
         rc |= run_missing();
     if (strchr(which, 'E')) {
