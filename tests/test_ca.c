@@ -296,8 +296,20 @@ static void t_order(void)
     check(m_free(&m) == VR_PEN_RESERVE, "order: renderer and copper both active, VR_PEN_RESERVE stay free");
 }
 
+static void test_state(void)
+{
+    static const unsigned char pen[] = {12, 13};
+    static const WORD v[] = {0, -1, 2, 1, 5, CA_B_COVER | CA_B_LOST, -1, 2, 640};
+    char t[100], s[8];
+    ca_state_text(t, sizeof t, v, pen);
+    check(!strcmp(t, "waiting (cover lost) slot -1 pens 12*,13 lit 5 open -1 set 2 ents 640"), "state: the /setup words");
+    ca_state_text(s, sizeof s, v, pen);
+    check(!strcmp(s, "waiting"), "state: cut at the buffer's end");
+}
+
 int main(void)
 {
+    test_state();
     t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;

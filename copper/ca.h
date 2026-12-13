@@ -66,4 +66,10 @@ WORD ca_mode_why(WORD depth, int hires, int shres, int hamehb, int fetch4);
 /* the words for a refusal ("" for CA_OK or an unknown value): the [INFO] line, /setup and the Colors page */
 const char *ca_why_text(int why);
 
+/* /setup's live readout (RA-15e): v = on, slot, k, held mask, rows lit, the last look's busy bits (CA_B_), the last
+   pcpOpen answer, the last pcpSet answer (-2: fragment over the table, never sent), its entry count; pen[k].
+   "showing slot 0 pens 12*,13 lit 5 set 2 ents 640" (* a held pen) or "waiting (cover lost) open -1 ..." */
+enum { CA_B_MOVED = 1, CA_B_SCREEN = 2, CA_B_FRONT = 4, CA_B_COVER = 8, CA_B_LOST = 16 };
+void ca_state_text(char *out, int cap, const WORD *v, const unsigned char *pen);
+
 #endif

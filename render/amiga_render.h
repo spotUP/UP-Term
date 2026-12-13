@@ -345,6 +345,8 @@ void vr_set_dither(vr_render *r, int on);
 void vr_set_copper(vr_render *r, int mode, int k);
 /* the CA_* reason copper colours are off in this window (0: on, or the setting is off) */
 int vr_copper_why(const vr_render *r);
+/* the copper's live state in words ("" when it is not open): /setup's copper row */
+void vr_copper_state(const vr_render *r, char *out, int cap);
 /* that reason once, when it is new and not yet said in the window; else 0 */
 int vr_copper_news(vr_render *r);
 /* after the copper colours went off or came back (quiet rule): the rows with copper colours drawn again, nothing

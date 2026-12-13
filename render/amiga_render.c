@@ -970,6 +970,15 @@ void vr_set_copper(vr_render *r, int mode, int k)
 
 int vr_copper_why(const vr_render *r) { return r->copper_mode ? (r->copper_k >> 4) & 7 : 0; }
 
+void vr_copper_state(const vr_render *r, char *out, int cap)
+{
+    ca_win *ca = ca_of(r);
+    if (cap > 0)
+        *out = 0;
+    if (ca)
+        ca_state(ca, out, cap);
+}
+
 int vr_copper_news(vr_render *r)
 {
     if (!(r->copper_k & 0x80))

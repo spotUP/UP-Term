@@ -43,6 +43,7 @@ struct ca_win {
     struct Screen *lfront;
     struct ColorMap *cm;         /* the map pen[0..k-1] were obtained from (ObtainPen, exclusive) */
     volatile UBYTE dirty, on, flip, dead, gone;
+    WORD busy, lopen, lset, nent; /* ca_state: the last look's CA_B_ bits, pcpOpen and pcpSet answers, entries sent */
     struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k entries */
     LONG ecap;
     UWORD stock[256];            /* the screen's stock colours, 12 bits */
@@ -81,14 +82,16 @@ static void look(ca_win *c)
 
     for (l = w->WLayer->front; l && !cover; l = l->front)
         cover = l->bounds.MinX <= x1 && l->bounds.MaxX >= x0 && l->bounds.MinY <= y1 && l->bounds.MaxY >= y0;
-    busy = w->LeftEdge != c->lx || w->TopEdge != c->ly || s->TopEdge != 0 || s->TopEdge != c->lsy
-        || IntuitionBase->FirstScreen != c->lfront || cover || lost;
+    busy = (w->LeftEdge != c->lx || w->TopEdge != c->ly ? CA_B_MOVED : 0)
+        | (s->TopEdge != 0 || s->TopEdge != c->lsy ? CA_B_SCREEN : 0)
+        | (IntuitionBase->FirstScreen != c->lfront ? CA_B_FRONT : 0) | (cover ? CA_B_COVER : 0) | (lost ? CA_B_LOST : 0);
+    c->busy = busy;
     c->lx = w->LeftEdge; c->ly = w->TopEdge; c->lsy = s->TopEdge; c->lfront = IntuitionBase->FirstScreen;
     UnlockIBase(lk);
 
     if (busy) { off(c); return; }
     if (c->on || ++c->quiet < CA_QUIET || c->rows <= 0) return;
-    c->slot = pcpOpen(&s->ViewPort);
+    c->slot = c->lopen = pcpOpen(&s->ViewPort);
     if (c->slot < 0) { c->quiet = 0; return; }   /* registry full or another program's list: tried again later */
     pcpClass(c->slot, PCP_CLS_CONSOLE);   /* the picture wins inside its rectangle, console rows elsewhere */
     c->on = 1; c->flip = 1; c->dirty = 1;
@@ -109,10 +112,12 @@ static void send(ca_win *c)
     c->dirty = 0;
     if (hb < lw) hb = lw;
     if (he <= hb) he = hb + 2;
-    if ((LONG)rows * c->ch * 2 * c->k > c->ecap) return;
+    if ((LONG)rows * c->ch * 2 * c->k > c->ecap) { c->lset = -2; return; }
     n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, (UWORD)hb, (UWORD)he, c->pen, c->k, c->rgb,
                 c->stock, lace, c->held, (WORD)(((255 - GfxBase->ActiView->DyOffset) << lace) - vp->DyOffset), c->e);
-    if (pcpSet(c->slot, c->e, n) == PCP_FAIL) off(c);
+    c->nent = (WORD)n;
+    c->lset = pcpSet(c->slot, c->e, n);
+    if (c->lset == PCP_FAIL) off(c);
 }
 
 /* shortcut: the worker reads a row while its task may be writing it; a torn row shows one look and the
@@ -249,6 +254,15 @@ void ca_geometry(ca_win *c, WORD ox, WORD oy, WORD cw, WORD ch, WORD cols, WORD 
 
 const UBYTE *ca_pens(const ca_win *c) { return c->pen; }
 WORD ca_k(const ca_win *c) { return c->k; }
+
+void ca_state(const ca_win *c, char *out, int cap)
+{
+    WORD v[9], y;
+    v[0] = c->on; v[1] = c->slot; v[2] = c->k; v[3] = c->held; v[4] = 0; v[5] = c->busy; v[6] = c->lopen;
+    v[7] = c->lset; v[8] = c->nent;
+    for (y = 0; y < CA_ROWS; y++) v[4] += c->row[y].n > 0;
+    ca_state_text(out, cap, v, c->pen);
+}
 
 WORD ca_spare(const ca_win *c, WORD pen)
 {

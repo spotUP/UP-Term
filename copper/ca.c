@@ -128,3 +128,38 @@ const char *ca_why_text(int why)
                                     "no pens left outside the screen's own", "other windows use all copper slots"};
     return why > CA_OK && why <= CA_NOSLOT ? t[why] : "";
 }
+
+static void st_str(char **o, char *end, const char *t) { while (*t && *o < end) *(*o)++ = *t++; }
+static void st_num(char **o, char *end, long n)
+{
+    char b[12];
+    int i = 0;
+    unsigned long u = n < 0 ? (unsigned long)-n : (unsigned long)n;
+    if (n < 0) st_str(o, end, "-");
+    do b[i++] = (char)('0' + u % 10); while ((u /= 10) != 0);
+    while (i > 0 && *o < end) *(*o)++ = b[--i];
+}
+
+void ca_state_text(char *out, int cap, const WORD *v, const unsigned char *pen)
+{
+    static const char *const busy[] = {"moved ", "screen ", "front ", "cover ", "lost "};
+    static const char *const f[] = {" lit ", " open ", " set ", " ents "};
+    char *o = out, *end = out + cap - 1;
+    int i;
+    if (cap < 1) return;
+    st_str(&o, end, v[0] ? "showing" : "waiting");
+    if (v[5]) {
+        st_str(&o, end, " (");
+        for (i = 0; i < 5; i++) if (v[5] >> i & 1) st_str(&o, end, busy[i]);
+        if (o[-1] == ' ') o[-1] = ')';
+    }
+    st_str(&o, end, " slot "); st_num(&o, end, v[1]);
+    st_str(&o, end, " pens ");
+    for (i = 0; i < v[2]; i++) {
+        if (i) st_str(&o, end, ",");
+        st_num(&o, end, pen[i]);
+        if (v[3] >> i & 1) st_str(&o, end, "*");
+    }
+    for (i = 0; i < 4; i++) { st_str(&o, end, f[i]); st_num(&o, end, v[4 + (i ? i + 1 : 0)]); }
+    *o = 0;
+}

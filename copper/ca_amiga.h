@@ -26,6 +26,8 @@ void ca_geometry(ca_win *c, WORD ox, WORD oy, WORD cw, WORD ch, WORD cols, WORD 
 /* the window's k copper pens, ascending, not contiguous */
 const UBYTE *ca_pens(const ca_win *c);
 WORD ca_k(const ca_win *c);
+/* the live state in words for /setup (ca_state_text) */
+void ca_state(const ca_win *c, char *out, int cap);
 /* pen itself, or when it is one of the copper pens the nearest other stock pen: the grid never draws a stock colour
    with a pen the copper reloads */
 WORD ca_spare(const ca_win *c, WORD pen);
