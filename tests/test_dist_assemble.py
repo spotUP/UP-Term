@@ -96,7 +96,7 @@ class Assemble(unittest.TestCase):
         # s25 (rig 10, UP-Term: = RAM:emptyupt + Rushhours:Tools/UP-Term): up-git's Files landed in the first
         # directory. Every write (MakeDir, Copy into UP-Term:) names UPTREAL:, and the resolve runs before any STEP Skip.
         for pid in [r['id'] for r in pkgs.rows() if r['id'] not in ('base', 'uhc') and r['record'].startswith('UP-Term:')]:
-            src = (ROOT / 'dist/addons' / pid / 'install.dos').read_text()
+            src = (mi.kitsize.addon_dir(pid) / 'install.dos').read_text()
             for st in (l.strip() for l in src.splitlines()):
                 self.assertNotRegex(st, r'^MakeDir (>NIL: )?"?UP-Term:', (pid, st))
                 self.assertNotRegex(st, r'^Copy .* "?UP-Term:\S* ', (pid, st))
