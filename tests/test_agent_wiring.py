@@ -30,7 +30,7 @@ class AskWiring(unittest.TestCase):
         self.assertIn("host_command(c, what, c, arg);", H)  # the host's own window: no message
 
     def test_menu_agent_hands_the_task_to_tab_spawn(self):
-        self.assertRegex(H, r"tab_spawn\(c, from->profile, from, tabprog_agent_tab\(amconf_agent\(&ap\)\), task\)")
+        self.assertRegex(H, r"tab_spawn\(c, from->profile, from, tabprog_agent_tab\(amconf_agent\(ap\)\), 0, 0, task\)")
 
     def test_the_tab_script_quotes_the_task_onto_the_agent_command(self):
         self.assertIn("tabprog_task_cmd(line, sizeof(line), p->cmd, m->task)", H)
