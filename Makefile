@@ -2085,7 +2085,9 @@ dist-patina: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONT
 	cp $(PATINA_SRC_BUILD)/up-patina.lha $(PATINA_SRC_BUILD)/up-patina.readme $(BUILD)/
 # Flat (PFP-4): the flat look as its own stand-alone package, split out of up-patina, which needs it (dist/package-depends.txt).
 # Same route as dist-patina: Patina's own dist-flat in the pin (needs a pin at or after Patina 4bd6750).
-dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
+# After dist-patina, never beside it: both run a make in the same pinned build directory, and under -j one deleted the
+# lha source that the other was configuring.
+dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS) | dist-patina
 	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
 		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-flat
 	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-flat $(KIT_flat)
