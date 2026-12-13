@@ -1,4 +1,4 @@
-/* copied unchanged from spotUP/SuperType piccopper.c at commit c5796ae: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType piccopper.c at commit 3e98b44: edit it there and copy it again (tools/check_copies.sh) */
 /* piccopper.c -- fragments to one user copper list, shared through the "UCopShare" registry (plan 11.3, 11.8).
  *  - a client takes one of 4 slots (pcpOpen) and states its colour as entries (line, h, register, value, AGA low
  *    nibbles) (pcpSet);
@@ -124,6 +124,16 @@ static UWORD after(const struct PcpEnt **i, const struct PcpEnt **ie, WORD nf, W
     return t;
 }
 
+/* pcpMerge wrap: 1 when a's put-back run (every PCP_REST of a's fragment e..ee at a's line and h), placed at t,
+   would end past PCP_WRAPH. 4 MOVEs per entry on AGA, as after() */
+static WORD late(const struct PcpEnt *e, const struct PcpEnt *ee, const struct PcpEnt *a, UWORD t, WORD aga)
+{
+    const struct PcpEnt *p = a;
+    while (p > e && p[-1].line == a->line && p[-1].h == a->h) p--;
+    for (; p < ee && p->line == a->line && p->h == a->h; p++) if (p->lo == PCP_REST) t += PCP_MOVE * (aga ? 4 : 1);
+    return t > PCP_WRAPH;
+}
+
 #define AT(k) (i[k] < ie[k] ? i[k] : (const struct PcpEnt *)0)
 #define KEY(k) (AT(k) && AT(k)->line == L && AT(k)->h == H)
 /* the helpers below keep pcpMerge under vbcc's 30 optimizer passes (warning 172, an error in vtcon's build) */
@@ -212,7 +222,7 @@ static LONG run(const struct PcpEnt *a, const struct PcpEnt *ae, struct PcpEnt *
 /* pcpMerge of one fragment: every key is its own, so no rank, budget, holder or after() to resolve; one pass over
    the entries (A500, 11600 picture entries: 19.4 s through the general loop's helpers). Same output (pcptest) */
 static LONG one(const struct PcpFrag *f, const UWORD *stock, const UWORD *slo, WORD aga, struct PcpEnt *out, LONG max,
-                const struct PcpEnt **src)
+                const struct PcpEnt **src, WORD wrap)
 {
     const struct PcpEnt *a, *ae = f->e + f->n, *zs[32];
     struct PcpEnt *q = out, *qe = out + max;
@@ -238,6 +248,7 @@ static LONG one(const struct PcpFrag *f, const UWORD *stock, const UWORD *slo, W
         k = (a->reg - 0x180) >> 1; bit = 1UL << k;
         see(&hd, a, 0, 0);
         if (a->lo == PCP_REST) {
+            if (cl == wrap && late(f->e, ae, a, a->h, aga)) { m |= bit; a++; continue; }   /* pcpMerge wrap: base next line */
             if (!(z & bit)) {   /* back at the base: no base due on the next line */
                 PUT(cl, a->h, a->reg, stock[k], aga && slo ? slo[k] : 0, 0);
                 m &= ~bit;
@@ -258,7 +269,7 @@ static LONG one(const struct PcpFrag *f, const UWORD *stock, const UWORD *slo, W
 }
 
 LONG pcpMerge(const struct PcpFrag *f, WORD nf, const UWORD *stock, const UWORD *slo, WORD aga, struct PcpEnt *out,
-              LONG max, const struct PcpEnt **src)
+              LONG max, const struct PcpEnt **src, WORD wrap)
 {
     /* pointers, not LONG indices: on the 68000 every e[i] / out[o] is a 32-bit multiply call, and AT() runs about
        20 times per entry (A500: 528 entries 0.68 s with indices, 0.36 s with pointers) */
@@ -274,7 +285,7 @@ LONG pcpMerge(const struct PcpFrag *f, WORD nf, const UWORD *stock, const UWORD 
     struct PcpHold hd;
     UWORD lm = aga ? (UWORD)~PCP_HOLD : 0;
     if (nf > PCP_SLOTS) return -1;
-    if (nf == 1) return one(f, stock, slo, aga, out, max, src);
+    if (nf == 1) return one(f, stock, slo, aga, out, max, src, wrap);
     for (k = 0; k < nf; k++) { i[k] = f[k].e; ie[k] = f[k].e + f[k].n; rk[k] = ((LONG)f[k].cls << 15) + 0x7fff - lines(&f[k]); }
     hd.m = hd.late = 0;
     for (;;) {
@@ -298,6 +309,8 @@ LONG pcpMerge(const struct PcpFrag *f, WORD nf, const UWORD *stock, const UWORD 
             a = AT(w); k = (r - 0x180) >> 1;
             if (a->lo == PCP_REST && hx >> k & 1 && hr[k] > rk[w]) {
                 /* a higher fragment's h > 0 colour holds the register (a band end inside the picture): it puts back */
+            } else if (a->lo == PCP_REST && L == wrap && late(f[w].e, ie[w], a, t ? t : (t = after(i, ie, nf, w, aga)), aga)) {
+                /* beam line 255 (pcpMerge wrap): left out; g keeps k and b does not, so the base comes on the next line */
             } else if (a->lo == PCP_REST) {   /* h > 0 (pcpValid): the colour h 0 of this line gave the register */
                 hx &= ~(1UL << k);
                 if (z >> k & 1) hr[k] = zr[k]; else hm &= ~(1UL << k);   /* the h 0 winner holds it again */
@@ -788,7 +801,8 @@ static WORD commit(struct UCopShare *s, WORD fast)
     struct PcpEnt *t = NULL;
     struct UCopList *u = NULL, *was, *pre = NULL;
     LONG tn, max = 0;
-    WORD k, nf = 0, d, aga, m0, m1;
+    WORD k, nf = 0, d, aga, m0, m1, lace;
+    struct View *av;
     if (!fast) dropSrc(s);   /* the slots moved: the sources point at old places until the merge sets them anew */
     if (!s->vp) return PCP_FAIL;   /* dropped: the screen is gone */
     if (!ours(s)) return PCP_YIELD;   /* before the merge: a retry every look stays cheap */
@@ -803,7 +817,12 @@ static WORD commit(struct UCopShare *s, WORD fast)
     } else {
         if (max && !(t = AllocMem(max * sizeof(*t), MEMF_PUBLIC))) return PCP_NOMEM;
         if (max && !(src = AllocMem(max * sizeof(*src), MEMF_PUBLIC))) { FreeMem(t, max * sizeof(*t)); return PCP_NOMEM; }
-        tn = pcpMerge(f, nf, stock, slo, aga, t, max, src);   /* 2 * entries is always room */
+        /* shortcut: a View or ViewPort that moves with every fragment unchanged keeps the old wrap row until the next
+           merge, re-merge on a screen move if a late put-back is ever seen there */
+        av = GfxBase->ActiView;
+        lace = (WORD)((s->vp->Modes & LACE) != 0);
+        tn = pcpMerge(f, nf, stock, slo, aga, t, max, src,
+                      av ? (WORD)(((255 - av->DyOffset) << lace) - s->vp->DyOffset) : PCP_NOWRAP);   /* 2 * entries is always room */
         d = pcpDiff(s->tab, s->tn, t, tn);
     }
     if (d != PCP_HEAVY && tn) {   /* a SPRES client came, went or moved: the LOCT pairs change, poke leaves them */

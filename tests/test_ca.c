@@ -50,7 +50,7 @@ static UWORD shown(const struct PcpEnt *f, LONG fn, const UWORD *stock, UWORD re
 {
     struct PcpFrag fr; LONG i, m; UWORD v = stock[(reg - 0x180) / 2];
     fr.e = (struct PcpEnt *)f; fr.n = fn; fr.cls = PCP_CLS_CONSOLE;
-    m = pcpMerge(&fr, 1, stock, 0, 1, mo, (LONG)(sizeof mo / sizeof *mo), 0);
+    m = pcpMerge(&fr, 1, stock, 0, 1, mo, (LONG)(sizeof mo / sizeof *mo), 0, -9);   /* the wrap the ca_frag calls here get: none */
     for (i = 0; i < m && (mo[i].line < line || (mo[i].line == line && mo[i].h <= h)); i++)
         if (mo[i].reg == reg) v = mo[i].val & 0xfff;
     return v;

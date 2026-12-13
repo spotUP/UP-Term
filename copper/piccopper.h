@@ -1,4 +1,4 @@
-/* copied unchanged from spotUP/SuperType piccopper.h at commit c5796ae: edit it there and copy it again (tools/check_copies.sh) */
+/* copied unchanged from spotUP/SuperType piccopper.h at commit 3e98b44: edit it there and copy it again (tools/check_copies.sh) */
 /* piccopper.h -- the one writer of a ViewPort's UCopIns, shared through the "UCopShare" registry (plan 11.3, 11.8).
    Each program that wants copper colour (Super Type's picture follower and rainbow, later Happy Cursor) owns one
    fragment: a list of scanline entries. The merge of all fragments is the one user copper list on the ViewPort.
@@ -96,9 +96,14 @@ WORD pcpValid(const struct PcpEnt *e, LONG n);
    out); a put-back run whose MOVEs would cover another fragment's later entries on that line moves to the h of
    the last of those, after them. Sorted by (line, h). Returns the count, -1 when max is too small (2 * all entries is
    always enough). src (NULL: none, else room for max): per out entry the fragment entry its value came from, NULL
-   for the base (pcpFill). */
+   for the base (pcpFill).
+   wrap: the screen row on beam line 255 (on LACE the even row of that field line; PCP_NOWRAP: none). A put-back run
+   there that would end past PCP_WRAPH is left out and the register gets its base at h 0 of the next line: graphics'
+   wrap WAIT (255, 0xde) reached on line 256 never passes, and the list is dead for the rest of the frame. */
+#define PCP_WRAPH 0xdc
+#define PCP_NOWRAP 0x7fff
 LONG pcpMerge(const struct PcpFrag *f, WORD nf, const UWORD *stock, const UWORD *slo, WORD aga, struct PcpEnt *out,
-              LONG max, const struct PcpEnt **src);
+              LONG max, const struct PcpEnt **src, WORD wrap);
 /* pcpMerge's values again, from the fragments as they are now, into its table t (tn entries) with its src: equal to
    a new merge while every fragment keeps its (line, h, reg, PCP_REST) places (pcpSame), so an entry the merge
    dropped stays dropped */
