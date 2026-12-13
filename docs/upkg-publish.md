@@ -6,7 +6,7 @@ writes the feed index. Callers run these two commands and do not write their own
 
 ## Where packages go: the second feed
 
-- The UP-Term feed (`src/gz upterm .../spotUP/vtcon/releases/latest/download` in `dist/upkg.conf`) carries
+- The UP-Term feed (`src/gz upterm .../spotUP/UP-Term-releases/releases/latest/download` in `dist/upkg.conf`) carries
   only the packages of `dist/packages.txt`, built by `make dist-ipk`. Third-party packages never go there.
 - Third-party packages go to a second feed: the GitHub release assets of `spotUP/upkg-feed`
   (owner decision 2026-11-26), one fixed release tag `feed`, marked latest, read through

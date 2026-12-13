@@ -201,8 +201,8 @@ from `dist/aminet/<id>.readme.in` by `tools/mkreadme.py`.
    version, holding every archive of `dist/packages.txt` and `build/upkg-index.txt` (written
    by `make dist`, checked by `dist-check`) from the same `make dist`, so upkg's
    `releases/latest/download/` URL finds them together. The release goes to the release-only
-   repo spotUP/vtcon (the feed URL in `dist/upkg.conf`; v1.0 kits read it), not spotUP/UP-Term,
-   and carries the opkg feed too: `gh release create v<base version> -R spotUP/vtcon --latest
+   repo spotUP/UP-Term-releases (the feed URL in `dist/upkg.conf`; v1.0 kits read it), not spotUP/UP-Term,
+   and carries the opkg feed too: `gh release create v<base version> -R spotUP/UP-Term-releases --latest
    build/upkg-index.txt build/*.lha build/ipk/*.ipk build/ipk/Packages build/ipk/Packages.gz`.
    `make dist` deletes every `build/*.lha` that `dist/packages.txt` and the source archive do not list
    (`tools/pkgs.py prune`, printed), so the glob above holds the current archives only.

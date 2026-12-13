@@ -29,7 +29,7 @@ The Patina menu opens with Left Amiga + Space. Style > Patina theme lists the th
 
 ## Download and install
 
-Releases are on [spotUP/vtcon](https://github.com/spotUP/vtcon/releases/latest). Current: 1.1.
+Releases are on [spotUP/UP-Term-releases](https://github.com/spotUP/UP-Term-releases/releases/latest). Current: 1.3.1.
 
 | Archive | What it is | Use it when |
 |---|---|---|
@@ -52,7 +52,7 @@ The network parts are optional and need a TCP/IP stack (Roadshow, Miami or AmiTC
 
 - [dist/README.txt](dist/README.txt): the manual that ships in the kit: install, update, use, menu, keys, tmux, Patina, serial login, network, add-ons.
 - [dist/LICENSES.txt](dist/LICENSES.txt): the licences of every shipped part.
-- [Release notes](https://github.com/spotUP/vtcon/releases): changes and known issues per release.
+- [Release notes](https://github.com/spotUP/UP-Term-releases/releases): changes and known issues per release.
 
 ## The terminal engine
 
