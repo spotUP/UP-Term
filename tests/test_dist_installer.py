@@ -693,6 +693,31 @@ class AmigaDosVariableNames(unittest.TestCase):
         self.assertIn('Set optdest "$UPTOPTDEST"', DOS)
 
 
+class ReturnCodeChecks(unittest.TestCase):
+    """EndIf, Else and Lab are commands that succeed: the return code after one is 0 (measured on OS 3.2,
+    thoughts/shared/research/s60-evidence/case7-run.md item 6). An `If WARN` there is never true and an `If NOT WARN`
+    always, so Uninstall waited its full 10 s and sent Break without a process number. A check must directly follow
+    the command whose code it reads, or the code must be kept in a variable."""
+
+    def test_no_return_code_check_follows_a_line_that_resets_the_code(self):
+        bad, checks = [], 0
+        for p in sorted((ROOT / "dist").rglob("*")):
+            if not p.is_file() or not (p.suffix == ".dos" or p.name == "Uninstall" or p.parent.name == "S"):
+                continue
+            prev = ""
+            for n, line in enumerate(p.read_text(encoding="latin-1").splitlines(), 1):
+                line = line.strip()
+                if not line or line.startswith(";"):
+                    continue
+                if re.match(r"(?i)if\s+(not\s+)?(warn|error|fail)\b", line):
+                    checks += 1
+                    if re.match(r"(?i)(endif|else|lab)\b", prev):
+                        bad.append("%s:%d: %s after %s" % (p.relative_to(ROOT), n, line, prev))
+                prev = line
+        self.assertGreater(checks, 100, "parser found no checks")
+        self.assertEqual(bad, [])
+
+
 class OneClaudeApp(unittest.TestCase):
     """CL1: Claude and ClaudeCode are one app. The ClaudeCode script is gone; C:Claude asks
     Amiga-or-NAS itself (claude/launch.c, tests ONLY=claude_cli / claude_tui). REMOTE-ADDRESS stays:

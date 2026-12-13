@@ -148,18 +148,26 @@ If "$uhcmode" EQ fresh
   EndIf
   Delete >NIL: T:uhcinstall QUIET
   FailAt 1000
+  ; EndIf sets the return code to 0: the download's own code is kept in uhcfail
+  Set uhcfail ""
   If EXISTS UP-Term:bin/curl
     UP-Term:bin/curl -fsSL -o T:uhcinstall http://uhc.megaburken.net/uhcinstall
+    If WARN
+      Set uhcfail 1
+    EndIf
   Else
     If EXISTS UP-Term:bin/bebboget
       UP-Term:bin/bebboget -O -o T:uhcinstall http://uhc.megaburken.net/uhcinstall
+      If WARN
+        Set uhcfail 1
+      EndIf
     Else
       FailAt 21
       Echo "[ERROR] UHC cannot be downloaded: neither UP-Term:bin/curl nor UP-Term:bin/bebboget is installed."
       Quit 20
     EndIf
   EndIf
-  If WARN
+  If "$uhcfail" EQ "1"
     FailAt 21
     Echo "[ERROR] UHC's installer could not be downloaded from http://uhc.megaburken.net/uhcinstall (network or server)."
     Quit 20
