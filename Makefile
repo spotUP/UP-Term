@@ -1813,8 +1813,9 @@ $(HOUT): $(HANDLER_SRC) $(UP_FLAT_H) $(HANDLER_HDR) $(UPTERM_VERSION_H) $(PATINA
 # The 68000/68010 build of the handler (XCON-68000-HANDLER): the same objects with -cpu=68000. The
 # sub-make decides what is stale; install.dos and rig.py --a500 put it in place of L:vtcon-handler.
 # (only in the outer make: in the sub-make $(HOUT) is this file and the rule above builds it)
+# the patina stamp first: a sub-make that finds no stamp reruns its rule, whose rm -rf wipes moved/ under the outer make's compiles
 ifeq ($(H000),)
-$(BUILD)/amiga/vtcon-handler.000: FORCE
+$(BUILD)/amiga/vtcon-handler.000: FORCE $(PATINA_PIN)/src/.stamp
 	$(MAKE) --no-print-directory CPU=68000 HOBJ=$(BUILD)/amiga/obj000 HOUT=$@ HFLAGS_FILE=$(BUILD)/amiga/handler000.flags $@
 endif
 
