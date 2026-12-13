@@ -66,6 +66,7 @@ EXCLUDED = {
     'vtengine-$(CPU).o': 'object file, not a program',
     'keymap.o': 'object file (the dist-check alloc probe)',
     'vtcon-handler': 'handler (mounted, takes no command line)',
+    'vtcon-handler.000': 'the 68000/68010 build of vtcon-handler (install.dos puts it in place of L:vtcon-handler)',
     'pty-handler': 'handler',
     'ixpipe-handler': 'handler',
     'up-console.device': 'device',
