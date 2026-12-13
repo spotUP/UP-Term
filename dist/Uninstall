@@ -25,20 +25,23 @@ Delete >NIL: DEVS:DOSDrivers/PTY DEVS:DOSDrivers/PTY.info QUIET
 ; UP-Term's own drawer: found through the assign UP-Term: (CD prints where
 ; it points; the Shell stands there for a moment and goes back). Without the
 ; assign (an older kit, or one a reboot lost) it is SYS:UP-Term.
+; An earlier Uninstall leaves UP-Term: a PATH assign to the drawer it deleted: EXISTS passes, the CD fails, and a CD
+; with no argument would then print the current drawer, which the Delete at the end would empty (VTC:distkit, 2026-12-13).
 Set updest SYS:UP-Term
 CD >ENV:upcd
 Assign >NIL: UP-Term: EXISTS
 If NOT WARN
-  CD UP-Term:
-  CD >ENV:updir
-  CD "$upcd"
-  Set updest "$updir"
-  Delete >NIL: ENV:updir QUIET
+  CD >NIL: UP-Term:
+  If NOT WARN
+    CD >ENV:updir
+    CD "$upcd"
+    Set updest "$updir"
+    Delete >NIL: ENV:updir QUIET
+  EndIf
 EndIf
 Delete >NIL: ENV:upcd QUIET
-; a reboot that lost the assign: the drawer Install wrote down (ENVARC:up-term/Dir)
-Assign >NIL: UP-Term: EXISTS
-If WARN
+; a reboot that lost the assign (or the CD above failed): the drawer Install wrote down (ENVARC:up-term/Dir)
+If "$updest" EQ "SYS:UP-Term"
   If EXISTS ENVARC:up-term/Dir
     Copy >NIL: ENVARC:up-term/Dir ENV:updir CLONE
     Set updest "$updir"
