@@ -28,6 +28,8 @@ WORD ca_k(const ca_win *c);
 /* pen itself, or when it is one of the copper pens the nearest other stock pen: the grid never draws a stock colour
    with a pen the copper reloads */
 WORD ca_spare(const ca_win *c, WORD pen);
+/* 1 when stock pen pen shows rgb12 exactly and the copper never reloads it (ca_exact on the window's stock colours) */
+WORD ca_shows(const ca_win *c, WORD pen, UWORD rgb12);
 /* screen row y's assignment becomes *a with each assigned colour's 12-bit RGB in rgb12[col]: 1 when it changed (the
    row's cells must all be drawn again) */
 WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12);

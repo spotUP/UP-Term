@@ -242,6 +242,11 @@ WORD ca_spare(const ca_win *c, WORD pen)
     return i < 0 ? pen : i;
 }
 
+WORD ca_shows(const ca_win *c, WORD pen, UWORD rgb12)
+{
+    return ca_exact(c->stock, (WORD)(1 << c->w->WScreen->RastPort.BitMap->Depth), c->pen, c->k, pen, rgb12);
+}
+
 WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12)
 {
     struct CaRow *r;

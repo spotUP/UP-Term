@@ -11,5 +11,6 @@ long ca_scroll(void) { return 0; }
 long ca_active(void) { return 0; }
 long ca_flipped(void) { return 0; }
 long ca_lit(void) { return 0; }
+long ca_shows(void) { return 0; }
 long ca_spare(void) { return 0; } /* never reached: ca_open gives no ca_win on the host */
 long ca_close(void) { return 0; }

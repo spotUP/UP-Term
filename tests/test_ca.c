@@ -200,6 +200,26 @@ static void t_nearest(void)
           && !strcmp(ca_why_text(99), ""), "ca_why_text: shared refusal words, empty for on or unknown");
 }
 
+/* RA-15c: on 16 colours the renderer holds the nearest pen for bright yellow (white); counted exact, the colour never
+   got a copper pen and its row stayed white */
+static void t_exact(void)
+{
+    UWORD st[4] = {0x000, 0xFFF, 0xFF5, 0x00F};
+    unsigned char cop[1] = {2};
+    UWORD cnt[4] = {0, 0, 0, 0};
+    unsigned char exact[4];
+    struct CaRow a;
+    WORD c;
+    check(!ca_exact(st, 4, cop, 0, 1, 0xFF5), "ca_exact: bright yellow drawn with the nearest pen (white) is not exact");
+    check(ca_exact(st, 4, cop, 0, 1, 0xFFF), "ca_exact: white on the white pen is exact");
+    check(!ca_exact(st, 4, cop, 1, 2, 0xFF5), "ca_exact: a copper pen is never exact");
+    check(!ca_exact(st, 4, cop, 0, 4, 0xFF5) && !ca_exact(st, 4, cop, 0, -1, 0xFF5), "ca_exact: a pen outside the screen is not exact");
+    /* the row of colour 3 (bright yellow) whose held pen is white: the colour gets the row's copper pen */
+    for (c = 0; c < 4; c++) exact[c] = (unsigned char)ca_exact(st, 4, cop, 1, 1, c == 3 ? 0xFF5 : 0xFFF);
+    cnt[3] = 12;
+    check(ca_assign(cnt, exact, 4, 1, &a) == 1 && a.col[0] == 3, "ca_assign: a bright yellow row held on white gets a copper pen");
+}
+
 /* the renderer's ANSI pen grab (pens_amiga.c vr_pen_best): any free entry, under the same reserve */
 static long m_any(void *u, unsigned long rgb, int exact)
 {
@@ -234,7 +254,7 @@ static void t_order(void)
 
 int main(void)
 {
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_order();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

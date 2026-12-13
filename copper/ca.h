@@ -43,6 +43,9 @@ typedef long (*ca_take_fn)(void *u, WORD pen);
 WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned char *out, unsigned *held);
 /* the stock pen (of n, colours stock[] in 12 bits) nearest to rgb12 that is none of the k copper pens cop[], or -1 */
 WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UWORD rgb12);
+/* 1 when stock pen pen (of n) shows rgb12 exactly and is none of the k copper pens cop[]: ca_assign's exact[]. A pen
+   the renderer holds for a colour may only be the nearest (few_obtain on 16 colours: white for bright yellow) */
+WORD ca_exact(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, WORD pen, UWORD rgb12);
 
 /* why copper colours are off: ca_open's refusals (*why), and CA_NOSLOT when other windows use all copper slots */
 enum { CA_OK, CA_RTG, CA_DEPTH, CA_NOMOVES, CA_NOMEM, CA_NOWORKER, CA_NOPENS, CA_NOSLOT };

@@ -4089,6 +4089,12 @@ static int placeholder_cell(vr_render *r, const vt_cell *c, int gy, int x, int y
     return 1;
 }
 
+/* a palette colour in the copper's 12 bits */
+static UWORD rgb12_of(vt_u32 v)
+{
+    return (UWORD)(((v >> 12) & 0xf00) | ((v >> 8) & 0xf0) | ((v >> 4) & 0xf));
+}
+
 /* copper colours (method (a), design section 4): each drawn row's k heaviest palette colours (bg cells weigh 2, fg
  * cells 1, default colours and colours a stock pen below the copper pens shows skipped) get the row's copper pens; a
  * row whose assignment changed is drawn whole.
@@ -4099,17 +4105,14 @@ static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
     ca_win *ca = ca_of(r);
     UWORD cnt[256], rgb[256];
     unsigned char exact[256];
-    const UBYTE *pens = ca_pens(ca);
-    unsigned char mine[256];
     WORD wide = 0;
     int y, x, i;
 
     ca_geometry(ca, (WORD)r->ox, (WORD)r->oy, (WORD)r->cw, (WORD)r->ch, vis_cols(r), vis_rows(r));
-    memset(mine, 0, sizeof mine);
-    for (i = 0; i < ca_k(ca); i++)
-        mine[pens[i]] = 1;
+    /* have[i] == 1 is a held pen, on 16 colours often only the nearest (few_obtain): exact only when its stock colour
+       is the colour (RA-15c: bright yellow drawn white for good once a pass ran before the copper was on) */
     for (i = 0; i < 256; i++)
-        exact[i] = (unsigned char)(r->have[i] == 1 && !mine[r->pens[i]]);
+        exact[i] = (unsigned char)(r->have[i] == 1 && ca_shows(ca, (WORD)r->pens[i], rgb12_of(vt_palette_rgb(r->t, i))));
     for (y = y0; y < y1; y++) {
         struct CaRow a;
         int ncells;
@@ -4124,10 +4127,8 @@ static void ca_prepass(vr_render *r, int y0, int y1, int *x0, int *x1)
                 cnt[cube_index(b)] += 2;
         }
         ca_assign(cnt, exact, 256, ca_k(ca), &a);
-        for (i = 0; i < a.n; i++) {
-            vt_u32 v = vt_palette_rgb(r->t, a.col[i]);
-            rgb[a.col[i]] = (UWORD)(((v >> 12) & 0xf00) | ((v >> 8) & 0xf0) | ((v >> 4) & 0xf));
-        }
+        for (i = 0; i < a.n; i++)
+            rgb[a.col[i]] = rgb12_of(vt_palette_rgb(r->t, a.col[i]));
         if (ca_row(ca, (WORD)y, &a, rgb))
             wide = 1;
     }

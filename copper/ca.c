@@ -95,6 +95,14 @@ WORD ca_nearest(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, UW
     return best;
 }
 
+WORD ca_exact(const UWORD *stock, WORD n, const unsigned char *cop, WORD k, WORD pen, UWORD rgb12)
+{
+    WORD i;
+    if (pen < 0 || pen >= n) return 0;
+    for (i = 0; i < k; i++) if (cop[i] == pen) return 0;
+    return (stock[pen] & 0xfff) == (rgb12 & 0xfff);
+}
+
 WORD ca_mode_why(WORD depth, int hires, int shres, int hamehb, int fetch4)
 {
     if (depth > 8 || shres || hamehb) return CA_DEPTH;   /* HAM/EHB: a bank 0 pen also drives other colours */
