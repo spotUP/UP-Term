@@ -8,6 +8,18 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/rig"))
 import ami, install_rig as ir
 
+_REAL_VTC = ir.VTC
+
+def setUpModule():
+    # The scripted cases write files to VTC: (py8.sh); keep them off the real rig drawer, which may not exist.
+    import tempfile
+    ir.VTC = pathlib.Path(tempfile.mkdtemp())
+
+def tearDownModule():
+    import shutil
+    shutil.rmtree(ir.VTC, ignore_errors=True)
+    ir.VTC = _REAL_VTC
+
 TREE = b"W 1 \"Install\" 0 0 400 300\nG 290 10 10 20x10 radio\nG 90 100 100 40x20 button\n"
 
 class FakeAmiga:
@@ -614,7 +626,7 @@ class AddonCases(unittest.TestCase):
             self.assertEqual(ck.failed, [], pkg)
             self.assertIn('runinstall-' + pkg, sim.log)
             self.assertIn('rununinstall-' + pkg, sim.log)
-            self.assertEqual([l for l in sim.log if l.startswith('runinstall-')], ['runinstall-' + pkg], 'only its own')
+            self.assertEqual([l for l in sim.log if l.startswith('runinstall-')], ['runinstall-' + p for p in ir.ADDON_NEEDS.get(pkg, []) + [pkg]], 'only its own and what it needs')
             self.assertGreater(ck.total, 15, pkg)
 
     def test_the_all_case_removes_every_add_on_with_the_base_alone(self):
