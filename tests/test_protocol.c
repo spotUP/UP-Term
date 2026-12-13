@@ -164,6 +164,15 @@ static void sync_frame_is_held_up_to_one_second(void)
     CHECK(!VTWIN_SYNC_HOLD(1000000L));             /* 1 s: drawn */
 }
 
+/* RA-15c: Copper colours Off then Rows in an idle window left every row in stock-pen grey until the next output; the
+ * copper worker is only looked for on a frame, so the apply must start the clock (87ee4dc6). */
+static void copper_colours_turned_on_in_an_idle_window_start_the_frame_clock(void)
+{
+    CHECK(VTWIN_APPLY_ARMS(0, 1));   /* copper waiting, nothing blinks */
+    CHECK(VTWIN_APPLY_ARMS(1, 0));   /* a blink just turned on */
+    CHECK(!VTWIN_APPLY_ARMS(0, 0));  /* nothing on frames: the idle window stays idle */
+}
+
 /* ---- G3-05: DA3, the locking shifts, media copy ---- */
 
 /* DA3 (CSI = c) is answered with DECRPTUI, a unit id of zeros, as xterm. */
@@ -1051,6 +1060,7 @@ void suite_protocol(void)
     locking_shifts_invoke_g2_and_g3();
     printer_controller_mode_keeps_text_off_the_screen();
     sync_frame_is_held_up_to_one_second();
+    copper_colours_turned_on_in_an_idle_window_start_the_frame_clock();
     decrqss_conformance_level_matches_da1();
     decrqm_answers_every_mode_the_engine_keeps();
     decrqss_sgr_round_trips_underline_colour_and_font();

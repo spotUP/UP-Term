@@ -22,4 +22,9 @@
 /* Hold the drawing for one more frame? held_us: the time held so far. */
 #define VTWIN_SYNC_HOLD(held_us) ((long)(held_us) < VTWIN_SYNC_HOLD_MICROS)
 
+/* Start the frame clock after a settings apply? Only output starts it, so an idle window needs it for what runs on
+ * frames: blink, a blinking cursor or blink text (owner 2026-10-03: the cursor did not blink); copper_waiting, copper
+ * colours just turned on that wait for the copper worker (RA-15c: Off then Rows left every row grey) */
+#define VTWIN_APPLY_ARMS(blink, copper_waiting) ((blink) || (copper_waiting))
+
 #endif

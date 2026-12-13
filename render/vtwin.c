@@ -1243,14 +1243,8 @@ void vtwin_apply_settings(vtwin *w)
     settings(w);
     vr_redraw(&w->r);
     vr_cursor_on(&w->r);
-    /* a blink just turned on runs on the frame clock, which only output
-     * started: Settings > Cursor > Blinking did nothing in an idle window
-     * (owner 2026-10-03: "the cursor doesnt blink when i select that") */
-    if (w->r.has_blink || vr_cursor_blinks(&w->r))
-        frame_start(w);
-    /* copper colours just turned on wait for the copper worker, and only a frame looks for them (vtwin_tick): an idle
-     * window kept the stock-pen rows until the next output (RA-15c: Off then Rows left every row grey) */
-    if (vr_copper_waiting(&w->r))
+    /* blink and copper colours just turned on run on the frame clock, which only output started (synchold.h) */
+    if (VTWIN_APPLY_ARMS(w->r.has_blink || vr_cursor_blinks(&w->r), vr_copper_waiting(&w->r)))
         frame_start(w);
 }
 
