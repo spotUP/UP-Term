@@ -4679,13 +4679,17 @@ void vr_redraw(vr_render *r)
 
 void vr_scroll(vr_render *r, int top, int bottom, int n)
 {
+    int ride;
     if (!r->win)
         return; /* no window (before vr_init, after vr_free) */
     if (r->view)
         r->view_stale = 1; /* the grid scrolled under the scrollback view */
     if (r->hidden || r->view)
         return;
-    vr_cursor_off(r);
+    /* a cursor left on for this scroll (vr_cursor_off) moves with its row and goes off where it lands */
+    ride = r->cursor_late && r->cursor_drawn && !r->blank && vis_cols(r) && r->cursor_y >= top && r->cursor_y < bottom;
+    if (!ride)
+        vr_cursor_off(r);
     if (bottom > vis_rows(r))
         bottom = vis_rows(r);
     if (top >= bottom || !vis_cols(r))
@@ -4695,6 +4699,17 @@ void vr_scroll(vr_render *r, int top, int bottom, int n)
     if (n > bottom - top)
         n = bottom - top; /* a flood's batched scroll moves at most the region */
     raw_scroll(r, top, bottom, n);
+    if (ride) {
+        int y = r->cursor_y - n;
+        r->cursor_late = 0;
+        if (y < top || y >= bottom) {
+            r->cursor_drawn = 0; /* its row left the region: the pixels are gone */
+            r->cursor_colorful = 0;
+        } else {
+            r->cursor_y = (WORD)y;
+            vr_cursor_off(r);
+        }
+    }
 }
 
 /* Rows [top, bottom) of the screen up by n (down when n < 0), the vacated
@@ -5039,6 +5054,15 @@ void vr_cursor_off(vr_render *r)
         r->cursor_drawn = 0; /* another tab owns the pixels now */
         return;
     }
+    if (r->cursor_drawn && r->cursor_colorful && r->t && vt_scroll_pending(r->t, 0)) {
+        /* RA-15d: the grid has scrolled, the pixels not yet, so the cursor's screen row shows another grid row.
+         * A repaint from the grid now put the final prompt's cells (copper colours: its whole row) on a row the
+         * scroll then moved up. The cell is repainted after the scroll (vr_scroll), or by the pass's damage, or
+         * at the next vr_cursor_on. */
+        r->cursor_late = 1;
+        return;
+    }
+    r->cursor_late = 0;
     if (r->cursor_drawn) {
         /* the cell comes back as it was: a blank screen with a cursor on
          * it is blank again -- in the background it was blank in. The
@@ -5078,7 +5102,7 @@ static void cursor_on_now(vr_render *r)
     if (r->hidden)
         return;
     vt_cursor(r->t, &x, &y);
-    if (r->cursor_drawn && (x != r->cursor_x || y != r->cursor_y))
+    if (r->cursor_late || (r->cursor_drawn && (x != r->cursor_x || y != r->cursor_y)))
         vr_cursor_off(r);
     if (!(vt_modes(r->t) & VT_MODE_CURSOR_VISIBLE) || x >= vis_cols(r) || y >= vis_rows(r) || y < 0 || r->view)
         return;

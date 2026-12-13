@@ -2552,6 +2552,37 @@ static void a_planar_rect_keeps_every_draw_inside_it(int depth, int left, int re
     planar_depth = 0;
     planar_left = 0;
 }
+
+/* RA-15d (rig 3, owner 2026-12-13: "one blank row and one stale prompt row" in long output): vtwin_render takes
+ * the cursor off after the output is in the grid, so with a scroll still owed to the pixels; the cell's repaint
+ * then came from the wrong grid row. A burst flushed in parts as feed_lines does (render/vtwin.c), some lines
+ * shown before their newline, must end as a full redraw of the grid shows it. */
+static void a_burst_flushed_in_parts_leaves_no_blank_or_stale_row(int depth)
+{
+    int i, h;
+    planar_depth = depth;
+    open_term_in(0, VT_XTERM);
+    vt_feed(term, (const vt_u8 *)"\x1b[36mBOOT:\x1b[0m % sh t2\r\n", (long)strlen("\x1b[36mBOOT:\x1b[0m % sh t2\r\n"));
+    pass("");
+    for (i = 0; i < 20; i++) {
+        char buf[48];
+        snprintf(buf, sizeof(buf), "\x1b[3%dmrow %d\x1b[0m\r\n", 1 + i % 7, i);
+        if (2 * (vt_scroll_pending(term, &h) + 2) >= h && h > 0)
+            pass("");
+        vt_feed(term, (const vt_u8 *)buf, (long)strlen(buf) - 2);
+        if (i % 3 == 0)
+            pass(""); /* a render between two writes: the line shows before its newline scrolls it */
+        vt_feed(term, (const vt_u8 *)"\r\n", 2);
+    }
+    vt_feed(term, (const vt_u8 *)"\x1b[36mBOOT:\x1b[0m % ", (long)strlen("\x1b[36mBOOT:\x1b[0m % "));
+    pass("");
+    vr_cursor_off(&rn);
+    snapshot();
+    vr_redraw(&rn);
+    CHECK(same_as_snapshot());
+    close_term();
+    planar_depth = 0;
+}
 #endif
 
 /* A renderer after vr_free is inert: asked for its selection it has none,
@@ -3941,6 +3972,7 @@ int main(void)
     a_planar_rect_keeps_every_draw_inside_it(4, 16, 20);
     a_planar_rect_keeps_every_draw_inside_it(4, 0, 40);
     a_planar_rect_keeps_every_draw_inside_it(2, 24, 0);
+    a_burst_flushed_in_parts_leaves_no_blank_or_stale_row(4);
 #endif
     a_pasted_line_break_reaches_the_program_as_one_return();
     pen_matches_on_a_prepared_palette_are_the_bare_palettes_picks();

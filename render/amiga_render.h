@@ -186,6 +186,7 @@ typedef struct vr_render {
     WORD cursor_x, cursor_y;
     BYTE cursor_drawn;
     BYTE cursor_colorful;  /* the cursor cell was filled with the profile colour */
+    BYTE cursor_late;      /* taken off after the scroll the pixels still owe (vr_cursor_off) */
     BYTE cursor_hollow;    /* NS3.4: another pane of the window has the keys: a block cursor is its outline */
     UBYTE was_blank;      /* inside draw_rows: blank when it began (its blank runs need no fill) */
     struct vr_hc *hc;      /* HappyCursor (its port API, render/happycursor.h) draws this cursor: its message
