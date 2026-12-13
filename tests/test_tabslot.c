@@ -331,8 +331,24 @@ static void the_active_tab_differs_under_the_stock_and_the_flat_pen_map(void)
     fclose(f);
 }
 
+/* RA-15e: a border wish refused for tabs or the full screen is held and tried again when they are gone. */
+static void a_border_wish_waits_for_the_tabs_to_go(void)
+{
+    CHECK_INT(tabslot_border_held(0, 0, 2, 0), 1); /* two panes share the window */
+    CHECK_INT(tabslot_border_held(0, 0, 1, 2), 1); /* full screen */
+    CHECK_INT(tabslot_border_held(0, 0, 1, 0), 0);
+    CHECK_INT(tabslot_border_held(1, 0, 2, 0), 0); /* a tab: the window is its host's */
+    CHECK_INT(tabslot_border_held(0, 1, 1, 0), 0); /* someone else's window */
+    CHECK_INT(tabslot_border_due(0, 0), 0);
+    CHECK_INT(tabslot_border_due(BORDER_TRY, 1), 1);
+    CHECK_INT(tabslot_border_due(BORDER_HELD, 1), 0); /* still held: no retry, no second beep */
+    CHECK_INT(tabslot_border_due(BORDER_HELD, 0), 1); /* the last tab but one left */
+    CHECK_INT(tabslot_border_due(BORDER_HELD | BORDER_TRY, 1), 1); /* asked again while held */
+}
+
 void suite_tabslot(void)
 {
+    a_border_wish_waits_for_the_tabs_to_go();
     first_pane_leaves_after_split_cycles();
     every_pane_of_every_slot_is_counted();
     a_new_tab_is_a_slot_with_one_focused_pane();

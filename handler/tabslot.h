@@ -44,6 +44,24 @@ static int tabslot_all(const tab_slot *t, int n)
     return all;
 }
 
+/* The border wish (the handler's border_want) when the window cannot be reopened now. A window with two or more
+ * panes (its tabs draw into it) or on a full screen keeps the wish (BORDER_HELD) and takes the border when one pane
+ * is left or the full screen goes; before RA-15e the wish was dropped with a beep, so a Use in UP-Term Prefs left
+ * the border on for good while the file said off. A tab or someone else's window has no border of its own. */
+#define BORDER_TRY 1  /* screen_pending tries the reopen on its next pass */
+#define BORDER_HELD 2 /* refused: waits for the tabs or the full screen to go (with BORDER_TRY: asked again while held) */
+
+static int tabslot_border_held(int is_tab, int foreign, int panes, int own_screen)
+{
+    return !is_tab && !foreign && (panes >= 2 || own_screen == 2);
+}
+
+/* 1 when this pass tries the reopen: a new wish, or a held one that nothing holds any more */
+static int tabslot_border_due(int want, int held)
+{
+    return (want & BORDER_TRY) || (want == BORDER_HELD && !held);
+}
+
 /* Pane id k is drawn when its slot is shown: it exists, and no other pane is zoomed. */
 static int tabslot_shows(const tab_slot *t, int k)
 {

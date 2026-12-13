@@ -2939,7 +2939,8 @@ static void profile_switch(con *c, int k)
     c->border_on = !(c->wflags & WFLG_BORDERLESS); /* no window-border key: the window keeps what it has */
     c->title_on = !c->border_on && (c->wflags & WFLG_CLOSEGADGET); /* likewise its title bar */
     apply_profile(c);
-    c->border_want = !c->is_tab; /* the profile's border, live: screen_pending reopens only on a change */
+    if (!c->is_tab)
+        c->border_want |= BORDER_TRY; /* the profile's border, live: screen_pending reopens only on a change */
     if (!c->is_tab)
         sbar_apply(c); /* the profile's scroll bar, live (a tab's window is its host's) */
     font_live(c, oldname, oldsize);
@@ -3034,7 +3035,7 @@ static int menu_setting(con *c, LONG id, int on)
             c->border_on = on;
         else
             c->title_on = on;
-        c->border_want = 1; /* after the IDCMP loop has replied its messages (the window goes) */
+        c->border_want |= BORDER_TRY; /* after the IDCMP loop has replied its messages (the window goes) */
         break;
     case MENU_SET_BS_DEL: c->w.backspace_bs = 0; restyle = 1; break;
     case MENU_SET_BS_BS: c->w.backspace_bs = 1; restyle = 1; break;
@@ -3881,10 +3882,28 @@ static int border_switch(con *c)
 static void screen_pending(con *c)
 {
     int m = screenreq_take(&c->screen_want);
-    if (c->border_want) {
+    int panes = tabslot_all(c->slots, c->ntabs);
+    int held = tabslot_border_held(c->is_tab, c->foreign != 0, panes, c->own_screen);
+    if (tabslot_border_due(c->border_want, held)) {
+        int told = c->border_want & BORDER_HELD;
         c->border_want = 0;
-        if (!border_switch(c))
+        if (!border_switch(c)) {
             DisplayBeep(c->w.win ? c->w.win->WScreen : 0); /* tabs, full screen, or no window */
+            if (held)
+                c->border_want = BORDER_HELD; /* comes when one tab is left or the full screen goes */
+            if (c->w.win && !told && (c->is_tab || panes >= 2)) {
+                /* a beep alone left the frame on with no reason given (RA-15e) */
+                struct EasyStruct es;
+                es.es_StructSize = sizeof(es);
+                es.es_Flags = 0;
+                es.es_Title = (UBYTE *)"Window border";
+                es.es_TextFormat = (UBYTE *)(held ? "A window with tabs keeps its border and title bar.\n"
+                                                    "The change comes when one tab is left."
+                                                  : "A window with tabs keeps its border and title bar.");
+                es.es_GadgetFormat = (UBYTE *)"OK";
+                EasyRequest(c->w.win, &es, 0);
+            }
+        }
     }
     if (m != SCREENREQ_NONE) {
         if (!screen_switch(c, m))
@@ -5615,7 +5634,7 @@ static void setup_text(con *c, char *ans, int cap)
     const char *base = upconf_window_profile(c->conf, c->profile);
     slash_row rows[11];
     const char *pv;
-    char font[UC_MAX_VALUE], cop[64];
+    char font[UC_MAX_VALUE], cop[128];
     int n = 0;
     rows[n].name = "profile";
     rows[n].value = base ? base : "(none)";
@@ -5638,8 +5657,11 @@ static void setup_text(con *c, char *ans, int cap)
         copy_str(cop, "off: ", sizeof(cop));
         strncat(cop, ca_why_text(vr_copper_why(&c->w.r)), sizeof(cop) - strlen(cop) - 1);
         rows[n].value = cop;
-    } else
-        rows[n].value = "on";
+    } else {
+        copy_str(cop, "on, ", sizeof(cop));
+        vr_copper_state(&c->w.r, cop + 4, (int)sizeof(cop) - 4);
+        rows[n].value = cop;
+    }
     rows[n].source = "this window";
     n++;
     copy_str(font, c->w.fontname, sizeof(font));
