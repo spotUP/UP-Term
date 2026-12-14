@@ -38,7 +38,7 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   --os <30|31|314|32|321|322|35|39>: boot the owner's clean installed
                   Workbench of that version (paths.OS_IMAGES; own copy per rig,
                   --fresh copies it anew; the Kickstart goes with it)
-                  --screen <aga4|aga8|aga|aga256|rtg>: the Workbench screen mode from this start's first boot (as `rig.py aga8|aga|aga256|rtg`
+                  --screen <aga4|aga8|aga|aga256|aga256lace|rtg>: the Workbench screen mode from this start's first boot (as `rig.py aga8|aga|aga256|rtg`
                   without their reboot of a running rig; kept for later starts; rtg refused with --a500)
   rig.py aga8     Workbench on native AGA (PAL hires, 8 colours) from next boot
   rig.py aga      Workbench on native AGA (PAL hires, 16 colours) from next boot
@@ -173,8 +173,8 @@ if OS is not None and OS not in OS_NAMES:
 # and the reboot froze rig 30). It is written to RIG/screenmode.name before the clone, so later reboots keep it too.
 # Without it a start keeps the last choice. --a500 has no graphics card: rtg is refused there.
 SCREEN = sys.argv[sys.argv.index("--screen") + 1] if "--screen" in sys.argv[:-1] else None
-if SCREEN is not None and SCREEN not in ("aga4", "aga8", "aga", "aga256", "rtg"):
-    sys.exit("rig: --screen %s: one of aga4 aga8 aga aga256 rtg" % SCREEN)
+if SCREEN is not None and SCREEN not in ("aga4", "aga8", "aga", "aga256", "aga256lace", "rtg"):
+    sys.exit("rig: --screen %s: one of aga4 aga8 aga aga256 aga256lace rtg" % SCREEN)
 if SCREEN == "rtg" and "--a500" in sys.argv:
     sys.exit("rig: --screen rtg: the --a500 machine has no graphics card")
 FRESH = "--fresh" in sys.argv
@@ -1597,7 +1597,7 @@ def unimplemented_lines():
 # The Amiga picture each screen mode puts in the window, in Amiga pixels: the master sys.hdf's
 # ScreenMode prefs is uaegfx mode 0x5004xxxx (800x600, `rig.py rtg`); `rig.py aga|aga256` and the
 # --os images are PAL hires (640x256, line-doubled to 640x512 and cropped there by FS-UAE's zoom).
-SCREEN_SIZES = {"rtg": (800, 600), "aga4": (640, 512), "aga8": (640, 512), "aga": (640, 512), "aga256": (640, 512)}
+SCREEN_SIZES = {"rtg": (800, 600), "aga4": (640, 512), "aga8": (640, 512), "aga": (640, 512), "aga256": (640, 512), "aga256lace": (640, 512)}
 WINDOW_BUDGET = (1280, 1024)   # the window size the rigs opened at before integer scaling
 
 def window_size():
@@ -1689,6 +1689,7 @@ HOST_KEYS = [
 # aga4: depth 2 (--screen aga4 only), for 4-colour pixel checks (RA-3 2026-12-13).
 # aga8: depth 3, for checks that need a Workbench of 8 colours (Patina AA gate, S10 2026-12-01).
 SCREENMODE_PREFS = [("aga4", 0x00029000, 0x280, 0x100, 2), ("aga8", 0x00029000, 0x280, 0x100, 3), ("aga16", 0x00029000, 0x280, 0x100, 4), ("aga256", 0x00029000, 0x280, 0x100, 8),
+                    ("aga256lace", 0x00029004, 0x280, 0x200, 8),   # PAL hires laced 640x512x8 (RIG-LACE-MODE)
                     ("rtg", 0x50041303, 0xffff, 0xffff, 24), ("rtg360", 0x50041303, 0x280, 0x168, 24)]
 
 
@@ -3827,7 +3828,7 @@ def dopus():
 
 # the commands that talk to a running rig; start, setup and install bring VTC: to the build themselves, stop, status,
 # reboot, kit-restore, logwatch and watchdog send it nothing. Every other path to a rig (ami.py, the scripts) passes ami.req.
-GATED = ("dbg", "dbgbreak", "wasabi", "muforce", "aga8", "aga", "aga256", "rtg", "dopus")
+GATED = ("dbg", "dbgbreak", "wasabi", "muforce", "aga8", "aga", "aga256", "aga256lace", "rtg", "dopus")
 
 CLEAR_TRIES = 4
 GC_IDLE_SECONDS = 2 * 3600   # a rig folder idle this long, with no emulator on it and no start in progress, is stale
@@ -4157,7 +4158,7 @@ def main(argv):
     unknown one prints it to stderr (rc 2)."""
     cmds = {"setup": setup, "start": start, "stop": stop_command, "clear": clear, "gc": gc, "reboot": reboot, "install": install, "kit-restore": kit_restore,
             "status": status, "upterm-sync": upterm_sync_command, "logwatch": logwatch, "serialwatch": serialwatch, "muforce": muforce, "dbg": dbg, "dbgbreak": dbgbreak, "softreset": softreset, "watchdog": watchdog, "hold": hold, "wasabi": wasabi, "aga8": lambda: screenmode("aga8"), "aga": lambda: screenmode("aga"),
-            "aga256": lambda: screenmode("aga256"), "rtg": lambda: screenmode("rtg"), "dopus": dopus}
+            "aga256": lambda: screenmode("aga256"), "aga256lace": lambda: screenmode("aga256lace"), "rtg": lambda: screenmode("rtg"), "dopus": dopus}
     helps = ("--help", "-h", "help", "?")
     if len(argv) > 1 and (argv[1] in helps or (argv[1] in cmds and any(a in helps for a in argv[2:]))):
         print(__doc__)   # also `rig.py stop --help`: usage, never the command's side effect
