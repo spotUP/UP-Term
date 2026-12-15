@@ -46,6 +46,7 @@ def reboot(argv):
 
 with tempfile.TemporaryDirectory() as d:
     rig.START_ARGS = pathlib.Path(d) / "start.args"
+    rig.SCREENMODE_NAME = pathlib.Path(d) / "screenmode.name"   # never write the real build/rig
 
     # no start recorded (a rig started before this change): the default machine, as before
     check(reboot(["rig.py", "aga"]) == [], "no start.args: the reboot starts with no arguments")
