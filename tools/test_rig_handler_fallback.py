@@ -32,8 +32,9 @@ with tempfile.TemporaryDirectory() as t:
     (main / "build/amiga/vsh").write_bytes(b"mainvsh")
     (main / "build/amiga/UPConsole").write_bytes(b"mainam")
     (tree / "build/amiga/UPConsole").write_bytes(b"ownam")
-    old_root, old_main = rig.ROOT, rig.paths.MAIN_CHECKOUT
+    old_root, old_main, old_pin = rig.ROOT, rig.paths.MAIN_CHECKOUT, rig.pinned_patina
     rig.ROOT, rig.paths.MAIN_CHECKOUT = tree, main
+    rig.pinned_patina = lambda: {}   # the real pin build (present, stale or missing) must not add WARN lines here
     try:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -52,5 +53,5 @@ with tempfile.TemporaryDirectory() as t:
             got = rig.built_handler()
         check(got.resolve() == (tree / "build/amiga/vtcon-handler").resolve() and "vtcon-handler" not in out.getvalue() and "vsh" not in out.getvalue(), "own files: used, only the rest warned")
     finally:
-        rig.ROOT, rig.paths.MAIN_CHECKOUT = old_root, old_main
+        rig.ROOT, rig.paths.MAIN_CHECKOUT, rig.pinned_patina = old_root, old_main, old_pin
 sys.exit(1 if fails else 0)
