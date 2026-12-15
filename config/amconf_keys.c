@@ -13,6 +13,7 @@ const am_key *amconf_keys(void)
             const sd_setting *s = sd_patina_key(k);
             keys[k].name = s ? s->key : "";
             keys[k].def = s ? s->def : "";
+            keys[k].owner = s ? s->owner : AM_OWN_LOOK;
         }
         filled = 1;
     }

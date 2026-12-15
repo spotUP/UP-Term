@@ -323,7 +323,9 @@ typedef struct prefs_paths {
     const char *orig;     /* ENVARC: install: where the old file goes */
 } prefs_paths;
 extern const prefs_paths prefs_paths_upterm;  /* ENV:up-term/up-term, ENVARC:up-term/up-term */
-extern const prefs_paths prefs_paths_patina; /* ENV:Patina/prefs, ENVARC:Patina/prefs */
+extern const prefs_paths prefs_paths_patina; /* APP_ENV/prefs, APP_ENVARC/prefs (config/app_names.h) */
+extern const prefs_paths prefs_paths_look;   /* ENV:Patina/prefs: the look and shared amconf keys */
+extern const prefs_paths prefs_paths_wm;     /* ENV:Dovetail/prefs: the window manager amconf keys */
 /* What the Patina commodity watches for a live reload: the ENV: copies only. Every writer (prefs_save_at,
  * the Installer) writes ENVARC: first and ENV: after it, so ENV: changes last. Watching ENVARC: too made the
  * reload open ENV:Patina/prefs for reading just before the writer opened it for writing; the RAM handler

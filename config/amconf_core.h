@@ -44,9 +44,22 @@ enum {
     AM_NKEYS
 };
 
+/* Who owns a key (settings_def.c, the owner field of each Patina row), and so which file holds it:
+ * look and shared keys live in prefs_paths_look (ENVARC:Patina/prefs), WM keys in prefs_paths_wm
+ * (ENVARC:Dovetail/prefs). Shared keys have no copy: the WM reads them from the look file. */
+enum { AM_OWN_LOOK = 1, AM_OWN_WM = 2, AM_OWN_SHARED = 4 };
+#define AM_OWN_ALL (AM_OWN_LOOK | AM_OWN_WM | AM_OWN_SHARED)
+/* The keys this program writes: a save leaves every other key, in either file, as it stands.
+ * Set on the compiler line (Patina: -DAMCONF_OWN=5, look and shared); UP-Term and Dovetail write all. */
+#ifndef AMCONF_OWN
+#define AMCONF_OWN AM_OWN_ALL
+#endif
+extern int amconf_own; /* AMCONF_OWN; the host tests change it */
+
 typedef struct am_key {
     const char *name;
     const char *def; /* the value of an absent key; a key at its default is not written */
+    int owner;       /* AM_OWN_* */
 } am_key;
 /* The keys, in AM_* order, read from the settings table (prefs/settings_def.c) on the first use: the table
  * is the one place a key's name and default are written. am_keys[k] reads as an array. */
@@ -67,6 +80,11 @@ int amconf_legacy(const char *upterm_buf, long len, am_prefs *out);
 /* the file text for p: a header line, then the keys that differ from their defaults. Length (no NUL), -1
  * when cap is too small */
 long amconf_serialize(const am_prefs *p, char *buf, long cap);
+/* The file text for p merged into old (old_len < 0: no file yet, a header line starts it): only the keys whose
+ * owner is in own change, each where it stands (set, or removed at its default); every other key, comment
+ * and profile of old is written back as read (prefs_stage's rule). Length, -1 when cap is too small or old
+ * did not fit the parse table (a save would lose what did not fit). */
+long amconf_merge(const am_prefs *p, int own, const char *hdr, const char *old, long old_len, char *buf, long cap);
 /* the enumerated keys as UC_ICONS_* and UC_MENU_*, by the shared readers */
 int amconf_icons(const am_prefs *p);
 int amconf_style(const am_prefs *p);
@@ -133,10 +151,15 @@ typedef struct amconf_io {
 
 /* where the values came from */
 enum { AMCONF_DEFAULTS = -1, AMCONF_ENV, AMCONF_ENVARC, AMCONF_LEGACY_ENV, AMCONF_LEGACY_ENVARC };
-/* ENV:Patina/prefs, else ENVARC:Patina/prefs, else the UP-Term file (ENV: then ENVARC:); the source taken */
+/* Each key from its home file: the look and shared keys from ENV:Patina/prefs, else ENVARC:Patina/prefs; the
+ * WM keys from ENV:Dovetail/prefs, else ENVARC:, else (no WM file yet, before the split) the look file; with
+ * neither file, the UP-Term file (ENV: then ENVARC:). The source taken: the look file's, else the WM file's. */
 int amconf_load_with(const amconf_io *io, am_prefs *out);
 
-/* Save p to ENVARC: then ENV: (keep 0: ENV: only, "Use"). A prefs_save_at result; *failed the target. */
+/* Save p to ENVARC: then ENV: (keep 0: ENV: only, "Use"), each key the program owns (amconf_own) merged
+ * into its home file. The WM file is not made while its keys still equal the values read from the look file
+ * (Dovetail's first start copies the old drawer only when ENVARC:Dovetail is absent). A prefs_save_at
+ * result; *failed the target. */
 int amconf_save_with(const amconf_io *io, const am_prefs *p, int keep, int *failed);
 
 /* The Prefs editor's save of its Patina page: the six fields over *cur (the keys the page does not show stay as

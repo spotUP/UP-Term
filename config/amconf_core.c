@@ -1,5 +1,6 @@
 /* amconf_core (see amconf_core.h). */
 #include <stdlib.h>
+#include "app_names.h"
 #include <string.h>
 #include "amconf_core.h"
 #include "render/desk_core.h"
@@ -17,17 +18,26 @@ void amconf_defaults(am_prefs *out)
         strcpy(out->val[k], am_keys[k].def);
 }
 
-int amconf_parse(const char *buf, long len, am_prefs *out)
+int amconf_own = AMCONF_OWN;
+
+/* the keys whose owner is in own, from text already parsed into g_conf */
+static void take_keys(am_prefs *out, int own)
 {
     int k;
+    for (k = 0; k < AM_NKEYS; k++)
+        if (am_keys[k].owner & own) {
+            const char *v = upconf_str(&g_conf, "default", am_keys[k].name, am_keys[k].def);
+            strncpy(out->val[k], v, UC_MAX_VALUE - 1);
+            out->val[k][UC_MAX_VALUE - 1] = 0;
+        }
+}
+
+int amconf_parse(const char *buf, long len, am_prefs *out)
+{
     amconf_defaults(out);
     upconf_clear(&g_conf);
     upconf_parse(&g_conf, buf, len);
-    for (k = 0; k < AM_NKEYS; k++) {
-        const char *v = upconf_str(&g_conf, "default", am_keys[k].name, am_keys[k].def);
-        strncpy(out->val[k], v, UC_MAX_VALUE - 1);
-        out->val[k][UC_MAX_VALUE - 1] = 0;
-    }
+    take_keys(out, AM_OWN_ALL);
     return 1;
 }
 
@@ -36,20 +46,37 @@ int amconf_legacy(const char *upterm_buf, long len, am_prefs *out)
     return amconf_parse(upterm_buf, len, out);
 }
 
-long amconf_serialize(const am_prefs *p, char *buf, long cap)
+#define AM_HDR(name) "; " name " preferences. Written by the " name " preferences window (Exchange: Show Interface).\n"
+
+long amconf_merge(const am_prefs *p, int own, const char *hdr, const char *old, long old_len, char *buf, long cap)
 {
-    static const char hdr[] = "; Patina preferences. Written by the Patina preferences window (Exchange: Show Interface).\n";
-    long n = (long)sizeof hdr - 1, body;
+    long n = 0, body;
     int k;
     upconf_clear(&g_conf);
+    if (old_len >= 0) {
+        upconf_parse(&g_conf, old, old_len);
+        if (g_conf.overflow)
+            return -1;
+    } else {
+        n = (long)strlen(hdr);
+        if (n >= cap)
+            return -1;
+        memcpy(buf, hdr, (size_t)n);
+    }
     for (k = 0; k < AM_NKEYS; k++)
-        if (strcmp(p->val[k], am_keys[k].def) != 0)
-            upconf_set(&g_conf, "default", am_keys[k].name, p->val[k]);
-    if (n >= cap)
-        return -1;
-    memcpy(buf, hdr, (size_t)n);
+        if (am_keys[k].owner & own) {
+            if (strcmp(p->val[k], am_keys[k].def) != 0)
+                upconf_set(&g_conf, "default", am_keys[k].name, p->val[k]);
+            else
+                upconf_del(&g_conf, "default", am_keys[k].name);
+        }
     body = upconf_save(&g_conf, buf + n, cap - n);
     return body < 0 ? -1 : n + body;
+}
+
+long amconf_serialize(const am_prefs *p, char *buf, long cap)
+{
+    return amconf_merge(p, AM_OWN_ALL, AM_HDR(APP_NAME), 0, -1, buf, cap);
 }
 
 void amconf_to_fields(const am_prefs *p, prefs_fields *f)
@@ -234,25 +261,42 @@ int amconf_need_migrate(int envarc_new_exists)
     return !envarc_new_exists;
 }
 
-static int read_into(const amconf_io *io, const char *path, am_prefs *out)
+/* the text of the first of ENV:, ENVARC: in paths, into g_buf; its length, -1 for neither. *t the one read. */
+static long read_first(const amconf_io *io, const prefs_paths *paths, int *t)
 {
-    long n = io->read(io->fs->ctx, path, g_buf, (long)sizeof g_buf);
+    for (*t = PREFS_T_ENV; *t <= PREFS_T_ENVARC; (*t)++) {
+        long n = io->read(io->fs->ctx, paths->path[*t], g_buf, (long)sizeof g_buf);
+        if (n >= 0)
+            return n;
+    }
+    return -1;
+}
+
+static int read_keys(const amconf_io *io, const prefs_paths *paths, am_prefs *out, int own)
+{
+    int t;
+    long n = read_first(io, paths, &t);
     if (n < 0)
-        return 0;
-    amconf_parse(g_buf, n, out);
-    return 1;
+        return -1;
+    upconf_clear(&g_conf);
+    upconf_parse(&g_conf, g_buf, n);
+    take_keys(out, own);
+    return t;
 }
 
 int amconf_load_with(const amconf_io *io, am_prefs *out)
 {
-    int t;
+    int look, wm;
     amconf_defaults(out);
-    for (t = PREFS_T_ENV; t <= PREFS_T_ENVARC; t++)
-        if (read_into(io, prefs_paths_patina.path[t], out))
-            return t == PREFS_T_ENV ? AMCONF_ENV : AMCONF_ENVARC;
-    for (t = PREFS_T_ENV; t <= PREFS_T_ENVARC; t++)
-        if (read_into(io, prefs_paths_upterm.path[t], out))
-            return t == PREFS_T_ENV ? AMCONF_LEGACY_ENV : AMCONF_LEGACY_ENVARC;
+    look = read_keys(io, &prefs_paths_look, out, AM_OWN_LOOK | AM_OWN_SHARED);
+    wm = read_keys(io, &prefs_paths_wm, out, AM_OWN_WM);
+    if (wm < 0 && look >= 0)
+        read_keys(io, &prefs_paths_look, out, AM_OWN_WM); /* before the split the WM keys were in the look file */
+    if (look >= 0 || wm >= 0)
+        return (look >= 0 ? look : wm) == PREFS_T_ENV ? AMCONF_ENV : AMCONF_ENVARC;
+    wm = read_keys(io, &prefs_paths_upterm, out, AM_OWN_ALL);
+    if (wm >= 0)
+        return wm == PREFS_T_ENV ? AMCONF_LEGACY_ENV : AMCONF_LEGACY_ENVARC;
     return AMCONF_DEFAULTS;
 }
 
@@ -278,15 +322,50 @@ void amconf_return_with(const amconf_io *io, am_prefs *p)
         free(p);
 }
 
+/* no WM file yet, and p's WM keys are still what the load took from the look file (or the UP-Term file) */
+static int wm_unchanged(const amconf_io *io, const am_prefs *p)
+{
+    static am_prefs was; /* off the stack: small Amiga stacks */
+    int k;
+    amconf_defaults(&was);
+    if (read_keys(io, &prefs_paths_look, &was, AM_OWN_WM) < 0)
+        read_keys(io, &prefs_paths_upterm, &was, AM_OWN_WM);
+    for (k = 0; k < AM_NKEYS; k++)
+        if ((am_keys[k].owner & AM_OWN_WM) && strcmp(p->val[k], was.val[k]) != 0)
+            return 0;
+    return 1;
+}
+
 int amconf_save_with(const amconf_io *io, const am_prefs *p, int keep, int *failed)
 {
     static char out[UC_MAX_FILE];
-    long n = amconf_serialize(p, out, (long)sizeof out);
-    if (n < 0) {
-        *failed = PREFS_T_ENV;
-        return PREFS_INSTALL_WRITE;
+    static const struct {
+        const prefs_paths *paths;
+        int owners;
+        const char *hdr;
+    } files[2] = {
+        { &prefs_paths_look, AM_OWN_LOOK | AM_OWN_SHARED, AM_HDR(APP_LOOK_DIR) },
+        { &prefs_paths_wm, AM_OWN_WM, AM_HDR(APP_WM_DIR) }
+    };
+    int f, t, r;
+    for (f = 0; f < 2; f++) {
+        int own = amconf_own & files[f].owners;
+        long old, n;
+        if (!own)
+            continue;
+        old = read_first(io, files[f].paths, &t);
+        if (old < 0 && files[f].paths == &prefs_paths_wm && wm_unchanged(io, p))
+            continue;
+        n = amconf_merge(p, own, files[f].hdr, g_buf, old, out, (long)sizeof out);
+        if (n < 0) {
+            *failed = PREFS_T_ENV;
+            return PREFS_INSTALL_WRITE;
+        }
+        r = prefs_save_at(io->fs, io->dir, files[f].paths, out, n, keep, failed);
+        if (r != PREFS_INSTALL_OK)
+            return r;
     }
-    return prefs_save_at(io->fs, io->dir, &prefs_paths_patina, out, n, keep, failed);
+    return PREFS_INSTALL_OK;
 }
 
 int amconf_save_fields_with(const amconf_io *io, am_prefs *cur, int *src, const prefs_fields *f, int keep, int *failed)
@@ -314,7 +393,7 @@ int amconf_migrate_with(const amconf_io *io)
 {
     am_prefs *p;
     int failed, r;
-    if (!amconf_need_migrate(io->fs->exists(io->fs->ctx, prefs_paths_patina.path[PREFS_T_ENVARC])))
+    if (!amconf_need_migrate(io->fs->exists(io->fs->ctx, prefs_paths_look.path[PREFS_T_ENVARC])))
         return AMCONF_MIG_NONE;
     p = amconf_borrow_with(io); /* nothing of the new name exists yet: the legacy keys, or the defaults */
     r = amconf_save_with(io, p, 1, &failed);

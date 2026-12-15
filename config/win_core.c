@@ -1,5 +1,6 @@
 /* The pure part of the win: kind (win_core.h). */
 #include <string.h>
+#include "app_names.h"
 #include "win_core.h"
 
 static int word(const char *w, int n, const char *const *names, const win_arg *vals, win_arg *out)
@@ -191,7 +192,7 @@ void win_usable(const win_screen *s, win_box *b)
 
 int win_is_patina(const char *title)
 {
-    return title && (!strcmp(title, "Patina") || !strcmp(title, "Patina bar"));
+    return title && (!strcmp(title, APP_NAME) || !strcmp(title, APP_NAME " bar"));
 }
 
 int desk_window_foreign(int backdrop, int wbench, const char *title)

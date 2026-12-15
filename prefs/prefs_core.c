@@ -1,5 +1,6 @@
 /* prefs_core: the Prefs editor's model (see prefs_core.h). No OS calls. */
 #include <string.h>
+#include "../config/app_names.h"
 
 #include "prefs_core.h"
 #include "settings_def.h"
@@ -814,14 +815,30 @@ const prefs_paths prefs_paths_upterm = {
 };
 
 const prefs_paths prefs_paths_patina = {
-    { "ENV:Patina", "ENVARC:Patina" },
-    { "ENV:Patina/prefs", "ENVARC:Patina/prefs" },
-    "ENVARC:Patina/prefs.new",
-    "ENVARC:Patina/prefs.orig"
+    { APP_ENV, APP_ENVARC },
+    { APP_ENV "/prefs", APP_ENVARC "/prefs" },
+    APP_ENVARC "/prefs.new",
+    APP_ENVARC "/prefs.orig"
+};
+
+/* The two homes of the amconf keys (config/app_names.h): the look file holds the look and shared keys, the
+ * WM file the window manager's own. Fixed names, whatever APP_ENV_DIR the vendoring product sets. */
+const prefs_paths prefs_paths_look = {
+    { APP_LOOK_ENV, APP_LOOK_ENVARC },
+    { APP_LOOK_ENV "/prefs", APP_LOOK_ENVARC "/prefs" },
+    APP_LOOK_ENVARC "/prefs.new",
+    APP_LOOK_ENVARC "/prefs.orig"
+};
+
+const prefs_paths prefs_paths_wm = {
+    { APP_WM_ENV, APP_WM_ENVARC },
+    { APP_WM_ENV "/prefs", APP_WM_ENVARC "/prefs" },
+    APP_WM_ENVARC "/prefs.new",
+    APP_WM_ENVARC "/prefs.orig"
 };
 
 const char *const prefs_notify_patina[PREFS_NNOTIFY_PATINA] = {
-    "ENV:up-term/keymap", "ENV:up-term/keymap.user", "ENV:Patina/prefs" /* prefs_paths_patina.path[PREFS_T_ENV] */
+    "ENV:up-term/keymap", "ENV:up-term/keymap.user", APP_ENV "/prefs" /* prefs_paths_patina.path[PREFS_T_ENV] */
 };
 
 int prefs_install_target_at(const prefs_fs *fs, const prefs_paths *p, int t, const char *buf, long len)

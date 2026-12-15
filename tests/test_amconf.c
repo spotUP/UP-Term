@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../config/amconf_core.h"
+#include "../config/app_names.h"
 #include "../prefs/settings_def.h"
 #include "../prefs/prefs_ui.h"
 #include "harness.h"
@@ -750,6 +751,83 @@ static void test_prefs_term_theme(void)
     CHECK_STR(mf_get(&m, UP), before);                                  /* profile untouched */
 }
 
+/* PREFS-SPLIT: a save merges into the file it finds; keys of no program, comments and other profiles stay */
+static void test_amconf_save_keeps_unknown_keys(void)
+{
+    memfs m;
+    prefs_fs fs;
+    amconf_io io = io_of(&m, &fs);
+    am_prefs p;
+    int failed;
+    mf_put(&m, AP, "; my note\n[profile default]\nfuture-key = 7\nmenu-style = text\n[profile other]\nx = 1\n");
+    amconf_load_with(&io, &p);
+    strcpy(p.val[AM_STYLE], "graphical"); /* back to its default: the row goes */
+    strcpy(p.val[AM_FLATSIZE], "thin");
+    CHECK_INT(amconf_save_with(&io, &p, 1, &failed), PREFS_INSTALL_OK);
+    CHECK(strstr(mf_get(&m, AP), "; my note") != 0);
+    CHECK(strstr(mf_get(&m, AP), "future-key = 7") != 0);
+    CHECK(strstr(mf_get(&m, AP), "[profile other]") != 0);
+    CHECK(strstr(mf_get(&m, AP), "menu-style") == 0);
+    CHECK(strstr(mf_get(&m, AP), "flat-border-size = thin") != 0);
+    CHECK(strstr(mf_get(&m, EP), "future-key = 7") != 0);
+}
+
+/* PREFS-SPLIT: each key from its home file. The WM keys come from ENV(ARC):Dovetail/prefs; the look file's copy
+ * is read only while no WM file exists (before the split); a look key in the WM file is never read. */
+static void test_amconf_keys_load_from_their_file(void)
+{
+    memfs m;
+    prefs_fs fs;
+    amconf_io io = io_of(&m, &fs);
+    am_prefs p;
+    CHECK_INT(am_keys[AM_TILEGAP].owner, AM_OWN_WM);
+    CHECK_INT(am_keys[AM_SHOTDIR].owner, AM_OWN_WM);
+    CHECK_INT(am_keys[AM_MUSIC].owner, AM_OWN_SHARED);
+    CHECK_INT(am_keys[AM_FONT].owner, AM_OWN_SHARED);
+    CHECK_INT(am_keys[AM_FLAT].owner, AM_OWN_LOOK);
+    mf_put(&m, AP, "tile-gap = 9\nflat-border-size = thin\n");
+    CHECK_INT(amconf_load_with(&io, &p), AMCONF_ENVARC);
+    CHECK_STR(p.val[AM_TILEGAP], "9"); /* no WM file yet: the old home */
+    mf_put(&m, APP_WM_ENVARC "/prefs", "tile-layout = master-stack\nflat-border-size = stock\n");
+    CHECK_INT(amconf_load_with(&io, &p), AMCONF_ENVARC);
+    CHECK_STR(p.val[AM_TILEGAP], "4"); /* the WM file exists: the stray copy is ignored */
+    CHECK_STR(p.val[AM_TILELAYOUT], "master-stack");
+    CHECK_STR(p.val[AM_FLATSIZE], "thin"); /* a look key in the WM file is ignored */
+}
+
+/* PREFS-SPLIT: UP-Term Prefs (all owners) saves the WM keys to ENV(ARC):Dovetail/prefs and the rest to Patina's
+ * file; the WM file is not made while its keys are unchanged (Dovetail's first start copies the old drawer only
+ * when ENVARC:Dovetail is absent). A look-only program (AMCONF_OWN 5) leaves the WM file alone. */
+static void test_amconf_wm_keys_save_to_dovetail(void)
+{
+    memfs m;
+    prefs_fs fs;
+    amconf_io io = io_of(&m, &fs);
+    am_prefs p;
+    int failed, own = amconf_own; /* Patina builds AMCONF_OWN 5; this test drives UP-Term Prefs (all) */
+    amconf_own = AM_OWN_ALL;
+    mf_put(&m, AP, "tile-gap = 9\n");
+    amconf_load_with(&io, &p);
+    strcpy(p.val[AM_MUSIC], "Mod");
+    CHECK_INT(amconf_save_with(&io, &p, 1, &failed), PREFS_INSTALL_OK);
+    CHECK_STR(mf_get(&m, APP_WM_ENVARC "/prefs"), "<absent>");
+    CHECK(strstr(mf_get(&m, AP), "patina-music-drawers = Mod") != 0);
+    strcpy(p.val[AM_TILEGAP], "12");
+    amconf_own = AM_OWN_LOOK | AM_OWN_SHARED;
+    CHECK_INT(amconf_save_with(&io, &p, 1, &failed), PREFS_INSTALL_OK);
+    CHECK_STR(mf_get(&m, APP_WM_ENVARC "/prefs"), "<absent>");
+    amconf_own = AM_OWN_ALL;
+    CHECK_INT(amconf_save_with(&io, &p, 1, &failed), PREFS_INSTALL_OK);
+    CHECK(strstr(mf_get(&m, APP_WM_ENVARC "/prefs"), "tile-gap = 12") != 0);
+    CHECK(strstr(mf_get(&m, APP_WM_ENV "/prefs"), "tile-gap = 12") != 0);
+    CHECK(strstr(mf_get(&m, APP_WM_ENVARC "/prefs"), "patina-music-drawers") == 0);
+    CHECK(strstr(mf_get(&m, AP), "patina-music-drawers = Mod") != 0);
+    amconf_load_with(&io, &p);
+    CHECK_STR(p.val[AM_TILEGAP], "12");
+    CHECK_STR(p.val[AM_MUSIC], "Mod");
+    amconf_own = own;
+}
+
 void suite_amconf(void)
 {
     test_amconf_parse_defaults();
@@ -780,4 +858,7 @@ void suite_amconf(void)
     test_amconf_flatpriv_key();
     test_amconf_old_flat_glyph_style_ignored();
     test_prefs_term_theme();
+    test_amconf_save_keeps_unknown_keys();
+    test_amconf_keys_load_from_their_file();
+    test_amconf_wm_keys_save_to_dovetail();
 }

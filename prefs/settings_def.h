@@ -96,6 +96,7 @@ typedef struct sd_setting {
     int aux, aux2;          /* its other controls (hex field, "No scrollback", "Inverse"), else 0 */
     int count;              /* 1; 16 for the palette: gadget + i and aux + i */
     size_t off2;            /* key2's char array of size bytes in prefs_fields (screen-depth), else 0 */
+    int owner;              /* SD_PATINA: AM_OWN_* (whose file the key lives in, who writes it); else 0 */
 } sd_setting;
 
 extern const sd_setting sd_settings[SDI_COUNT];
