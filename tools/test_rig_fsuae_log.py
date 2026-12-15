@@ -71,11 +71,19 @@ with tempfile.TemporaryDirectory() as d:
     saved = (paths.FSUAE_LOG_DIR, paths.FSUAE_LOG_MAX, paths.FSUAE, rig.SERIAL, rig.LOGWATCH_EVERY, rig.mine,
              rig.setup_config_only, rig.status, rig.boot_assigns_missing, rig.guard_shell_startup, rig.M060,
              rig.subprocess.Popen, rig.RIG, rig.time.sleep)
+    # every rig.py path under the rig dir (start.args, screenmode.name, owner.json...) moves into d: never write the real build/rig
+    rig_root = rig.RIG
+    saved_rig_paths = {(m, n): v for m in (rig, paths) for n, v in vars(m).items()
+                       if isinstance(v, pathlib.PurePath) and v.is_relative_to(rig_root)}
+    for (m, n), v in saved_rig_paths.items():
+        setattr(m, n, d / v.relative_to(rig_root))
     paths.FSUAE_LOG_DIR, paths.FSUAE_LOG_MAX = d / "logs", 1000
     rig.SERIAL, rig.LOGWATCH_EVERY, rig.RIG = d / "serial.log", 0, d
     (d / "logs").mkdir()
     # rig start refuses a rig dir with no system disk (40b38d5c)
-    (d / "sys.hdf").write_bytes(b"")
+    (d / "sys.hdf").write_bytes(b"x")
+    # setup_config_only is stubbed: start() still wants a config naming a present boot device
+    rig.CFG.write_text("hard_drive_0 = %s\n" % (d / "sys.hdf"))
     (d / "logs" / "fs-uae.log.txt").write_bytes(b"L" * 100000)
     rig.SERIAL.write_bytes(b"S" * 100000)
     ticks = iter([["fs-uae running"], ["fs-uae running"], []])
@@ -98,7 +106,7 @@ with tempfile.TemporaryDirectory() as d:
     host_steps = {"guard_stale_base": lambda *a, **k: None, "refuse_port_clash": lambda *a, **k: None,
                   "gc": lambda *a, **k: [], "go_assigns_done": lambda text: True,
                   "start_watchdog": lambda *a, **k: None, "session_pid": lambda: None,
-                  "guard_upterm_assign": lambda *a, **k: None}
+                  "guard_upterm_assign": lambda *a, **k: None, "coreaudio_answers": lambda: True}
     # after the boot, start asks the live wasabid for a guru (warn_guru): no wasabid runs here
     saved_guru = rig.rigwasabi.warn_guru
     rig.rigwasabi.warn_guru = lambda *a, **k: None
@@ -124,6 +132,8 @@ with tempfile.TemporaryDirectory() as d:
     (paths.FSUAE_LOG_DIR, paths.FSUAE_LOG_MAX, paths.FSUAE, rig.SERIAL, rig.LOGWATCH_EVERY, rig.mine,
      rig.setup_config_only, rig.status, rig.boot_assigns_missing, rig.guard_shell_startup, rig.M060,
      rig.subprocess.Popen, rig.RIG, rig.time.sleep) = saved
+    for (m, n), v in saved_rig_paths.items():
+        setattr(m, n, v)
 
 print("rig_fsuae_log:", "FAIL (%d)" % fails if fails else "ok")
 sys.exit(1 if fails else 0)
