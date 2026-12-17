@@ -300,12 +300,16 @@ def r_right_enters():
     time.sleep(1)
     rc, out = c.run('GetEnv PATINA_ROWS')
     still = out.strip().split('|') if rc == 0 and out.strip() else term   # unchanged level: no rows published
-    x9_leave()
+    # Esc only while the menu shows, not x9_leave's fixed 4: this level is 2 deep (no filter), so the 4th Esc reached the
+    # vsh host, whose line editor takes Esc as a Meta prefix (handler/lineedit.c le_key) and ate the "C" of tabstate's
+    # "C:UPTerm state": no counters, km-hits read 0 (rig 4 2026-12-18: km-hits -4)
+    left = close_text_menu(settle=0.5)
     ami.click_px(100, 100)                     # the vsh host takes the focus back before tabstate types into it
     time.sleep(1)
     hits = km_hits() - before
-    ok = ok and term == ['Theme', 'Font', 'Background'] and still == term and hits == 0
-    return ok, 'Right on Style: rows %s; Right on Terminal: rows %s; Right on Theme: rows %s, km-hits %+d (0 expected)' % (style, term, still, hits)
+    ok = ok and term == ['Theme', 'Font', 'Background'] and still == term and hits == 0 and not left
+    return ok, 'Right on Style: rows %s; Right on Terminal: rows %s; Right on Theme: rows %s, km-hits %+d (0 expected)%s' % (
+        style, term, still, hits, '; ' + left if left else '')
 
 
 def r_enter_th():
