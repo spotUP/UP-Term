@@ -93,6 +93,7 @@ TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.
 # ONLY=menu_rig_dopus_absent the patina_menu_rig dopus_absent row starts the commodity before the root menu (tests/test_menu_rig_dopus_absent_commodity.py)
 # ONLY=menu_rig_dopus_quit the dopus_quit row starts DOpus again with C:LoadWB at its end, also on a raise (tests/test_menu_rig_dopus_quit_restore.py)
 # ONLY=rig_only_list `--only a,b` in the patina rig scripts runs those rows; an unknown row exits naming it (tests/test_rig_only_list.py)
+# ONLY=menu_rig_leftover a menu rig row that leaves the text menu open, up to Style > Terminal with a filter, is closed, else the row fails (tests/test_patina_menu_rig_textmenu_leftover.py)
 # ONLY=rig_dopus_startup_page rig.py dopus answers the Installer's Modify Startup-Sequence page with S:Startup-Sequence, not the BOOTX wrapper (tests/test_rig_dopus_startup_page.py)
 # ONLY=rig_dopus_purpose rig.py dopus --purpose reaches the install rig's window title (tests/test_rig_dopus_purpose.py)
 # ONLY=rig_dopus_own_screen rig.py dopus --own-screen writes the DOpus environment that opens DOpus on its own screen (tests/test_rig_dopus_own_screen.py)
@@ -213,7 +214,7 @@ TEST_ONLY_NAMES := $(shell grep -o '"$$(ONLY)" = [a-z_0-9]*' $(firstword $(MAKEF
 TEST_PY ?= python3.14
 # ONLY= rows that run python3 on files alone: no C binary below is built or run for them (a worktree without the vendor NDK
 # cannot build render_host, and pkg_rows needs none). Add a name only after checking its script starts no $(BUILD) binary.
-TEST_PY_ONLY := patina_upcore lha_prestart dist_name_len icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr rig_warn_stale_build rig_softreset
+TEST_PY_ONLY := patina_upcore lha_prestart dist_name_len icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr rig_warn_stale_build rig_softreset menu_rig_leftover
 TEST_BINS := $(BUILD)/vttest_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host $(BUILD)/ca_host $(BUILD)/cband_host
 # the icon rows import fontTools: they run in the repo .venv like the icon generators (VENV_PY, below)
 test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
@@ -286,6 +287,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_absent ]; then $(TEST_PY) tests/test_menu_rig_dopus_absent_commodity.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_quit ]; then $(TEST_PY) tests/test_menu_rig_dopus_quit_restore.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_only_list ]; then $(TEST_PY) tests/test_rig_only_list.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_leftover ]; then $(TEST_PY) tests/test_patina_menu_rig_textmenu_leftover.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = menu_rig_dopus_screen ]; then $(TEST_PY) tests/test_menu_rig_dopus_screen.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_own_screen ]; then $(TEST_PY) tests/test_rig_dopus_own_screen.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_dopus_script_os32 ]; then $(TEST_PY) tests/test_rig_dopus_script_os32.py; fi

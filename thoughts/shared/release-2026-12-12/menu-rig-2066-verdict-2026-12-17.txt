@@ -1,0 +1,11 @@
+ok start: commodity started
+ok rows_no_terminal: no UP-Term window: drawn root rows ['Apps', 'Dopus', 'Settings', 'Agents', 'Network', 'Style', 'Capture', 'Window', 'Screens', 'Learn', 'System', 'Install', 'Packages', 'Trigger', 'Help', 'Quit Patina', 'Demos', 'Music'] (menu up True)
+ok rows_over_terminal: over an UP-Term window: drawn root rows ['Apps', 'Dopus', 'Settings', 'Agents', 'Network', 'Style', 'Capture', 'Window', 'Screens', 'Learn', 'System', 'Install', 'Packages', 'Trigger', 'Help', 'Quit Patina', 'Demos', 'Music'] (menu up True)
+ok open_timing: menu open 1.13 s -> /Users/spot/Code/UP-Term/build/rig-reports/rig4/patina/menu-timing.txt
+ok type_th: filter "th" leaves Theme in the list
+ok esc_up: Esc clears the filter, Esc twice goes up to the root (Style listed: True), Esc at the root leaves (menu windows left: 0)
+ok enter_slash: theme requester shown: True; handler km-hits +1 (exactly 1 expected)
+ok viewer_rows: dist/keymap has 109 [bind] rows; viewer printed 109 distinct rows while scrolling
+ok drill_redraw: Style rows ['Theme', 'Font', 'Background']; after "th" ['Theme']
+ok enter_th: filter "th", Enter: theme requester shown: True; km-hits +1 (1 expected)
+patina_menu_rig: passed 10 of 10

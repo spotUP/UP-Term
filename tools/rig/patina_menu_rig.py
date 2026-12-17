@@ -148,28 +148,42 @@ def into_style():
     x9_level('Terminal')
 
 
-def r_type_th():
-    # esc_up continues from the filtered Style level this row leaves; on a fresh rig no earlier row opened the menu
+def type_th():
+    # the text menu at Style > Terminal with the filter "th"; False when the menu did not open
     ensure_terminal()
     if 'Filter' not in screen_text() and not x9_open_menu():
-        return False, 'text menu did not open'
+        return False
     into_style()
     for k in 't', 'h':
         ami.key(RAW[k])
         time.sleep(0.4)
+    return True
+
+
+def r_type_th():
+    # every row leaves the menu closed (run_row's close_text_menu fails a leftover), so esc_up drills on its own
+    if not type_th():
+        return False, 'text menu did not open'
     s = screen_text()
+    x9_leave()
     return 'Filter: th' in s and 'Theme' in s, 'filter "th" leaves Theme in the list'
 
 
 def r_esc_up():
-    ami.key(RAW['esc'])           # clears the filter
+    import patina_gui_rig as g
+    if not type_th():
+        return False, 'text menu did not open'
+    for _ in range(2):            # clears the filter, then Terminal back up to Style
+        ami.key(RAW['esc'])
+        time.sleep(0.5)
+    c.run('Delete >NIL: ENV:PATINA_ROWS QUIET')   # the root's rebuild publishes its rows
+    ami.key(RAW['esc'])           # Style back up to the root
     time.sleep(0.5)
-    ami.key(RAW['esc'])           # in Style: back up to the root
-    time.sleep(0.5)
-    up = 'Style' in screen_text()
+    up = 'Style' in g.rows_now()
     ami.key(RAW['esc'])           # at the root: leaves the menu
     time.sleep(0.8)
-    return up and 'Filter' not in screen_text(), 'Esc clears the filter, Esc goes up to the root (Style listed: %s), Esc at the root leaves' % up
+    left = text_menu_windows(None)
+    return up and not left, 'Esc clears the filter, Esc twice goes up to the root (Style listed: %s), Esc at the root leaves (menu windows left: %d)' % (up, len(left))
 
 
 def r_enter_slash():
@@ -2301,7 +2315,7 @@ def close_text_menu(windows=None, key=None, settle=1.0):
     """Esc the text quick menu a row left open, then check no untitled 296x224 window remains. Returns '' when clean, else the
     failure text. Esc is sent only while such a window exists, so a row that closed its menu costs one window list."""
     key = key or ami.key
-    for _ in range(3):
+    for _ in range(4):      # the deepest text level: Style > Terminal with a filter typed (filter, Terminal, Style, root)
         if not text_menu_windows(windows() if callable(windows) else windows):
             return ''
         key(RAW['esc'])
