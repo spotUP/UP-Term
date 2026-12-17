@@ -112,8 +112,13 @@ def recipe_var(pkg, var):
 
 def binaries(pkg):
     """The installed programs: <pkg>_BINS of its recipe.mk, relative to the sysroot's UP-Term,
-    then those of its <pkg>_CHECK_DEPS (programs its cases run: man pages through less)."""
-    return [SYSBIN / b for p in [pkg] + recipe_var(pkg, "CHECK_DEPS") for b in recipe_var(p, "BINS")]
+    then those of its <pkg>_CHECK_DEPS (programs its cases run: man pages through less),
+    then every other sysroot program a case command names (the help cases pipe into sed:
+    a fresh rig has none in VTC:userland/bin, exit 127)."""
+    bins = [SYSBIN / b for p in [pkg] + recipe_var(pkg, "CHECK_DEPS") for b in recipe_var(p, "BINS")]
+    words = {w for _, c in cases(pkg) + tty_cases(pkg) for w in re.findall(r"[\w.+-]+", c)}
+    return bins + [SYSBIN / "bin" / w for w in sorted(words)
+                   if (SYSBIN / "bin" / w).is_file() and SYSBIN / "bin" / w not in bins]
 
 
 def rig_data(pkg):
@@ -185,11 +190,12 @@ def kit_assigns():
     rc, _ = run("Assign >NIL: TMP: EXISTS", 20)
     if rc != 0:
         run("Assign TMP: T:", 20)
-    # UP-Term: is the kit's drawer; here it is the staged one (bin, share/...),
-    # where ixemul's /UP-Term/... paths (file's magic) end up
-    rc, _ = run("Assign >NIL: UP-Term: EXISTS", 20)
+    # UP-Term: is the kit's drawer; here it is always the staged one (bin, share/...),
+    # where ixemul's /UP-Term/... paths (file's magic) end up: an old install's
+    # UP-Term: (rig 5: Rushhours:Tools/UP-Term) hid the staged data
+    rc, out = run("Assign UP-Term: VTC:userland", 20)
     if rc != 0:
-        run("Assign UP-Term: VTC:userland", 20)
+        raise SystemExit("[ERROR] could not point UP-Term: at VTC:userland: " + out.strip())
 
 
 def stage(pkg, bins, wanted):
