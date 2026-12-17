@@ -1,0 +1,59 @@
+stage_rig: Patina current
+stage_rig: patina-gui current
+stage_rig: patina-index current
+stage_rig: patina-menu current
+ok start: commodity started
+FAIL rows_no_terminal: no UP-Term window: drawn root rows ['Apps', 'Dopus', 'Settings', 'Agents', 'Network', 'Style', 'Capture', 'Window', 'Screens', 'Learn', 'System', 'Install', 'Packages', 'Trigger', 'Help', 'Quit Patina', 'Demos', 'Music'] (menu up False)
+ok rows_over_terminal: over an UP-Term window: drawn root rows ['Apps', 'Dopus', 'Settings', 'Agents', 'Network', 'Style', 'Capture', 'Window', 'Screens', 'Learn', 'System', 'Install', 'Packages', 'Trigger', 'Help', 'Quit Patina', 'Demos', 'Music'] (menu up True)
+ok open_timing: menu open 0.54 s -> /Users/spot/Code/UP-Term/build/rig-reports/rig4/patina/menu-timing.txt
+ok type_th: filter "th" leaves Theme in the list
+ok esc_up: Esc clears the filter, Esc twice goes up to the root (Style listed: True), Esc at the root leaves (menu windows left: 0)
+ok enter_slash: theme requester shown: True; handler km-hits +1 (exactly 1 expected)
+ok viewer_rows: dist/keymap has 109 [bind] rows; viewer printed 109 distinct rows while scrolling
+ok drill_redraw: Style rows ['Theme', 'Font', 'Background']; after "th" ['Theme']
+ok enter_th: filter "th", Enter: theme requester shown: True; km-hits +1 (1 expected)
+FAIL right_enters: Right on Style: rows ['Patina theme', 'Terminal']; Right on Terminal: rows ['Theme', 'Font', 'Background']; Right on Theme: rows ['Theme', 'Font', 'Background'], km-hits -4 (0 expected)
+FAIL lamiga_minus_sv: aborted: [ERROR] leftover window 'menuhost' could not be closed before opening a new one
+  [OK] 1/2 scanner wrote a row (kind app) for the fake tool: rc 0, cache 14176 bytes
+  [OK] 4 the WHDLoad project is a game row
+  [OK] 5 the skip-listed drawer is not indexed
+  [FAIL] 3 menu opens
+  [FAIL] 3 Apps level lists the row
+  [OK] 4 Apps level does not list the game
+  [OK] 5 Apps level does not list the skipped app
+  [FAIL] 6 one A0Shadow row at Apps (the [menu] row)
+  [FAIL] 4 Games level lists the project
+  [OK] 6 launching A0Shadow ran the [menu] row, not the tool
+  [OK] 3 launch: the tool ran (sentinel written)
+  [FAIL] 3 launcher exited (patina-menu not running)
+  [OK] 3 the app quit and the commodity survived
+  [OK] 3 no requester
+  [FAIL] 7 the menu window stays open after Rescan apps
+  [FAIL] 7 a row starting "Scanning..." appears
+  [FAIL] 7 a row "Scan done: N apps" appears
+  [FAIL] 7 N equals the count patina-index --where prints: row None, --where 258
+  [FAIL] 7 the cache holds N app rows and A0Late: 258 app rows
+  [FAIL] 7 the Apps level lists the new row
+  [OK] 7 GUI menu opens
+  [FAIL] 7 GUI watch sentinel ends at 3 (done): states []
+  [OK] 7 GUI menu window stays open
+  [OK] 7 GUI keeps the status row out of PATINA_ROWS
+  [OK] 7b the first scan runs
+  [OK] 7b a second patina-index refuses while the scan runs: rc 5: patina-index: a scan runs already, patina-index --where shows it
+  [OK] 7b GUI Rescan during a scan shows it running (watch 2): 2
+  [OK] 7b one patina-index process after the second Rescan: 1
+  [OK] 8 Clock is indexed
+  [FAIL] 8 Apps > Clock opens the Clock window (PATINA.launch fallback; OpenWorkbenchObject fails under Directory Opus)
+  [INFO] windows: [('VTCX:Apps/bin/patina-gui', 'Patina'), ('XCON', 'menuhost'), ('dopus_start_menu', ''), ('DOpus5:DirectoryOpus', ''), ('VTCX:Apps/bin/patina-gui', 'Welcome to Patina'), ('VTC:Apps/bin/Patina', 'Patina bar')]
+  [INFO] Status: Process  1: Loaded as command: VTCX:Apps/bin/patina-gui | Process  2: Loaded as command: VTCX:Apps/bin/patina-menu | Process  3: Loaded as command: VTC:Apps/bin/Patina | Process  4: Loaded as command: BOOTX:wasabid | Process  5: Loaded as command: C:SolidWin | Process  6: Loaded as command: C:upgetty | Process  7: Loaded as command: C:upgetty | Process  8: Loaded as command: DO_LAUNCHER | Process  9: Loaded as command: VTCX:Apps/bin/patina-gui | Process 10: Loaded as command: UP-Term:bin/patina-flat | Process 11: Loaded as command: BOOTX:wasabid | Process 12: No command loaded | Process 13: Loaded as command: Status | 
+FAIL app_index: 17 of 30 checks passed
+  [FAIL] menu opens
+  [FAIL] Apps level has the category group X9Test
+  [FAIL] the category holds the app (the shadowed one stays a [menu] row at Apps)
+  [OK] the category does not hold the game
+  [FAIL] menu reopens
+  [FAIL] the [menu] row stays at the Apps level, once
+  [FAIL] menu reopens for Games
+  [FAIL] Games level: the category holds the game
+FAIL app_categories: 1 of 8 checks passed
+FAIL dopus_absent: DOPUS.1 exists on this rig: this case needs no Directory Opus running
