@@ -1581,6 +1581,64 @@ def sys_hdf_screenmode(image):
     subprocess.run([xdf, str(image), "delete", dst], capture_output=True)   # absent in the master: nothing to delete
     subprocess.run([xdf, str(image), "write", str(src), dst], check=True, capture_output=True)
 
+# RIG-KEYMAP-SWEDISH (owner 2026-12-18): a rig follows the system setting. FS-UAE sends keys by position, so the
+# Amiga boots with the keymap of the Mac's active keyboard layout (ENVARC:Sys/input.prefs, which IPrefs loads);
+# wasabid's MapANSI(NULL) and the rig scripts then follow that keymap. Mac layout ID suffix -> Amiga keymap name.
+MAC_KEYMAPS = {"US": "usa", "ABC": "usa", "USInternational-PC": "usa", "Australian": "usa",
+               "British": "gb", "British-PC": "gb", "Irish": "gb",
+               "Swedish": "s", "Swedish-Pro": "s", "Finnish": "s", "Danish": "dk", "Norwegian": "n",
+               "German": "d", "Austrian": "d", "French": "f", "Belgian": "f", "Italian": "i", "Italian-Pro": "i",
+               "Spanish": "e", "Spanish-ISO": "e", "SwissFrench": "ch1", "SwissGerman": "ch2",
+               "Canadian": "cdn", "Portuguese": "po", "Polish": "polska", "Turkish": "tr", "Greek": "greek"}
+
+def mac_layout_id():
+    """The Mac's active keyboard layout input source ID (com.apple.keylayout.Swedish-Pro), '' when unreadable."""
+    r = subprocess.run(["defaults", "read", "com.apple.HIToolbox", "AppleCurrentKeyboardLayoutInputSourceID"],
+                       capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+def amiga_keymap(layout_id):
+    """The Amiga keymap name for a Mac layout ID; 'usa' with a [WARN] for a layout the table does not know."""
+    name = MAC_KEYMAPS.get(layout_id.rsplit(".", 1)[-1]) if layout_id.startswith("com.apple.keylayout.") else None
+    if name is None:
+        print("[WARN] rig keymap: Mac layout %r has no Amiga keymap in MAC_KEYMAPS, the rig uses usa" % layout_id)
+        return "usa"
+    return name
+
+def input_prefs_bytes(keymap):
+    """ENVARC:Sys/input.prefs (FORM PREF: PRHD, INPT = prefs/input.h InputPrefs) naming keymap, with the Input
+    prefs defaults the master sys.hdf holds: pointer ticks 1, double-click 1.5 s, repeat delay 0.6 s, rate 0.05 s."""
+    inpt = (keymap.encode("latin-1")[:15].ljust(16, b"\0") + struct.pack(">H", 1)
+            + struct.pack(">IIIIII", 1, 500000, 0, 600000, 0, 50000) + struct.pack(">h", 0))
+    body = b"PREF" + b"PRHD" + struct.pack(">I", 6) + bytes(6) + b"INPT" + struct.pack(">I", len(inpt)) + inpt
+    return b"FORM" + struct.pack(">I", len(body)) + body
+
+def rig_keymap():
+    """The Amiga keymap this rig boots with: the Mac's active layout's."""
+    layout = mac_layout_id()
+    km = amiga_keymap(layout)
+    print("rig keymap: %s (Mac layout %s)" % (km, layout or "unknown"))
+    return km
+
+def os_tree_keymap(tree):
+    """An --os/--os32 tree boots with the Mac layout's keymap (rig_keymap)."""
+    km = rig_keymap()
+    if km != "usa" and not (tree / "Devs/Keymaps" / km).exists():
+        print("[WARN] rig keymap: %s has no Devs/Keymaps/%s, IPrefs keeps usa" % (tree.name, km))
+    dst = tree / "Prefs/Env-Archive/Sys/input.prefs"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(input_prefs_bytes(km))
+
+def sys_hdf_keymap(image):
+    """The sys.hdf clone boots with the Mac layout's keymap (rig_keymap); the master image is never touched."""
+    src = RIG / "input.prefs"
+    RIG.mkdir(parents=True, exist_ok=True)
+    src.write_bytes(input_prefs_bytes(rig_keymap()))
+    xdf = shutil.which("xdftool") or str(pathlib.Path.home() / ".local/bin/xdftool")
+    dst = "Prefs/Env-Archive/Sys/input.prefs"
+    subprocess.run([xdf, str(image), "delete", dst], capture_output=True)   # absent in the master: nothing to delete
+    subprocess.run([xdf, str(image), "write", str(src), dst], check=True, capture_output=True)
+
 def cpu_lines():
     """The A1200 machine's cpu and fpu keys: 68060 + 68060 FPU (default), 68020 + 68882 (--a1200); --nofpu: the
     68LC060 and no fpu key, or the 68020 and no fpu key (FS-UAE: cpu accepts 68LC060, fpu 68881/68882/68040/68060)."""
@@ -1779,6 +1837,7 @@ def setup():
         os_tree_no_dopus(tree) if NO_DOPUS else os_tree_dopus(tree)
         os_tree_no_wasabid(tree)
         os_tree_shadows_block(tree)
+        os_tree_keymap(tree)
     (RIG / "boot/s").mkdir(exist_ok=True)
     # --060: at host speed the boot shell's window is open (something prints
     # into it) when IPrefs switches the Workbench to the saved RTG mode, and
@@ -3047,6 +3106,8 @@ def _start(retries):
             fresh_sys_hdf()
         with phase("sys_hdf_screenmode"):
             sys_hdf_screenmode(RIG / "sys.hdf")
+        with phase("sys_hdf_keymap"):
+            sys_hdf_keymap(RIG / "sys.hdf")
         with phase("sys_hdf_monitors"):
             sys_hdf_monitors(RIG / "sys.hdf")
         with phase("sys_hdf_no_wasabid"):

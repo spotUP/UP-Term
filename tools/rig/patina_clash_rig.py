@@ -166,23 +166,30 @@ def r_setup():
 
 
 def r_swedish_table():
+    from keymap_rig import active_keymap
+    boot = active_keymap()                   # the rig boots with the Mac layout's keymap (rig.py rig_keymap)
     rc, out = c.run('SetKeyboard s')
     pre = rc == 0
-    arexx('RELOAD')                          # the commodity read the layout at its start (US); read the Swedish one
+    arexx('RELOAD')                          # the commodity read the boot keymap's layout at its start; read the Swedish one
     time.sleep(2)
     rows = table()
     skipped = [r[0] for r in rows if r[2] is None]
     todo = [(i, r) for i, r in enumerate(rows) if r[2] is not None]
-    c.run('Delete T:amcl.#? QUIET')
-    h0 = status().get('hits', 0)
-    for i, (chord, qual, raw) in todo:
-        ami.key(raw, qual)
-        time.sleep(0.6)
-    time.sleep(1.5)
-    listing = c.run('List T: PAT amcl.#? LFORMAT %N')[1]
-    got = set(re.findall(r'amcl\.(\d+)', listing))
-    missing = [r[0] for i, r in todo if str(i) not in got]
-    hits = status().get('hits', 0) - h0
+    try:
+        c.run('Delete T:amcl.#? QUIET')
+        h0 = status().get('hits', 0)
+        for i, (chord, qual, raw) in todo:
+            ami.key(raw, qual)
+            time.sleep(0.6)
+        time.sleep(1.5)
+        listing = c.run('List T: PAT amcl.#? LFORMAT %N')[1]
+        got = set(re.findall(r'amcl\.(\d+)', listing))
+        missing = [r[0] for i, r in todo if str(i) not in got]
+        hits = status().get('hits', 0) - h0
+    finally:
+        if boot != 's':                      # the later rows run on the boot keymap's table again
+            c.run('SetKeyboard %s' % boot)
+            arexx('RELOAD')
     return (pre and not missing and hits == len(todo),
             'SetKeyboard s rc %d, %d rows pressed, %d hits, missing %r, no raw code for %r' % (rc, len(todo), hits, missing, skipped))
 

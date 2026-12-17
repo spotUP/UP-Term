@@ -113,6 +113,7 @@ TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.
 # ONLY=rig_themes_live rig.py install/start stage the Patina themes into the live drawer UP-Term: points at, no boot needed (tests/test_rig_themes_live.py)
 # ONLY=dist_stack every kit program sets its stack ($STACK: cookie), no launcher gives a loaded program a fixed stack (tests/test_dist_stack.py)
 # ONLY=ami_screen_text the rig's screen reader asks the focused window and clicks nothing first: a menu opening during the read stays (tests/test_ami_screen_text.py)
+# ONLY=rig_keymap a rig boots with the Amiga keymap of the Mac's active keyboard layout (tests/test_rig_keymap.py)
 # ONLY=rig_keys a rig's Right Option is Left Amiga (Patina), the Cmd keys stay Right Amiga (tests/test_rig_keys.py)
 # ONLY=keymap_rig_font_keys keymap_rig.py reads the rig keymap from input.prefs and presses the font keys by that keymap (tests/test_keymap_rig_font_keys.py)
 # ONLY=installer_drive installer_rig.drive FAILs when the room page keeps coming back (tests/test_installer_drive_loop.py)
@@ -326,6 +327,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_stage_rig.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer ]; then $(TEST_PY) tests/test_cube_check.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_keys ]; then $(TEST_PY) tests/test_rig_keys.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_keymap ]; then $(TEST_PY) tests/test_rig_keymap.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ami_screen_text ]; then $(TEST_PY) tests/test_ami_screen_text.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = keymap_rig_font_keys ]; then $(TEST_PY) tests/test_keymap_rig_font_keys.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = installer_drive ]; then $(TEST_PY) tests/test_installer_drive_loop.py; fi

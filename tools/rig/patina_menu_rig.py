@@ -328,9 +328,11 @@ def r_lamiga_minus_sv():
     # With the keymap set to "s", the chord must reach the handler (km-hits +1) and the commodity must stay up.
     # Symbol key names (minus = the key that prints "-") are resolved when a table loads: Patina's at RELOAD, the
     # handler's when the first UP-Term window opens (g_km_users), so the keymap is set to Swedish before a fresh
-    # window opens and Patina reloads. Both counter reads happen on the USA keymap: the rig types "VTC:UPTerm
-    # state" through wasabi with US raw codes, which the Swedish keymap turns into other characters.
+    # window opens and Patina reloads. The rig boots with the Mac layout's keymap (rig.py rig_keymap), and ami types
+    # through the current keymap's table, so the counter reads work on either map; the boot keymap comes back after.
     import patina_rig, vshwin
+    from keymap_rig import active_keymap
+    boot = active_keymap()
     vshwin.close_vsh('menuhost')
     time.sleep(1)
     try:
@@ -338,15 +340,13 @@ def r_lamiga_minus_sv():
         patina_rig.arexx('RELOAD')
         time.sleep(2)
         open_terminal()
-        c.run('SetKeyboard usa')
         before = km_hits()
-        c.run('SetKeyboard s')
         ami.key(0x3A, LAMIGA)
         time.sleep(2)
     finally:
-        c.run('SetKeyboard usa')
+        c.run('SetKeyboard %s' % boot)
     d, up = km_hits() - before, patina_rig.port_up()
-    # the later rows get the USA table back: the Swedish window goes, the next one loads the table again
+    # the later rows get the boot keymap's table back: the Swedish window goes, the next one loads the table again
     patina_rig.arexx('RELOAD')
     vshwin.close_vsh('menuhost')
     time.sleep(1)
