@@ -193,6 +193,7 @@ def kit_assigns():
     # UP-Term: is the kit's drawer; here it is always the staged one (bin, share/...),
     # where ixemul's /UP-Term/... paths (file's magic) end up: an old install's
     # UP-Term: (rig 5: Rushhours:Tools/UP-Term) hid the staged data
+    (VTC / "userland").mkdir(parents=True, exist_ok=True)   # a fresh rig has no drawer yet: Assign fails on it
     rc, out = run("Assign UP-Term: VTC:userland", 20)
     if rc != 0:
         raise SystemExit("[ERROR] could not point UP-Term: at VTC:userland: " + out.strip())
