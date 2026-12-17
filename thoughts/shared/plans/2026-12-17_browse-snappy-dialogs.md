@@ -2,7 +2,7 @@
 date: 2026-12-17
 topic: upkg browse snappiness and in-browser dialogs (ledger rows BROWSE-SNAPPY and BROWSE-DIALOGS)
 tags: [upkg, browse, libupkgui, opkg, plan]
-status: draft
+status: approved
 ---
 
 # upkg browse: snappy + dialogs, close-out plan
@@ -153,3 +153,10 @@ restore those from git). Builds go through `~/.claude/bin/buildq --purpose "<ses
 8. Ledger rows. Options: (a) rewrite both rows to the current state, tick when Phase 3 passes (Recommended) /
    (b) tick 1123 now (all its items landed and rig-proven on 2026-10-26) and keep 1106 for the A1200 verdict.
    Trade-off: (b) closes sooner, but 0041-0063 landed since the last rig proof.
+
+## Owner decisions (2026-12-17)
+
+1. Scope: verify on current main, add the typed-ahead key flush, add a lighter post-action reload only if timing shows the pause is over ~1 s. No list caching at update (stays UPKG-SPEED, after 1.7).
+2. Close gate: rig re-run on current main first, then owner A1200 check with the current kit (time Enter-info and the post-install pause). Both rows stay open until that verdict.
+3. Key flush location: libupkgui resume, so patina-menu gets it too.
+4. Extras: no refresh key; whole-screen redraw stays unless A1200 timing shows it hurts.
