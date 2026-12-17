@@ -341,8 +341,7 @@ def open_menu():
     scr = g.screens()[0]
     ami.click_px(int(scr['width']) * 5 // 8, int(scr['height']) * 7 // 8)
     time.sleep(1)
-    g.clear_zombie_menu()
-    ami.key(g.SPACE, g.LAMIGA)
+    g.press_menu_key()
 
 
 STYLE_LEVEL_ROWS = ('Patina theme', 'Terminal')   # PATINA_ROWS of the Style level (THEME-PICK-MENU-LEVEL)

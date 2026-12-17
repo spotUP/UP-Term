@@ -37,3 +37,27 @@ if not w:
 if state['keys'] != 2:
     sys.exit('FAIL: expected 2 hotkey presses (end the owner, open), saw %d' % state['keys'])
 print('OK open_menu() ends a windowless menu owner first and then opens the menu')
+
+# Ledger 2067: on a cold boot the port owner is the welcome window (Workbench screen, behind DOpus), not a zombie. The
+# commodity's first hotkey closes it AND opens the menu (open_kind still -1); a second press toggled that menu shut.
+state.update(win=False, port=True, keys=0, welcome=True)
+
+
+def key_cold(code, qual=0):
+    state['keys'] += 1
+    if (code, qual) != (g.SPACE, g.LAMIGA):
+        return
+    if state['welcome']:
+        state['welcome'] = False
+        state['port'] = state['win'] = True       # welcome closed, the menu opened in the same press
+    else:
+        state['port'] = state['win'] = not state['win']
+
+
+g.ami.key = key_cold
+s, w = g.open_menu()
+if not w:
+    sys.exit('FAIL: open_menu() with the welcome window owning PATINA.MENU toggled the menu shut (%d presses)' % state['keys'])
+if state['keys'] != 1:
+    sys.exit('FAIL: expected 1 hotkey press over the welcome window, saw %d' % state['keys'])
+print('OK open_menu() over the cold-boot welcome window keeps the menu its first press opened')

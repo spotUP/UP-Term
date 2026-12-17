@@ -202,23 +202,32 @@ def menu_port_up():
 
 def clear_zombie_menu():
     """After a theme pick's apply the menu owner can stay alive with no window (port PATINA.MENU up): the next hotkey then
-    CLOSES it instead of opening a menu ("open menu: no stable state"). The hotkey once ends it; True when the port is gone."""
+    CLOSES it instead of opening a menu ("open menu: no stable state"). The hotkey once ends it; True when the port is gone.
+    The owner can also be a live window the hotkey replaces by the menu (MENU-TOGGLE, patina.c act_menu_kind): the welcome
+    window a fresh boot shows on the Workbench screen, behind DOpus. That press already opened the menu (also True):
+    callers press again only through press_menu_key, which skips the press while the menu shows (ledger 2067)."""
     if where(TITLE)[1] or not menu_port_up():
         return True
     ami.key(SPACE, LAMIGA)
     for _ in range(10):
         time.sleep(0.5)
-        if not menu_port_up():
+        if not menu_port_up() or where(TITLE)[1]:
             return True
     return False
+
+
+def press_menu_key():
+    """The menu hotkey unless clear_zombie_menu's press already opened the menu: a second press would toggle it shut."""
+    clear_zombie_menu()
+    if not where(TITLE)[1]:
+        ami.key(SPACE, LAMIGA)
 
 
 def open_menu():
     """The menu at its root level. The hotkey toggles (MENU-TOGGLE, patina.c mo_close_open): with a menu still open
     from an earlier step (Esc in a job view only climbs back to the section list) it would close it instead."""
     close_menu()
-    clear_zombie_menu()
-    ami.key(SPACE, LAMIGA)
+    press_menu_key()
     return wait_where(TITLE)
 
 
