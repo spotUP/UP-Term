@@ -434,6 +434,13 @@ def x9_level(label, key='return'):
     return screen_text()
 
 
+def x9_rescan_level():
+    """From the root, into Settings > Patina, the page that holds Rescan apps (dist/keymap settings.patina.rescan;
+    b3c5a115 moved it there from apps.rescan, so typing rescan at Apps matched no row)."""
+    x9_level('Settings')
+    return x9_level('Patina')
+
+
 def x9_leave():
     for _ in range(4):
         ami.key(RAW['esc'])
@@ -729,7 +736,8 @@ def r_app_index():
         started = x9_wait_file('RAM:x9.A0Fake.started', 20)
         ck('3 launch: the tool ran (sentinel written)', started)
         time.sleep(1)
-        ck('3 launcher exited (patina-menu not running)', 'patina-menu' not in c.run('Status')[1])
+        # `patina-menu serve` stays resident (the warm menu server, Patina menu.c serve): the menu window closes, not the process
+        ck('3 the menu closed after the launch', not text_menu_windows())
         ended = x9_wait_file('RAM:x9.A0Fake.ended', 10)
         time.sleep(2)
         ck('3 the app quit and the commodity survived', ended and patina_rig.port_up())
@@ -738,7 +746,7 @@ def r_app_index():
         x9_files([(X9_DIR, 'A0Late')])
         old = cache
         x9_open_menu()
-        x9_level('Apps')
+        x9_rescan_level()
         x9_type('rescan')
         ami.key(RAW['return'])
         seen, text = False, ''
@@ -775,6 +783,8 @@ def r_app_index():
         x9_leave()
         # step 7, GUI: the drawn menu's "watch" sentinel (0 none, 1 starting, 2 running, 3 done, 4 failed)
         import patina_gui_rig as g
+        x9_conf('patina-index-skip = %s' % X9_SKIP, DRAWN)   # Super+Space over the terminal opens the drawn menu
+        patina_rig.arexx('RELOAD')
         c.run('Delete >NIL: ENV:watch ENV:PATINA_ROWS QUIET')
         s_, w_ = g.open_menu()
         ck('7 GUI menu opens', bool(w_))
@@ -786,13 +796,7 @@ def r_app_index():
                 if rows:
                     break
                 time.sleep(0.25)
-            rl = rows.split('|')
-            if 'Apps' in rl:
-                for _ in range(rl.index('Apps')):
-                    ami.key(RAW['down'])
-                    time.sleep(0.3)
-                ami.key(RAW['return'])
-                time.sleep(1)
+            x9_rescan_level()
             x9_type('rescan')
             ami.key(RAW['return'])
             states, end = [], time.time() + 90
@@ -831,8 +835,7 @@ def r_app_index():
                 if c.run('GetEnv PATINA_ROWS')[0] == 0:
                     break
                 time.sleep(0.25)
-            ami.key(RAW['return'])          # into Apps, the first row
-            time.sleep(1)
+            x9_rescan_level()
             x9_type('rescan')
             ami.key(RAW['return'])
             time.sleep(1)
@@ -845,6 +848,8 @@ def r_app_index():
         end = time.time() + 120
         while scanners() and time.time() < end:
             time.sleep(1)
+        x9_conf('patina-index-skip = %s' % X9_SKIP, TEXT)    # back to the text menu x9_open_menu waits for
+        patina_rig.arexx('RELOAD')
         # step 8: Apps > Clock (index row of SYS:Utilities/Clock), through the PATINA.launch fallback
         ck('8 Clock is indexed', re.search(r'^app\tClock\t', cache2, re.M) is not None)
         x9_open_menu()
@@ -914,11 +919,14 @@ def r_app_categories():
         x9_leave()
         ck('menu reopens for Games', x9_open_menu())
         x9_level('Games')
-        x9_type('x9test')
-        ami.key(RAW['return'])
-        time.sleep(1)
-        games = screen_text()
-        ck('Games level: the category holds the game', 'A0Game' in games, ' '.join(menu_rows(games))[:100])
+        import patina_gui_rig as g
+        rows = g.rows_now()
+        # games in one category only (A0Game alone on a rig with no other games) list flat, no lone group
+        # (Patina index_core.c:854 one_category); with other games the X9Test group holds it
+        if 'X9Test' in rows:
+            x9_level('X9Test')
+            rows = g.rows_now()
+        ck('Games level: the category holds the game', 'A0Game' in rows, ' '.join(rows)[:100])
     finally:
         x9_end(saved)
     return all(res), '%d of %d checks passed' % (sum(res), len(res))
@@ -1044,9 +1052,14 @@ def window_addrs():
     return {w['addr']: w['title'] for s in __import__('patina_gui_rig').screens() for w in s['windows']}
 
 
+# untitled DOpus helpers, DOpus's 'menuhost' terminal, and rig.py's boot Echo window (CON 480x30 'UP-Term rig'),
+# which wasabi listed as new after Super+Shift+D on rig 4 (2070) though no hotkey opens it
+RIG_OWN_TITLES = ('', 'menuhost', 'UP-Term rig')
+
+
 def new_by_addr(before):
     """Titles of the real windows (not DOpus's untitled helpers or the 'menuhost' terminal) whose address is not in `before`."""
-    return [t for a, t in window_addrs().items() if a not in before and t not in ('', 'menuhost')]
+    return [t for a, t in window_addrs().items() if a not in before and t not in RIG_OWN_TITLES]
 
 
 def stage_dopus_rexx():
@@ -1290,8 +1303,11 @@ def r_dopus_listers():
             time.sleep(3)
             # the lister window is the new one titled after its path (the window list is in z-order, not creation order,
             # so the last new address is not necessarily this lister)
-            now = [a for a, t in window_addrs().items() if a not in before and a not in addrs
-                   and t.lower().endswith(path.split(':')[-1].lower())]
+            new = {a: t for a, t in window_addrs().items() if a not in before and a not in addrs and t not in RIG_OWN_TITLES}
+            now = [a for a, t in new.items() if t.lower().endswith(path.split(':')[-1].lower())]
+            if not now and len(new) == 1:
+                now = list(new)     # the lister retitles itself with free/in-use figures (window_addrs): its one new window
+
             addrs.append(now[-1] if now else None)
             made.append(h)
         handles = [h for h in dopus_rexx('lister query all').split() if h not in before_h]
