@@ -24,8 +24,14 @@ assert not bad, '%s writes an am_keys key to the up-term file at lines %s' % (sr
 
 # a case that expects the drawn menu must write menu-in-terminal = graphical (x9_drawn does); a bare x9_conf( call
 # leaves the default text and Super+Space over the rig's terminal opens patina-menu
-bare = [n + 1 for n, l in enumerate(src.read_text().splitlines()) if re.search(r'\bx9_conf\(', l) and not l.startswith('def ') and 'menu-in-terminal' not in l and 'DRAWN' not in l]
+bare = [n + 1 for n, l in enumerate(src.read_text().splitlines()) if re.search(r'\bx9_conf\(', l) and not l.startswith('def ') and 'menu-in-terminal' not in l and 'DRAWN' not in l and 'TEXT' not in l]
 assert not bare, '%s: drawn-menu cases call x9_conf without menu-in-terminal = graphical at lines %s' % (src.name, bare)
+
+# x9_open_menu waits for the text menu's Filter line: a case that sets the drawn menu (x9_drawn) and opens the menu with it
+# never sees the menu (ledger 2070: app_index 17/30 and app_categories, since cb8f3b68 made them drawn)
+cases = re.split(r'\n(?=def )', src.read_text())
+mixed = [b.split('(')[0][4:] for b in cases if b.startswith('def ') and 'x9_drawn(' in b and 'x9_open_menu()' in b]
+assert not mixed, '%s: cases set the drawn menu but wait for the text menu: %s' % (src.name, mixed)
 
 calls = []
 r.c.run = lambda cmd, *a, **k: calls.append(cmd) or (0, '')

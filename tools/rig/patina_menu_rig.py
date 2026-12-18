@@ -487,6 +487,8 @@ def x9_conf(*lines):
 
 
 DRAWN = 'menu-in-terminal = graphical'
+# app_index and app_categories drive the text menu (x9_open_menu waits for its Filter line on the terminal screen)
+TEXT = 'menu-in-terminal = text'
 
 
 def x9_drawn(*lines):
@@ -677,7 +679,7 @@ def r_app_index():
     saved = x9_begin()
     try:
         x9_files()
-        x9_drawn('patina-index-skip = %s' % X9_SKIP)
+        x9_conf('patina-index-skip = %s' % X9_SKIP, TEXT)
         # step 6: a [menu] row with the label of an index row
         c.run('Echo >ENV:up-term/keymap.user "[menu]"')
         c.run('Echo >>ENV:up-term/keymap.user "apps.a0shadow = A0Shadow | run:C:Echo >RAM:x9.menurow hit"')
@@ -887,7 +889,7 @@ def r_app_categories():
     saved = x9_begin()
     try:
         x9_files()
-        x9_drawn('patina-index-skip = %s' % X9_SKIP)
+        x9_conf('patina-index-skip = %s' % X9_SKIP, TEXT)
         c.run('Echo >ENV:up-term/keymap.user "[menu]"')
         c.run('Echo >>ENV:up-term/keymap.user "apps.a0shadow = A0Shadow | run:C:Echo >RAM:x9.menurow hit"')
         patina_rig.arexx('RELOAD')
