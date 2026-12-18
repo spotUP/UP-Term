@@ -1661,6 +1661,24 @@ static long keymap_char(vtwin *w, UWORD code, UWORD qual, ULONG prev)
     return k == 1 ? (long)buf[0] : 0;
 }
 
+/* A character key's modifiers (qual_mods) and, in *kq, the qualifiers the
+ * keymap sees: Alt (national characters) and not Left Amiga, our Meta --
+ * with meta_alt the other way round, except for a key where Alt types an
+ * ASCII character of its own (vti_alt_char): there the keymap keeps Alt and
+ * Alt is no Meta. */
+static int char_key_quals(vtwin *w, UWORD code, UWORD qual, ULONG prev, UWORD *kq)
+{
+    const UWORD alt = IEQUALIFIER_LALT | IEQUALIFIER_RALT;
+    UWORD q = (UWORD)(qual & ~(IEQUALIFIER_CONTROL | IEQUALIFIER_LCOMMAND | IEQUALIFIER_REPEAT));
+    *kq = (UWORD)(qual & ~(w->meta_alt ? alt : IEQUALIFIER_LCOMMAND));
+    if (w->meta_alt && (qual & alt) &&
+        vti_alt_char(keymap_char(w, code, q, prev), keymap_char(w, code, (UWORD)(q & ~alt), prev))) {
+        *kq = qual;
+        return qual_mods(w, (UWORD)(qual & ~alt));
+    }
+    return qual_mods(w, qual);
+}
+
 /* A key while a program speaks the kitty keyboard protocol (CSI > u): the
  * engine gets the event (press, repeat, release), the key's own character
  * (the keymap without Shift, Ctrl and Meta), the one Shift makes and the
@@ -1691,11 +1709,10 @@ static int kitty_key(vtwin *w, UWORD code, UWORD qual, ULONG prev)
     } else if ((key = special_key(raw)) != 0 || (key = keypad_key(raw)) != 0) {
         n = vt_encode_key_kitty(w->t, key, mods, ev, 0, 0, 0, out);
     } else {
-        /* the keymap sees Alt (national characters) unless Alt is Meta;
-         * never Ctrl or Meta here: the protocol carries them */
-        keep = (UWORD)(qual & ~(IEQUALIFIER_CONTROL | IEQUALIFIER_LCOMMAND | IEQUALIFIER_REPEAT));
-        if (w->meta_alt)
-            keep &= (UWORD)~(IEQUALIFIER_LALT | IEQUALIFIER_RALT);
+        /* the keymap sees Alt as char_key_quals says; never Ctrl or Meta
+         * here: the protocol carries them */
+        mods = char_key_quals(w, raw, qual, prev, &keep);
+        keep &= (UWORD)~(IEQUALIFIER_CONTROL | IEQUALIFIER_LCOMMAND | IEQUALIFIER_REPEAT);
         key = keymap_char(w, raw, (UWORD)(keep & ~(IEQUALIFIER_LSHIFT | IEQUALIFIER_RSHIFT)), prev);
         if (!key)
             return 1; /* a dead key, or nothing: the keymap's business */
@@ -1780,20 +1797,19 @@ void vtwin_key(vtwin *w, UWORD code, UWORD qual, ULONG prev, ULONG secs, ULONG m
         struct InputEvent ie;
         UBYTE buf[16];
         LONG k, i;
+        UWORD kq;
+        int mok_ctrl;
+        mods = char_key_quals(w, code, qual, prev, &kq);
         /* modifyOtherKeys (xterm, CSI > 4 ; n m): the keymap gives the
          * character without Ctrl and the encoder gets Ctrl and Shift, so
          * Ctrl+; or Ctrl+Shift+X can be told apart; otherwise the keymap
          * applies Ctrl itself (its control characters, as always) */
-        int mok_ctrl = !cooked && w->pers == VT_XTERM && (mods & VT_MOD_CTRL) && vt_modify_other_keys(w->t);
+        mok_ctrl = !cooked && w->pers == VT_XTERM && (mods & VT_MOD_CTRL) && vt_modify_other_keys(w->t);
         ie.ie_NextEvent = 0;
         ie.ie_Class = IECLASS_RAWKEY;
         ie.ie_SubClass = 0;
         ie.ie_Code = code;
-        /* the keymap sees Alt (national characters); Left Amiga, our
-         * Meta, it does not -- with meta_alt the other way round */
-        ie.ie_Qualifier = (UWORD)(w->meta_alt ?
-                                  (qual & ~(IEQUALIFIER_LALT | IEQUALIFIER_RALT)) :
-                                  (qual & ~IEQUALIFIER_LCOMMAND));
+        ie.ie_Qualifier = kq; /* char_key_quals */
         if (mok_ctrl)
             ie.ie_Qualifier &= (UWORD)~IEQUALIFIER_CONTROL;
         ie.ie_EventAddress = (APTR)prev;

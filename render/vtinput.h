@@ -24,6 +24,14 @@
  * layouts type ; @ { [ with it. With meta_alt the Alt keys are Meta. */
 int vti_mods(unsigned qual, int meta_alt);
 
+/* With meta_alt, does Alt still belong to the keymap for this key? 1 when
+ * `alt`, the keymap's character with Alt (Shift as held), is printable ASCII
+ * and differs from `plain`, the same key without Alt: a layout that moves
+ * ; @ [ { | there (Swedish ';' Alt+0x29, '@' Shift+Alt+2) types it. Alt is
+ * Meta for every other key: the Latin-1 extras (usa Alt+x is 0xD7), dead
+ * keys (0) and keys where Alt changes nothing. */
+int vti_alt_char(long alt, long plain);
+
 /* The modifiers the encoder gets for a character the keymap made (mods from
  * vti_mods). Meta's ESC prefix is the wire form for an xterm program that
  * reads bytes; while the console's own line editor reads (cooked), Meta

@@ -15,6 +15,11 @@ int vti_mods(unsigned qual, int meta_alt)
     return mods;
 }
 
+int vti_alt_char(long alt, long plain)
+{
+    return alt >= 0x20 && alt < 0x7F && alt != plain;
+}
+
 int vti_char_mods(int xterm, int cooked, int mok_ctrl, int mods)
 {
     if (!xterm || cooked)

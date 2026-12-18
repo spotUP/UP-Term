@@ -197,6 +197,13 @@ static void middle_button_and_modifiers_reach_the_program(void)
     CHECK_INT(vti_mods(0x0010, 0), 0);                                  /* Alt is the keymap's */
     CHECK_INT(vti_mods(0x0020 | 0x0002, 1), VT_MOD_ALT | VT_MOD_SHIFT); /* meta_alt */
     CHECK_INT(vti_mods(VTI_QUAL_LCOMMAND, 1), 0);
+    /* meta_alt: Alt stays the keymap's where it types ASCII of its own */
+    CHECK_INT(vti_alt_char(';', 0xF6), 1);   /* Swedish Alt+0x29, plain o-umlaut */
+    CHECK_INT(vti_alt_char('@', '"'), 1);    /* Swedish Shift+Alt+2 */
+    CHECK_INT(vti_alt_char(0xD7, 'x'), 0);   /* usa Alt+x: Latin-1 extra, Meta */
+    CHECK_INT(vti_alt_char(0, 'f'), 0);      /* a dead key */
+    CHECK_INT(vti_alt_char('x', 'x'), 0);    /* Alt adds nothing */
+    CHECK_INT(vti_alt_char(0x1B, '['), 0);   /* a control character */
     h_put(t, "\033[?1000h\033[?1006h");
     CHECK_STR(button(&m, t, 1, 1, 2, 3, 0, 0, &a), "\033[<1;3;4M");
     CHECK_STR(button(&m, t, 1, 0, 2, 3, 0, 0, &a), "\033[<1;3;4m");
