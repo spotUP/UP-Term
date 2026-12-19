@@ -63,6 +63,15 @@ The
 builtin sets the local variable
 .Ev UMASK ,
 which the programs it starts inherit.
+.Ss AmigaDOS scripts
+.Ic execute Ar script
+runs an AmigaDOS script in this shell.
+There
+.Li $name
+and
+.Li ${name}
+of a variable that is not set keep their text, as in the AmigaDOS Shell;
+outside such a script they are empty, as in any POSIX shell.
 .Ss Options
 .Bl -tag -width Ds
 .It Fl c Ar command

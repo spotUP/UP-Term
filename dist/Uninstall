@@ -54,13 +54,17 @@ EndIf
 ; the user: Set upvardelete YES (or NO) before it. The answer goes on to the
 ; add-on archives' Uninstall below, which then ask nothing.
 ; @include dist/common/uninstall-var.dos
-If "$upvardelete" EQ ""
-  If "$upkeepvar" EQ "YES"
-    Set upvardelete NO
-  Else
-    Set upvardelete YES
+; (an unset variable stays the text $upvardelete, it does not become empty: so the
+; two answers are compared, never "")
+If NOT "$upvardelete" EQ "YES"
+  If NOT "$upvardelete" EQ "NO"
+    If "$upkeepvar" EQ "YES"
+      Set upvardelete NO
+    Else
+      Set upvardelete YES
+    EndIf
+    Set upvarmine YES
   EndIf
-  Set upvarmine YES
 EndIf
 ; The add-on archives that need UP-Term go first, each by the Uninstall its
 ; Install kept, while UP-Term: is still assigned. The stand-alone ones (Claude, amiga-pi,
@@ -141,10 +145,7 @@ If NOT "$unst" EQ ""
   If EXISTS S:Startup-Sequence
     Delete >NIL: T:Startup-Sequence.up-term QUIET
     $unvsh "$unst" "" S:Startup-Sequence "$unkeep"
-    If EXISTS T:Startup-Sequence.up-term
-      Copy T:Startup-Sequence.up-term S:Startup-Sequence CLONE QUIET
-      Delete >NIL: T:Startup-Sequence.up-term QUIET
-    EndIf
+; @include dist/common/copy-startup-sequence.dos
   EndIf
   ; the upkg Alias block of S:Shell-Startup (its own output file, so an older
   ; unstartup.sh that ignores the second argument cannot overwrite it)

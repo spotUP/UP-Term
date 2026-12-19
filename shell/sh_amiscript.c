@@ -52,8 +52,9 @@ static void buf_adds(buf *b, const char *s)
 
 static int word_is(const char *a, const char *b);
 
-/* the value of $name: RC and ? are the last return code, else a shell variable, else ENV: */
-static void var_value(sh_shell *sh, const char *name, buf *out)
+/* appends the value of $name: RC and ? are the last return code, else a shell variable, else ENV:. Returns 0 and
+ * appends nothing when no such variable is set */
+static int var_value(sh_shell *sh, const char *name, buf *out)
 {
     const char *v;
     char tmp[512];
@@ -69,12 +70,23 @@ static void var_value(sh_shell *sh, const char *name, buf *out)
         if (n < 0)
             tmp[--i] = '-';
         buf_adds(out, tmp + i);
-        return;
+        return 1;
     }
     v = sh_get(&sh->ctx, name);
     if (!v && sh->os.getenv && sh->os.getenv(sh->os.data, name, tmp, sizeof(tmp)))
         v = tmp;
     buf_adds(out, v);
+    return v != NULL;
+}
+
+/* the AmigaDOS Shell leaves the text of an unset variable as it stands ("$x", "${x}"), and scripts test for that:
+ * UHC's S/pkg-envcheck makes its drawer when "${UHC/EXTBIN}" does not exist, and EXISTS "" is the current
+ * directory (true). n = the characters of the reference at s */
+static void var_or_text(sh_shell *sh, const char *name, const char *s, size_t n, buf *out)
+{
+    if (!var_value(sh, name, out))
+        while (n--)
+            buf_add(out, *s++);
 }
 
 /* $name or ${name} at s (which points at the '$'): appends the value, returns the characters used (1 when
@@ -91,7 +103,7 @@ static size_t dollar(sh_shell *sh, const char *s, buf *out)
         }
         memcpy(name, s + 2, (size_t)(e - (s + 2)));
         name[e - (s + 2)] = 0;
-        var_value(sh, name, out);
+        var_or_text(sh, name, s, (size_t)(e - s) + 1, out);
         return (size_t)(e - s) + 1;
     }
     if (s[1] == '?') {
@@ -108,7 +120,7 @@ static size_t dollar(sh_shell *sh, const char *s, buf *out)
         return 1;
     }
     name[i] = 0;
-    var_value(sh, name, out);
+    var_or_text(sh, name, s, i + 1, out);
     return i + 1;
 }
 

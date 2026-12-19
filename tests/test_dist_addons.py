@@ -383,7 +383,9 @@ class RecordMigration(unittest.TestCase):
             block = 'If EXISTS %s\n  If NOT EXISTS %s\n    Rename >NIL: %s %s\n  EndIf\nEndIf' % (old, new, old, new)
             self.assertIn(block, base, r['id'])
             self.assertLess(base.index(block), first_look, r['id'])
-        self.assertEqual(base.count('Rename >NIL:'), len(RENAMED))   # one per renamed record (10 since f686c417)
+        # one per renamed record (10 since f686c417); S:Startup-Sequence has renames of its own (copy-startup-sequence.dos)
+        records = [l for l in base.splitlines() if 'Rename >NIL:' in l and 'S:Startup-Sequence' not in l]
+        self.assertEqual(len(records), len(RENAMED))
 
     def test_the_base_itself_renames_nothing(self):
         self.assertEqual(mi.read_values('base')['RENAMERECORD'], '')
@@ -872,6 +874,14 @@ class UhcAddOn(unittest.TestCase):
         e = self.at(L, 'If EXISTS "$uhcbin"')
         self.assertEqual(S[e + 1], 'Set uhcmode foreign')
         self.assertTrue(fresh < g < e < runs[0])
+
+    def test_settings_an_old_uninstall_took_from_env_come_back_before_the_mode_test(self):
+        L = self.dos()
+        for copy, name in (('Copy ENVARC:UHCBIN ENV:UHCBIN QUIET', 'UHCBIN'), ('Copy ENVARC:UHC ENV:UHC ALL QUIET', 'UHC')):
+            i = self.at(L, copy)
+            self.assertEqual(self.guards(L, i)[-2:], ['EXISTS ENVARC:' + name, 'NOT EXISTS ENV:' + name])
+            # after the variables that name UP-Term: are gone from ENVARC:, before UHCBIN decides the mode
+            self.assertTrue(self.at(L, 'Delete >NIL: ENVARC:UHC/EXTDOC QUIET') < i < self.at(L, 'Set uhcmode fresh'))
 
     def test_an_empty_or_unset_uhcbin_never_reaches_exists(self):
         """1.4 deleted UHCBIN and then tested If EXISTS "$UHCBIN": the empty expansion is the current directory,
