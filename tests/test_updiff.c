@@ -403,8 +403,41 @@ static void a_file_another_copy_part_still_delivers_is_not_deleted(void)
     CHECK_INT(r.gone, 2);
 }
 
+/* coreutils' "[" is a pattern to Copy and Delete (A1200 2026-12-19: the Update left the old one) */
+static void a_name_with_a_pattern_character_is_escaped(void)
+{
+    static const char *const a_lines[] = {
+        "copy-userland 1 00000001 Files/userland/bin/[\n", "copy-userland 1 00000002 Files/userland/bin/ls\n",
+        "copy-userland 0 00000000 copy#Files/userland/bin#bin\n", 0 };
+    static const char *const b_lines[] = {
+        "copy-userland 1 00000003 Files/userland/bin/[\n", "copy-userland 1 00000004 Files/userland/bin/ls\n",
+        "copy-userland 1 00000005 Files/userland/bin/sub/a(1)\n",
+        "copy-userland 0 00000000 copy#Files/userland/bin#bin\n", 0 };
+    static const char *const c_lines[] = {
+        "copy-userland 1 00000004 Files/userland/bin/ls\n",
+        "copy-userland 0 00000000 copy#Files/userland/bin#bin\n", 0 };
+    char a[1024], b[1024];
+    ud_result r;
+    build(a, a_lines), build(b, b_lines);
+    out[0] = 0;
+    CHECK(ud_compare(a, b, "VTC:distkit", &r, collect, 0) == 0);
+    CHECK_STR(out,
+        "copy-userland: Copy \"VTC:distkit/Files/userland/bin/'[\" \"UP-Term:bin\" CLONE QUIET\n"
+        "copy-userland: Copy \"VTC:distkit/Files/userland/bin/ls\" \"UP-Term:bin/ls\" CLONE QUIET\n"
+        "copy-userland: If NOT EXISTS \"UP-Term:bin/sub\"\n"
+        "copy-userland:   MakeDir \"UP-Term:bin/sub\"\n"
+        "copy-userland: EndIf\n"
+        "copy-userland: Copy \"VTC:distkit/Files/userland/bin/sub/a'(1')\" \"UP-Term:bin/sub\" CLONE QUIET\n");
+    build(a, a_lines), build(b, c_lines);
+    out[0] = 0;
+    CHECK(ud_compare(a, b, "VTC:distkit", &r, collect, 0) == 0);
+    CHECK(strstr(out, "If EXISTS \"UP-Term:bin/[\"\n") != 0);
+    CHECK(strstr(out, "  Delete \"UP-Term:bin/'[\" QUIET\n") != 0);
+}
+
 void suite_updiff(void)
 {
+    a_name_with_a_pattern_character_is_escaped();
     a_file_another_copy_part_still_delivers_is_not_deleted();
     same_kit();
     one_changed_step_file();
