@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """dist/S/safe-off names only commands the kit installs (plan 2026-10-29-patina-p4-capture-notify-power.md R4.12).
 Every command word in the script is an AmigaDOS script keyword or a program an install.dos copies to UP-Term:bin or C:
-(Reboot; amnotify, which the up-patina add-on installs since the Patina split a60c6561, as it does the System menu that
+(Reboot; amnotify, which the up-winner add-on installs, as it does the System menu that
 runs safe-off); the script itself ships in the base kit's S drawer and is copied to UP-Term:S."""
-import pathlib, re, unittest
+import pathlib, re, sys, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 KEYWORDS = {"if", "else", "endif"}
 SCRIPT = (ROOT / "dist/S/safe-off").read_text()
 DOS = (ROOT / "dist/install.dos").read_text()
 PARTS = (ROOT / "dist/parts.txt").read_text()
-# up-patina's drawer is in the pinned Patina source (patina split S9)
-PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
-ADDON_DOS = (PATINA_SRC / "dist/addons/patina/install.dos").read_text()
+sys.path.insert(0, str(ROOT / "tools"))
+from kitsize import WINNER_SRC  # noqa: E402  (up-winner's drawer is in the pinned Winner source)
+ADDON_DOS = (WINNER_SRC / "dist/addons/winner/install.dos").read_text()
 
 
 def words():
@@ -40,7 +40,7 @@ class SafeOff(unittest.TestCase):
         for line in SCRIPT.splitlines():
             if "amnotify" in line and not line.strip().startswith(";"):
                 self.assertTrue(line.strip().startswith("UP-Term:bin/amnotify"), line)
-        self.assertRegex(ADDON_DOS, r"(?m)^Copy Patina .*\bamnotify\b.* UPTREAL:bin\b")
+        self.assertRegex(ADDON_DOS, r"(?m)^Copy Winner .*\bamnotify\b.* UPTREAL:bin\b")
 
     def test_menu_row_and_key(self):
         km = (ROOT / "dist/keymap").read_text()

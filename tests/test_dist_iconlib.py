@@ -19,11 +19,10 @@ FLAT = ('Patina-Flat', 'IPrefs', 'If EXISTS SYS:UP-Term/bin/patina-flat', '  Run
 INSTALLER = (ROOT / 'dist/Install.installer').read_text(encoding='latin-1')
 DOS = mi.build(ROOT / 'dist/install.dos', 'base')
 UNINSTALL = (ROOT / 'dist/Uninstall').read_text(encoding='latin-1')
-# the Patina-Flat block moved to the up-patina add-on with the Patina split (a60c6561)
-# up-patina's drawer and parts.txt are in the pinned Patina source (patina split S9), as in test_dist_installer
-PATINA_SRC = mi.kitsize.PATINA_SRC
-PATINA_DOS = mi.build(PATINA_SRC / 'dist/addons/patina/install.dos', 'patina')
-PATINA_INSTALLER = mi.build(PATINA_SRC / 'dist/addons/patina/Install.installer', 'patina')
+# the flat look's block is up-flat's; its drawer and up-winner's are in their pinned sources, and both must still assemble
+for _pid in ('flat', 'winner'):
+    for _f in ('install.dos', 'Install.installer'):
+        mi.build(mi.kitsize.addon_dir(_pid) / _f, _pid)
 
 
 def option():
@@ -142,7 +141,7 @@ class IconLib(unittest.TestCase):
             self.assertFalse((pathlib.Path(d) / 'Startup-Sequence.up-term').exists())
 
     def test_install_dos_and_installer_report_a_block_that_found_no_anchor(self):
-        # the FLAT block is up-patina's: its scripts are assembled by Patina's own mkinstaller (S9, as e395e1bd)
+        # the flat look's block is up-flat's: its scripts are assembled by Patina's own mkinstaller
         for name, cmd, dos, installer in (('REMLIB', 'RemLib SetPatch', DOS, INSTALLER),):
             i = dos.index('vsh instssblock.sh ' + cmd)
             self.assertIn('Delete >NIL: ENV:UPTSSFAIL' + name, dos[i - 200:i])
