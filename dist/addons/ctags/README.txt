@@ -1,4 +1,4 @@
-up-ctags: ctags, the source tag generator, for UP-Term
+upkg-ctags: ctags, the source tag generator, for UP-Term
 
 Contents: bin/ctags, share/man/man1/ctags.1, licenses/ctags.
 Licence: GPL v2 or later; see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, share, licenses)
 change of the path. In an UP-Term window, in vsh:
   ctags --version
 
-Install: run Install (Installer) or, with upkg, install up-ctags. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-ctags. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

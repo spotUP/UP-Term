@@ -1379,7 +1379,7 @@ $(BUILD)/amiga/Reboot: install/reboot.c Makefile
 	@mkdir -p $(BUILD)/amiga
 	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -o $@ install/reboot.c
 
-# C:WBPath: puts a drawer on / takes it off the Workbench process's command path live (up-uhc: UHC:ExtBin)
+# C:WBPath: puts a drawer on / takes it off the Workbench process's command path live (upkg-uhc: UHC:ExtBin)
 $(BUILD)/amiga/WBPath: install/wbpath.c config/cmdpath.h tty/qmark.h
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ install/wbpath.c
@@ -1863,21 +1863,21 @@ $(BUILD)/amiga/pty-handler: handler/pty_handler.c $(UPTERM_VERSION_H) handler/pt
 # The install kit: build/up-term.lha -- a drawer UP-Term with Install (an
 # Installer script and its icon), Uninstall, README.txt, LICENSES.txt and Files/ (the rest).
 KIT := $(BUILD)/dist/up-term
-# the archive names are dist/packages.txt's (up-claude, up-pi and up-python stand alone)
-KIT_claude := $(BUILD)/dist/up-claude
-KIT_pi := $(BUILD)/dist/up-pi
-KIT_nvim := $(BUILD)/dist/up-nvim
-KIT_python := $(BUILD)/dist/up-python
-KIT_dopus := $(BUILD)/dist/up-dopus
-KIT_uhc := $(BUILD)/dist/up-uhc
+# the archive names are dist/packages.txt's (upkg-claude, upkg-pi and upkg-python stand alone)
+KIT_claude := $(BUILD)/dist/upkg-claude
+KIT_pi := $(BUILD)/dist/upkg-pi
+KIT_nvim := $(BUILD)/dist/upkg-nvim
+KIT_python := $(BUILD)/dist/upkg-python
+KIT_dopus := $(BUILD)/dist/upkg-dopus
+KIT_uhc := $(BUILD)/dist/upkg-uhc
 KIT_winner := $(BUILD)/dist/upkg-winner
 KIT_flat := $(BUILD)/dist/upkg-patina
 # the upkg-only packages: every id of dist/slim.txt (git, perl, vim, bitchx, vbcc and the application ports); one stage
 # drawer and one dist-<id> target each, from the table, no target per package
 SLIM_IDS := $(shell python3 tools/slim.py ids)
 SLIM_DIST := $(addprefix dist-,$(SLIM_IDS))
-# the drawer is build/dist/<archive> of packages.txt (what ADDON_STAGE makes and mkkit.py reads), not up-<id>:
-# hexedit's archive is up-hexed, so up-$(p) staged its payload into a drawer no archive packed
+# the drawer is build/dist/<archive> of packages.txt (what ADDON_STAGE makes and mkkit.py reads), not upkg-<id>:
+# hexedit's archive is upkg-hexed, so upkg-$(p) staged its payload into a drawer no archive packed
 $(foreach k,$(shell python3 tools/slim.py kits),$(eval KIT_$(firstword $(subst =, ,$(k))) := $(BUILD)/dist/$(lastword $(subst =, ,$(k)))))
 # the patched ixemul (P6): built in ixemul-vtcon with sh docker/build.sh
 IXEMUL_LIB ?= $(UPTERM_ROOT)/ixemul-vtcon/build295/library/68020/68881/amigaos/ixemul.library
@@ -2020,7 +2020,7 @@ dist-base: amiga jbmono bebbossh $(BUILD)/amiga/UPConsole $(BUILD)/amiga/up-cons
 	@ls -la $(BUILD)/up-term.lha
 
 # The add-on archives (dist/packages.txt): each stages its payload into build/dist/<archive>/Files and
-# tools/mkkit.py does the rest. up-nvim needs the base (up-term.lha) installed first on the
+# tools/mkkit.py does the rest. upkg-nvim needs the base (up-term.lha) installed first on the
 # Amiga; Claude, amiga-pi and Python3 stand alone.
 ADDON_STAGE = rm -rf $(BUILD)/dist/$(call pkg,$(1),archive) && mkdir -p $(BUILD)/dist/$(call pkg,$(1),archive)/Files \
 	&& cp $(BUILD)/amiga/upupdate $(BUILD)/dist/$(call pkg,$(1),archive)/Files/
@@ -2079,7 +2079,7 @@ $(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24: $(wildcard $(DOPUS_TOOLBA
 	rm -rf $(DOPUS_TOOLBAR_DIR)/Images $(DOPUS_TOOLBAR_DIR)/Buttons
 	$(VENV_PY) tools/gen_dopus_toolbar.py dist/dopus-toolbar.txt $(LUCIDE_TGZ) $(PHOSPHOR_TTF) $(DOPUS_TOOLBAR_DIR)/upstream/DOpus5/Buttons/Toolbar $(DOPUS_TOOLBAR_DIR) $(DOPUS_TOOLBAR_HAND)
 dopus-toolbar: $(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24
-# up-dopus: the unmodified upstream Directory Opus 5 68k archives (dist/addons/dopus/archives.txt), each checked
+# upkg-dopus: the unmodified upstream Directory Opus 5 68k archives (dist/addons/dopus/archives.txt), each checked
 # against its md5 in vendor/dopus5-5.104/ (download URLs: dist/addons/dopus/SOURCE.txt) and unpacked into its
 # drawer of Files (one literal of DirectoryOpus is then fixed in place, tools/dopus_iprefs_patch.py); Install runs upstream's own "Install DOpus5" from the drawer that fits the CPU
 dist-dopus: $(BUILD)/amiga/upupdate $(LHA)
@@ -2120,7 +2120,7 @@ $(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp
 	$(PATINA_MAKE) build/amiga/$*
 $(WINNER_SRC_BUILD)/amiga/%: $(WINNER_PIN)/src/.stamp
 	$(WINNER_MAKE) build/amiga/$*
-# up-uhc: no UHC files (owner decision 2026-10-27): install.dos downloads the author's installer uhcinstall on the
+# upkg-uhc: no UHC files (owner decision 2026-10-27): install.dos downloads the author's installer uhcinstall on the
 # user's machine and runs it. The kit holds only unstartup-uhc.sh (dist/unstartup.sh, copied), which takes the legacy
 # ";BEGIN uhc" block of up-uhc 1.0 to 1.3 out of S:User-Startup.
 dist-uhc: $(BUILD)/amiga/upupdate $(LHA)
@@ -2144,20 +2144,20 @@ $(foreach p,$(SLIM_IDS),$(eval $(call SLIM_RULE,$(p))))
 # build/up-term-full.lha, the offline kit (owner 2026-11-12): up-term.lha plus a Packages drawer with every .ipk of
 # the feed and Install-Packages, an AmigaDOS script that installs them all with no network (run from the kit's
 # drawer after Install). Run after `make dist`; FULL_BASE / FULL_IPK name another cut (a released one).
-# up-uhc is installed only when the Amiga has a running TCP/IP stack (owner 2026-11-12): its install.dos downloads the
+# upkg-uhc is installed only when the Amiga has a running TCP/IP stack (owner 2026-11-12): its install.dos downloads the
 # author's uhcinstall, which downloads UHC; the UHC files are the author's, with no redistribution grant in the tree
 # (dist/addons/uhc/LICENSES.txt, owner decision 2026-10-27 at dist-uhc), so the kit carries none of them. The stack test
 # is Get-UP-Term's: the kit's Files/tcpprobe returns 0 when bsdsocket.library opens (Install-Packages runs from the
 # kit's drawer). No stack: one [INFO] line instead, the .ipk stays in Packages for later. UHC's installer also needs
-# LhA (dist/addons/uhc/install.dos stops with an error without it, and upkg then leaves up-uhc unpacked and retries its
+# LhA (dist/addons/uhc/install.dos stops with an error without it, and upkg then leaves upkg-uhc unpacked and retries its
 # configure on every later install, rig OS 3.2 2026-11-12): no LhA in the path, the same kind of [INFO] line instead.
-# up-uhc goes before up-dopus.
+# upkg-uhc goes before upkg-dopus.
 # The count check counts one `upkg install` line per package (the uhc one is indented inside its If).
 # The target removes nothing: a package left in build/dist-full by an older cut fails the count check below.
-# up-dopus goes last, after one [INFO] line: its install.dos runs upstream's own Install DOpus5 Installer script, which
+# upkg-dopus goes last, after one [INFO] line: its install.dos runs upstream's own Install DOpus5 Installer script, which
 # has no unattended mode (Novice still asks and shows messages), so its window waits for answers; every other package
-# is in by then. No package Depends on up-dopus, so the order breaks nothing.
-# tools/rig/full_kit_rig.py runs this kit on a rig, base and every package except up-dopus; run it before a release.
+# is in by then. No package Depends on upkg-dopus, so the order breaks nothing.
+# tools/rig/full_kit_rig.py runs this kit on a rig, base and every package except upkg-dopus; run it before a release.
 FULL_BASE ?= $(BUILD)/up-term.lha
 FULL_IPK ?= $(BUILD)/ipk
 FULL_STAGE := $(BUILD)/dist-full/up-term
@@ -2170,14 +2170,14 @@ dist-full: $(LHA)
 	  echo "; Install the base first (Install), then in a Shell:  CD <this drawer>  and  Execute Install-Packages"; \
 	  echo "FailAt 21"; echo "Stack 262144"; \
 	  d=; for f in $(FULL_IPK)/*.ipk; do b=$$(basename $$f); case $$b in \
-	    up-dopus_*) d=$$b;; \
-	    up-uhc_*) echo "Files/tcpprobe >NIL:"; echo "If WARN"; \
-	      echo "  Echo \"[INFO] up-uhc skipped: UHC comes from its author's server at install time (not ours to pack) and this Amiga has no running TCP/IP stack: later run  UP-Term:bin/upkg install Packages/$$b\""; \
+	    upkg-dopus_*) d=$$b;; \
+	    upkg-uhc_*) echo "Files/tcpprobe >NIL:"; echo "If WARN"; \
+	      echo "  Echo \"[INFO] upkg-uhc skipped: UHC comes from its author's server at install time (not ours to pack) and this Amiga has no running TCP/IP stack: later run  UP-Term:bin/upkg install Packages/$$b\""; \
 	      echo "Else"; echo "  Which >NIL: LhA"; echo "  If WARN"; \
-	      echo "    Echo \"[INFO] up-uhc skipped: UHC's own installer needs LhA to unpack UHC and this Amiga has none: install LhA (Aminet: util/arc/lha), then run  UP-Term:bin/upkg install Packages/$$b\""; \
+	      echo "    Echo \"[INFO] upkg-uhc skipped: UHC's own installer needs LhA to unpack UHC and this Amiga has none: install LhA (Aminet: util/arc/lha), then run  UP-Term:bin/upkg install Packages/$$b\""; \
 	      echo "  Else"; echo "    UP-Term:bin/upkg install Packages/$$b"; echo "  EndIf"; echo "EndIf";; \
 	    *) echo "UP-Term:bin/upkg install Packages/$$b";; esac; done; \
-	  if [ -n "$$d" ]; then echo "Echo \"[INFO] up-dopus last: the Directory Opus 5 Installer window opens now and waits for your answers\""; \
+	  if [ -n "$$d" ]; then echo "Echo \"[INFO] upkg-dopus last: the Directory Opus 5 Installer window opens now and waits for your answers\""; \
 	    echo "UP-Term:bin/upkg install Packages/$$d"; fi; \
 	} > $(FULL_STAGE)/Install-Packages
 	chmod 755 $(FULL_STAGE)/Install-Packages
@@ -2271,7 +2271,7 @@ dist-check: dist-check-ports $(BUILD)/amiga/keymap.o $(BUILD)/updiff_kit_drv $(C
 	  KIT=$(BUILD)/dist/$$a python3 tests/test_dist_modes.py; \
 	  KIT=$(BUILD)/dist/$$a python3 tests/test_dist_stack.py; \
 	done
-	@for s in amigados arexx amiga-c-build amiga-autodocs; do grep -q " up-pi/Files/skills/$$s/SKILL.md$$" $(BUILD)/up-pi.lst || { echo "dist-check: up-pi.lha lacks Files/skills/$$s/SKILL.md"; exit 1; }; done
+	@for s in amigados arexx amiga-c-build amiga-autodocs; do grep -q " upkg-pi/Files/skills/$$s/SKILL.md$$" $(BUILD)/upkg-pi.lst || { echo "dist-check: upkg-pi.lha lacks Files/skills/$$s/SKILL.md"; exit 1; }; done
 	@python3 tools/pkgs.py index $(BUILD) | cmp -s - $(BUILD)/upkg-index.txt || { echo "dist-check: $(BUILD)/upkg-index.txt does not match the archives: make dist-index"; exit 1; }
 	IPK_REQUIRE=1 python3 tests/test_dist_ipk.py
 	python3 tools/pkgs.py check-released $(BUILD)/ipk

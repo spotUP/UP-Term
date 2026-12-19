@@ -4,23 +4,23 @@
 Flow (the product's top-level entry point is the typed command; the sentinel is a file the install makes):
   0  `upkg update` against the served feed must return 0 (D2). A rig without working AmiSSL fails here, with
      a clear message: the run then moves to the A1200 (keys typed into the window with ami.py key).
-  1  `upkg browse`; Down to the row up-vim (the row index comes from `upkg list`), Return opens the info box
+  1  `upkg browse`; Down to the row upkg-vim (the row index comes from `upkg list`), Return opens the info box
      (Install, Back), Return on Install runs the install: its output scrolls in the programbox until the
-     sentinel UP-Term:pkg/up-vim/Uninstall appears, then Return (OK) goes back to the list.
+     sentinel UP-Term:pkg/upkg-vim/Uninstall appears, then Return (OK) goes back to the list.
   2  Delete on the same row (the cursor stays on it; Return launches an installed add-on, opkg patch 0040) asks
-     "Remove up-vim?" (--defaultno starts on No), y answers Yes; the programbox shows the output, Return (OK) goes
+     "Remove upkg-vim?" (--defaultno starts on No), y answers Yes; the programbox shows the output, Return (OK) goes
      back to the list. The sentinel must be gone.
   3  `q` leaves the browser.
-Colour: the row up-vim is green when installed (Z2 in the item text). No live dump of the window's cell attributes exists in the
+Colour: the row upkg-vim is green when installed (Z2 in the item text). No live dump of the window's cell attributes exists in the
 rig (vtdump replays a byte stream; snipprobe copies text only), so the colour is read from a screenshot of the
 list: the number of green pixels in the window area (reusing colour_check.pixels) must rise
 after the install and fall back after the remove.
 No Shell text: the window text (Select all + Copy) of each screen between the browser's screens must hold no shell
 prompt line and none of the old "Press Return to go back to the list." text.
-`upkg list-installed` is asserted before the run, after the install and after the remove (up-vim absent,
+`upkg list-installed` is asserted before the run, after the install and after the remove (upkg-vim absent,
 present, absent). A screenshot follows every step into the out dir (the script never looks at them).
 
-Needs: build/ipk with up-vim (make dist-ipk), the kit of `make dist`, and the kit-stage build of upterm-ports with
+Needs: build/ipk with upkg-vim (make dist-ipk), the kit of `make dist`, and the kit-stage build of upterm-ports with
 the `upkg browse` build: build/sysroot/UP-Term/bin/upkg. The rig is up (`rig.py start --max`; UPTERM_RIG=4
 for rig 4). A rig with no UP-Term: gets the base from the kit of `make dist` (every option, CURL among them) and loses
 it again at the end (rununinstall). A rig whose UP-Term:VERSIONS first line differs from the kit's gets the kit
@@ -44,7 +44,7 @@ import colour_check
 
 SYSROOT_BIN = paths.ports() / "build/sysroot/UP-Term/bin"
 UPKG = SYSROOT_BIN / "upkg"
-PKG = 'up-vim'
+PKG = 'upkg-vim'
 IPK = ir.ROOT / ('build/ipk/%s_1.0_m68k.ipk' % PKG)
 SENTINEL = 'UP-Term:pkg/%s/Uninstall' % PKG
 DEFCONF = 'UP-Term:etc/upkg.conf'
@@ -62,7 +62,7 @@ SHELL_TEXT = re.compile(r'Press Return to go back|^\s*\S*[>#$%] ?\s*(upkg|echo)\
 
 def green_off_row(out, name):
     """upkg-ui draws the selected row in the base attribute (no colour), so the cursor goes one row up for the
-    screenshot and back down onto up-vim."""
+    screenshot and back down onto upkg-vim."""
     typewin.key(UP, wait=0.8)
     shot(out, name)
     typewin.key(DOWN, wait=0.8)

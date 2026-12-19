@@ -201,8 +201,8 @@ class MakeOnly(unittest.TestCase):
         self.assertEqual(compiles(only), [])
 
 
-STAGED = ROOT / 'build/dist/up-bitchx'
-MAIN_STAGED = pathlib.Path('/Users/spot/Code/UP-Term/build/dist/up-bitchx')
+STAGED = ROOT / 'build/dist/upkg-bitchx'
+MAIN_STAGED = pathlib.Path('/Users/spot/Code/UP-Term/build/dist/upkg-bitchx')
 
 
 class NoPortsCheckout(unittest.TestCase):
@@ -215,7 +215,7 @@ class NoPortsCheckout(unittest.TestCase):
             (pathlib.Path(build) / 'dist').mkdir()
             src = STAGED if STAGED.exists() else MAIN_STAGED
             if not src.exists():
-                self.skipTest('up-bitchx not staged (make dist)')
+                self.skipTest('upkg-bitchx not staged (make dist)')
             (pathlib.Path(build) / 'dist' / row['archive']).symlink_to(src)
             old = os.environ.get('UPTERM_PORTS')
             os.environ['UPTERM_PORTS'] = empty

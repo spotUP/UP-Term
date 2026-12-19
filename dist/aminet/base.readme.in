@@ -16,10 +16,10 @@ terminfo entry for TERM=vtcon.
 This is the base archive. Neovim, Python, the Claude Code client and the pi coding
 agent are separate archives; Neovim needs this one, the other three stand alone:
   comm/term/up-term-src.lha      source of the Unix tools and of coreutils (GPL)
-  comm/misc/up-claude.lha           Claude Code client (stand-alone)
-  comm/misc/up-pi.lha         pi coding agent (stand-alone)
-  text/edit/up-nvim.lha     Neovim 0.12 (needs this archive)
-  dev/lang/up-python.lha           Python 3.14 (stand-alone, brings its own ixemul.library)
+  comm/misc/upkg-claude.lha           Claude Code client (stand-alone)
+  comm/misc/upkg-pi.lha         pi coding agent (stand-alone)
+  text/edit/upkg-nvim.lha     Neovim 0.12 (needs this archive)
+  dev/lang/upkg-python.lha           Python 3.14 (stand-alone, brings its own ixemul.library)
 
 Install: unpack, double-click Install (Installer 43 or newer). A second Install over an
 installed UP-Term offers Update and leaves your settings alone. Uninstall removes it; it

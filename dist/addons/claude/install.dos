@@ -42,7 +42,7 @@ If WARN
 EndIf
 ; C:wasabid (wasabid 0.11b4, MIT, wasabid.LICENSE): uptelnet starts it for the length of one login to the
 ; NAS, with a key of its own, so Claude Code there can work on this Amiga. It is put in only when no wasabid
-; is there (the base kit's, or one of yours): that one stays and is not ours. ENVARC:upkg/up-claude/wasabid (in the record drawer) is the
+; is there (the base kit's, or one of yours): that one stays and is not ours. ENVARC:upkg/upkg-claude/wasabid (in the record drawer) is the
 ; marker for Uninstall, and a later install updates our own copy.
 ; ENVARC:Claude/nas: the NAS drawer and deploy.py (python3 ENVARC:Claude/nas/deploy.py puts Claude Code on your NAS)
 If NOT EXISTS ENVARC:Claude
@@ -57,13 +57,13 @@ If NOT EXISTS C:wasabid
   If WARN
     Quit 20
   EndIf
-  MakeDir >NIL: ENVARC:upkg ENVARC:upkg/up-claude
-  Echo >ENVARC:upkg/up-claude/wasabid "installed by up-claude.lha"
+  MakeDir >NIL: ENVARC:upkg ENVARC:upkg/upkg-claude
+  Echo >ENVARC:upkg/upkg-claude/wasabid "installed by upkg-claude.lha"
   If WARN
     Quit 20
   EndIf
 Else
-  If EXISTS ENVARC:upkg/up-claude/wasabid
+  If EXISTS ENVARC:upkg/upkg-claude/wasabid
     Copy wasabid C:wasabid CLONE QUIET
     If WARN
       Quit 20

@@ -29,7 +29,7 @@ def clone_path(dest):
         return "Prefs/Env-Archive/up-term/keymap"
     return None
 
-# Add-on programs the kit ships in archives of their own (up-claude, up-pi), not through install.dos: (VTC: name, C: place,
+# Add-on programs the kit ships in archives of their own (upkg-claude, upkg-pi), not through install.dos: (VTC: name, C: place,
 # source relative to the workspace/checkout). A rig's C:Claude stayed a stale 11 Oct build and C:amiga-pi was missing
 # (RIG-AGENT-STAGE, 2026-10-29). amiga-pi is its own repo beside vtcon (Makefile AMIGA_PI).
 ADDONS = [("Claude", "C:Claude", ("root", "build/amiga/Claude")),

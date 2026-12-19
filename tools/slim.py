@@ -3,7 +3,7 @@
 
   python3 tools/slim.py ids                          package ids, one a line
   python3 tools/slim.py kits                         <id>=<archive> a line: the dist drawer of each package is
-                                                     build/dist/<archive>, the packages.txt archive (not up-<id>)
+                                                     build/dist/<archive>, the packages.txt archive (not upkg-<id>)
   python3 tools/slim.py remove <userland>            take every package's paths (and SOURCES.txt rows) out of <userland>
   python3 tools/slim.py stage <id> <userland> <dest> copy the package's paths from <userland> into <dest>, same
                                                      relative paths; its SOURCES.txt row goes to licenses/<id>/SOURCES.txt
@@ -41,7 +41,7 @@ def ids(path=TABLE):
 
 def kits(path=TABLE):
     """[(id, archive)] for every package: its stage drawer is named after the packages.txt archive, which
-    mkkit.py reads, and that is not always up-<id> (hexedit ships as up-hexed)."""
+    mkkit.py reads, and that is not always upkg-<id> (hexedit ships as upkg-hexed)."""
     import pkgs
     return [(i, pkgs.get(i, 'archive')) for i in ids(path)]
 

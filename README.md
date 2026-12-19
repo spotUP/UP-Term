@@ -37,7 +37,7 @@ Releases are on [spotUP/UP-Term-releases](https://github.com/spotUP/UP-Term-rele
 | `up-term.lha` (33 MB) | The base kit: terminal, Unix userland, upkg (Winner is the upkg-winner add-on, offered by Install) | The Amiga has a network: add-ons come through upkg |
 | `up-term-full.lha` (70 MB) | The base kit plus all 28 packages in a `Packages` drawer | The Amiga has no network |
 | `up-term-boot.lha` (5.7 MB) | A small downloader: fetches `up-term.lha` over https (certificate-checked) and starts its install; on an Amiga with no TCP/IP stack it first installs AmiNetXDuo (asks for the network card and DHCP), then asks you to reboot and run it again | You want the smallest file to carry over: unpack, `CD` into the drawer, `Execute Get-UP-Term TO <drawer with 110 MB free>`. Needs `lha` in the path |
-| `up-claude.lha`, `up-dopus.lha`, `up-nvim.lha`, `up-pi.lha`, `up-python.lha`, `up-uhc.lha` | Add-ons with their own Install | You want one add-on without upkg |
+| `upkg-claude.lha`, `upkg-dopus.lha`, `upkg-nvim.lha`, `upkg-pi.lha`, `upkg-python.lha`, `upkg-uhc.lha` | Add-ons with their own Install | You want one add-on without upkg |
 | `up-term-src.lha` | The sources of everything shipped | |
 
 1. Copy the archive to the Amiga and unpack it: `lha x up-term.lha`.

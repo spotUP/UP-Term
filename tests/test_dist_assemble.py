@@ -39,17 +39,17 @@ class Assemble(unittest.TestCase):
         self.assertIn('includes itself', str(e.exception))
 
     def test_values_fill_names_in_the_text(self):
-        self.assertEqual(mi.sub('@ID@/@ARCHIVE@', {'ID': 'nvim', 'ARCHIVE': 'up-nvim'}), 'nvim/up-nvim')
+        self.assertEqual(mi.sub('@ID@/@ARCHIVE@', {'ID': 'nvim', 'ARCHIVE': 'upkg-nvim'}), 'nvim/upkg-nvim')
 
     def test_an_add_on_gets_its_record_and_options_drawers_from_the_table(self):
         v = mi.read_values('nvim')
-        self.assertEqual(v['RECORD'], 'UP-Term:pkg/up-nvim')
-        self.assertEqual(v['OPTS'], 'UP-Term:pkg/up-nvim/opts')
+        self.assertEqual(v['RECORD'], 'UP-Term:pkg/upkg-nvim')
+        self.assertEqual(v['OPTS'], 'UP-Term:pkg/upkg-nvim/opts')
         self.assertEqual((v['BASEMAJOR'], v['BASEMINOR']), ('1', '0'))
         self.assertEqual(mi.read_values('base')['OPTS'], 'ENVARC:up-term/opts')
         self.assertEqual(mi.read_values('nvim')['RECORDPRE'], 'record-addon.dos')
         self.assertEqual(mi.read_values('base')['RECORDPRE'], 'record-legacy.dos')
-        self.assertEqual(mi.read_values('nvim')['RECORDP'], 'UP-Term:pkg/up-nvim/')
+        self.assertEqual(mi.read_values('nvim')['RECORDP'], 'UP-Term:pkg/upkg-nvim/')
 
     def test_the_base_gets_the_add_ons_uninstall_blocks_and_search_lines_from_the_table(self):
         v = mi.read_values('base')
@@ -75,7 +75,7 @@ class Assemble(unittest.TestCase):
             self.assertIn('Assign >NIL: UPTREAL: "$uptdir"', text, pid)
             self.assertIn('MakeDir >NIL: $uptpkg $uptrec\n', text, pid)
             self.assertIn('Copy VERSIONS $uptrec/VERSIONS ', text, pid)
-            self.assertIn('Set uptrec "UPTREAL:pkg/up-%s"' % pid, text, pid)
+            self.assertIn('Set uptrec "UPTREAL:pkg/upkg-%s"' % pid, text, pid)
             for line in text.splitlines():
                 if line.startswith(('MakeDir', 'Copy VERSIONS', 'Copy UPTPARENT')):
                     self.assertNotIn(rec, line, pid)

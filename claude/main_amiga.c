@@ -54,7 +54,7 @@
 #include "util.h"
 #include "path.h"
 
-/* the up-claude add-on's version and the build day (upterm_version.h, written by the Makefile) */
+/* the upkg-claude add-on's version and the build day (upterm_version.h, written by the Makefile) */
 #include "upterm_version.h"
 static const char vers[] = "$VER: Claude " UPCLAUDE_VERSION " (" UPTERM_DATE ") UP-Term";
 const char stack_cookie[] = "$STACK: 32768";

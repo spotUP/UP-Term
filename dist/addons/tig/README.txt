@@ -1,4 +1,4 @@
-up-tig: tig, a git browser, for UP-Term
+upkg-tig: tig, a git browser, for UP-Term
 
 Contents: bin/tig, licenses/tig.
 Licence: GPL v2 or later; see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, licenses): no ne
 change of the path. In an UP-Term window, in vsh:
   tig --version
 
-Install: run Install (Installer) or, with upkg, install up-tig. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-tig. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

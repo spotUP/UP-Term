@@ -3,7 +3,7 @@
 ; Your history (ENVARC:vtcon.history), UP-Term:var (asked, default No) and $HOME/.vshrc are kept.
 ; AmiSSL (LIBS:amisslmaster.library, the AmiSSL: assign and its drawer) stays: other programs use it, and Install-AmiSSL put it there.
 ; AmiNetXDuo (the TCP/IP stack, installed only when none was found) stays too: its own Uninstall-AmiNetXDuo, in its drawer, removes it.
-; The add-on archive up-nvim and the upkg packages up-git, up-perl and up-vim are removed first, by its own Uninstall; Claude, amiga-pi and Python3 stand alone and stay.
+; The add-on archive upkg-nvim and the upkg packages upkg-git, upkg-perl and upkg-vim are removed first, by its own Uninstall; Claude, amiga-pi and Python3 stand alone and stay.
 ; Winner's and Flat's settings (ENVARC:Winner, ENVARC:Patina/prefs, your GUI themes in ENVARC:Patina/themes, ENVARC:up-term/keymap.user) are yours and stay.
 ; Run from anywhere:  Execute Uninstall
 FailAt 21
@@ -73,14 +73,14 @@ EndIf
 @RECORDRENAMES@
 @ADDONUNINSTALL@
 ; The files of add-ons that the single kit (before the kit split) installed and
-; that no archive has taken over (UP-Term:pkg/legacy, kit-split D7): up-claude.lha and up-pi.lha
+; that no archive has taken over (UP-Term:pkg/legacy, kit-split D7): upkg-claude.lha and upkg-pi.lha
 ; took over theirs when their record is in ENVARC:upkg (tests/test_dist_addons.py holds
 ; these names to dist/packages.txt)
 If EXISTS UP-Term:pkg/legacy
-  If NOT EXISTS ENVARC:upkg/up-claude
+  If NOT EXISTS ENVARC:upkg/upkg-claude
     Delete >NIL: C:Claude C:ClaudeCode QUIET
   EndIf
-  If NOT EXISTS ENVARC:upkg/up-pi
+  If NOT EXISTS ENVARC:upkg/upkg-pi
     Delete >NIL: C:amiga-pi QUIET
   EndIf
 EndIf
@@ -176,7 +176,7 @@ If EXISTS "$updest/unstartup.sh"
 EndIf
 ; Python3: is the stand-alone Python3 archive's assign when its record is there; an older
 ; single kit's block (removed by unstartup.sh) made it otherwise
-If NOT EXISTS ENVARC:upkg/up-python
+If NOT EXISTS ENVARC:upkg/upkg-python
   Assign >NIL: Python3: EXISTS
   If NOT WARN
     Assign Python3:
@@ -420,8 +420,8 @@ If EXISTS C:Reboot
     Delete >NIL: C:Reboot QUIET
   EndIf
 EndIf
-; C:uptelnet is up-claude.lha's program too: it stays while Claude's record is there
-If NOT EXISTS ENVARC:upkg/up-claude
+; C:uptelnet is upkg-claude.lha's program too: it stays while Claude's record is there
+If NOT EXISTS ENVARC:upkg/upkg-claude
   Delete >NIL: C:uptelnet QUIET
 EndIf
 Delete >NIL: ENVARC:screenrc ENV:screenrc ENVARC:tmux.conf ENV:tmux.conf QUIET

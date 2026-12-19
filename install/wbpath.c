@@ -2,7 +2,7 @@
  *
  * "Path X ADD" changes only the Shell it runs in. Every Shell vsh starts from Workbench (UP-Term windows)
  * and every Patina launch copies the Workbench process's cli_CommandDir, so a drawer an installer adds
- * with Path alone is missing there until the next boot (UHC:ExtBin after up-uhc: "Pipe" unknown). WBPath
+ * with Path alone is missing there until the next boot (UHC:ExtBin after upkg-uhc: "Pipe" unknown). WBPath
  * puts the drawer on that path itself (dist/addons/uhc/install.dos) and takes it off again before the
  * drawer is deleted (uninstall-body.dos: the node holds a lock that blocks the delete).
  *

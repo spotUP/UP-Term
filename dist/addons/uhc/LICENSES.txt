@@ -1,4 +1,4 @@
-up-uhc: parts, licences and where the source is
+upkg-uhc: parts, licences and where the source is
 
 Part                          Licence                          Source
 ----------------------------  -------------------------------  --------------------------------------------

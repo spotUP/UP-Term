@@ -52,7 +52,7 @@ If WARN
   If WARN
     Quit 20
   EndIf
-  Echo >ENVARC:upkg/ixemul/installed-by-Python3 "up-python.lha put ixemul.library and ixnet.library in LIBS:"
+  Echo >ENVARC:upkg/ixemul/installed-by-Python3 "upkg-python.lha put ixemul.library and ixnet.library in LIBS:"
   If WARN
     Quit 20
   EndIf
@@ -82,8 +82,8 @@ Lab python
 Assign Python3: SYS:Python3
 Search >NIL: S:User-Startup ";BEGIN Python3"
 If WARN
-  MakeDir >NIL: ENVARC:upkg ENVARC:upkg/up-python
-  Copy S:User-Startup ENVARC:upkg/up-python/User-Startup.before CLONE QUIET
+  MakeDir >NIL: ENVARC:upkg ENVARC:upkg/upkg-python
+  Copy S:User-Startup ENVARC:upkg/upkg-python/User-Startup.before CLONE QUIET
   If WARN
     Quit 20
   EndIf

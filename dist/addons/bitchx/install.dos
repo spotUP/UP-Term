@@ -1,7 +1,7 @@
 .KEY DIR/A,STEP/K
 .BRA {
 .KET }
-; up-bitchx install: the BitchX IRC client and its IRCLIB (scripts, help), new in UP-Term:bin and UP-Term:lib/bx
+; upkg-bitchx install: the BitchX IRC client and its IRCLIB (scripts, help), new in UP-Term:bin and UP-Term:lib/bx
 ; Run by this archive's Install (an Installer script), which asks the questions:
 ;   Execute <archive>/Files/install.dos <archive>/Files [STEP <part>]
 ; From a Shell without Installer the same line installs everything. The Installer

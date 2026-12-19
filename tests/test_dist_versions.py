@@ -90,11 +90,11 @@ class Versions(unittest.TestCase):
         """K2-7.4: mkversions.sh --package <archive> <version> [root [part ...]] for an add-on's repositories."""
         with tempfile.TemporaryDirectory() as tmp:
             workspace(tmp)
-            r = subprocess.run(['sh', SCRIPT, '--package', 'up-nvim', '1.2', tmp, 'neovim-amiga', 'ixemul-vtcon'],
+            r = subprocess.run(['sh', SCRIPT, '--package', 'upkg-nvim', '1.2', tmp, 'neovim-amiga', 'ixemul-vtcon'],
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             lines = r.stdout.splitlines()
-            self.assertRegex(lines[0], r'^up-nvim 1\.2 \S+ \d{4}-\d\d-\d\d \(upterm [0-9a-f]+\)$')
+            self.assertRegex(lines[0], r'^upkg-nvim 1\.2 \S+ \d{4}-\d\d-\d\d \(upterm [0-9a-f]+\)$')
             self.assertEqual([l.split()[0] for l in lines[1:]], ['neovim-amiga', 'ixemul-vtcon'])
 
     def test_no_arguments_prints_todays_lines(self):
@@ -151,9 +151,9 @@ class BuiltKit(unittest.TestCase):
                          'uptelnet', 'upgetty', 'UPConsole', 'icat', 'UPDemo'), stamp[2])
 
     def test_claude_says_the_add_on_version(self):
-        # "Version C:Claude" prints the up-claude row's version (it said 1.0 while the add-on was 1.1)
-        if ARCHIVE != 'up-claude':
-            self.skipTest('up-claude only')
+        # "Version C:Claude" prints the upkg-claude row's version (it said 1.0 while the add-on was 1.1)
+        if ARCHIVE != 'upkg-claude':
+            self.skipTest('upkg-claude only')
         self.assert_ver(('Claude',), pkgs.get('claude', 'version').encode())
 
 

@@ -32,7 +32,7 @@ class Packages(unittest.TestCase):
             pkgs.parse('base  UP-Term  1.0  -  -  UP-Term:\n')
 
     def test_launch_column_is_parsed_and_every_value_is_a_dash_or_a_command_line(self):
-        r = pkgs.parse('nano  up-nano  1.0  1.0  80  UP-Term:pkg/up-nano  -  vtcon  UP-Term:bin/nano\n')[0]
+        r = pkgs.parse('nano  upkg-nano  1.0  1.0  80  UP-Term:pkg/upkg-nano  -  vtcon  UP-Term:bin/nano\n')[0]
         self.assertEqual(r['launch'], 'UP-Term:bin/nano')
         for row in pkgs.rows():
             self.assertTrue(row['launch'] == '-' or ':' in row['launch'], row['id'])
@@ -74,9 +74,9 @@ class Packages(unittest.TestCase):
             if r['needs-base'] == '-':
                 self.assertFalse(r['archive'].lower().startswith('up-term'), r['id'])
             else:
-                self.assertTrue(r['archive'].startswith(('up-', 'upkg-')), r['id'])
+                self.assertTrue(r['archive'].startswith('upkg-'), r['id'])
         self.assertEqual({r['id'] for r in ROWS[1:] if r['needs-base'] == '-'}, {'claude', 'dopus', 'pi', 'python', 'flat'})
-        self.assertEqual([r['archive'] for r in ROWS], ['up-term', 'up-claude', 'up-pi', 'up-nvim', 'up-python', 'up-dopus', 'up-uhc', 'upkg-patina', 'upkg-winner'])
+        self.assertEqual([r['archive'] for r in ROWS], ['up-term', 'upkg-claude', 'upkg-pi', 'upkg-nvim', 'upkg-python', 'upkg-dopus', 'upkg-uhc', 'upkg-patina', 'upkg-winner'])
 
     def test_a_stand_alone_archive_with_an_ixemul_version_carries_the_library(self):
         for r in ROWS[1:]:
@@ -99,8 +99,8 @@ class Packages(unittest.TestCase):
                 seen.add(p)
 
     def test_the_cli_answers_what_the_makefile_asks(self):
-        self.assertEqual(pkgs.get('nvim', 'archive'), 'up-nvim')
-        self.assertEqual(pkgs.get('python', 'archive'), 'up-python')
+        self.assertEqual(pkgs.get('nvim', 'archive'), 'upkg-nvim')
+        self.assertEqual(pkgs.get('python', 'archive'), 'upkg-python')
         self.assertEqual(pkgs.get('claude', 'handed'), 'Files/Claude')
         with self.assertRaises(SystemExit):
             pkgs.get('nope', 'archive')
@@ -114,7 +114,7 @@ class Renames(unittest.TestCase):
     def test_every_new_name_is_a_package_and_no_old_name_is(self):
         archives = {r['archive'] for r in pkgs.rows()}
         pairs = pkgs.renames()
-        self.assertEqual(len(pairs), 13)
+        self.assertEqual(len(pairs), 41)
         for old, new in pairs:
             self.assertIn(new, archives)
             self.assertNotIn(old, archives)
@@ -128,10 +128,20 @@ class Renames(unittest.TestCase):
         at the same version `upkg upgrade` says everything is up to date and the old package stays."""
         ver = {r['archive']: r['version'] for r in pkgs.rows()}
         olds = pkgs.rename_old_versions()
-        self.assertEqual(sorted(olds), ['up-hexed', 'up-picom', 'up-sqlite', 'upkg-patina', 'upkg-winner'])
+        self.assertEqual(sorted(olds), sorted(r['archive'] for r in pkgs.addons()))     # every add-on shipped as up-*
         num = lambda v: tuple(int(x) for x in v.split('.'))
         for new, old_v in olds.items():
             self.assertGreater(num(ver[new]), num(old_v), '%s %s is not newer than its old name at %s' % (new, ver[new], old_v))
+
+    def test_every_name_of_the_last_release_is_an_old_name_at_its_shipped_version(self):
+        """An installed up-* package is upgraded only through a line of package-renames.txt. A release that ships the
+        upkg-* names makes released.txt hold those: then this covers only the old names still in it."""
+        shipped = {l.split()[0]: l.split()[2].split('-r')[0] for l in pkgs.RELEASED.read_text().splitlines()
+                   if l and not l.startswith('#')}
+        table = {f[0]: f[2] for f in (l.split() for l in pkgs.RENAMES.read_text().splitlines()) if len(f) == 3 and f[0] != '#'}
+        for name, version in shipped.items():
+            if not name.startswith('upkg-'):
+                self.assertEqual(table.get(name), version, name)
 
     def test_every_add_on_of_the_table_was_renamed_and_its_record_ends_in_its_new_name(self):
         renamed = {n for _, n in pkgs.renames()}
@@ -140,10 +150,6 @@ class Renames(unittest.TestCase):
                 self.assertEqual(pkgs.old_record(r), [])
                 continue
             self.assertTrue(r['record'].rstrip('/').endswith('/' + r['archive']), r['id'])
-            if r['archive'] in pkgs.NEW_PACKAGES:      # born as up-<x>: no old record to migrate
-                self.assertNotIn(r['archive'], renamed, r['id'])
-                self.assertEqual(pkgs.old_record(r), [], r['id'])
-                continue
             self.assertIn(r['archive'], renamed, r['id'])
             for old, new in pkgs.old_record(r):
                 self.assertEqual(new, r['record'].rstrip('/'))
@@ -248,7 +254,7 @@ class Readme(unittest.TestCase):
 
 
 class BaseArchiveName(unittest.TestCase):
-    """Owner 2026-10-20: every published file is up-*, the base too (up-term.lha, up-term-src.lha). The product, the
+    """Owner 2026-10-20: the base is published as up-term.lha and its source as up-term-src.lha; the add-ons are upkg-*. The product, the
     UP-Term: assign and its record stay UP-Term."""
 
     def test_the_base_archive_is_up_term_and_its_record_is_still_the_assign(self):

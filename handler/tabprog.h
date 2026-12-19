@@ -104,9 +104,9 @@ static const struct tab_prog tab_progs[] = {
     { TABPROG_TUTORIAL_FILE, TABPROG_TUTORIAL_CMD, "T:UP-Term-tutorial", "",
       "The tutorial is not installed:\nUP-Term:bin/tutorial was not found.\n\nInstall UP-Term from its archive to get it.",
       TABPROG_TUTORIAL_COLS, TABPROG_TUTORIAL_ROWS },
-    /* amiga-pi (the up-pi package) takes the same stack cookie as Claude */
+    /* amiga-pi (the upkg-pi package) takes the same stack cookie as Claude */
     { "C:amiga-pi", "C:amiga-pi", "T:UP-Term-pi", "Stack 32768\n",
-      "pi is not installed:\nC:amiga-pi was not found.\n\nInstall the up-pi package to get it.", 0, 0 }
+      "pi is not installed:\nC:amiga-pi was not found.\n\nInstall the upkg-pi package to get it.", 0, 0 }
 };
 
 /* The program a menu item runs in a tab of its own (the handler's menu, and

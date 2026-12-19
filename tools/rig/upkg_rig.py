@@ -8,25 +8,25 @@ The config is UP-Term:etc/upkg.conf, asserted byte for byte equal to dist/upkg.c
 T:upkg-rig.conf with only its `src/gz` line changed to the Mac's http feed (https is P10.7); every command runs
 `upkg -f T:upkg-rig.conf ...`. Rig up (`rig.py start --max`); the base of the kit of `make dist` is installed first when the rig has none (or an older one)
 and uninstalled again at the end when this run installed it.
-The package is named as the feed names it (up-nvim, up-claude), the way `upkg list` prints it.
+The package is named as the feed names it (upkg-nvim, upkg-claude), the way `upkg list` prints it.
 
   version     `upkg --version` prints "based on opkg 0.9.0": the opkg binary ran, not the vsh script   (sentinel)
   updatelist  `upkg update`, then `upkg list` names the 4 add-ons
-  install     `upkg install up-nvim`: files land (Files/install.dos ran under ixemul /bin/sh), the status
+  install     `upkg install upkg-nvim`: files land (Files/install.dos ran under ixemul /bin/sh), the status
               record is in UP-Term:pkg/upkg/status, T:upkg-stage holds nothing for nvim (`dest root /` reached T:)
   upgrade     a feed with nvim 1.1 (ipk rebuilt in a temp drawer; the real version is untouched): `upkg upgrade`
   migrate     the OLD name (UP-Term-nvim 1.0, no Replaces, its record in UP-Term:pkg/UP-Term-nvim) is installed from a temp
-              feed; the real feed then names up-nvim with Replaces/Conflicts/Provides: UP-Term-nvim. `upkg upgrade`
-              alone is run and recorded; `upkg install up-nvim` must remove UP-Term-nvim (its prerm runs the old
-              Uninstall, no requester) and leave only up-nvim, files and the up-nvim record drawer   (sentinel: the
+              feed; the real feed then names upkg-nvim with Replaces/Conflicts/Provides: UP-Term-nvim. `upkg upgrade`
+              alone is run and recorded; `upkg install upkg-nvim` must remove UP-Term-nvim (its prerm runs the old
+              Uninstall, no requester) and leave only upkg-nvim, files and the upkg-nvim record drawer   (sentinel: the
               opkg line that removes/replaces UP-Term-nvim)
-  remove      `upkg remove up-nvim`: files, status record and record drawer gone, no T:upkg-stage left
+  remove      `upkg remove upkg-nvim`: files, status record and record drawer gone, no T:upkg-stage left
   needsbase   UP-Term:VERSIONS faked older than nvim's needs-base: install refused, nothing written (restored)
-  badsum      Packages holds a wrong SHA256sum for up-claude: install refused, nothing written
-  appaddon    an app add-on of tools/mkappaddons.py (up-nano): `upkg install up-nano` lands UP-Term:bin/nano and
-              its record, nano runs (sentinel: "GNU nano" from `nano --version`); `upkg remove up-nano` takes the
+  badsum      Packages holds a wrong SHA256sum for upkg-claude: install refused, nothing written
+  appaddon    an app add-on of tools/mkappaddons.py (upkg-nano): `upkg install upkg-nano` lands UP-Term:bin/nano and
+              its record, nano runs (sentinel: "GNU nano" from `nano --version`); `upkg remove upkg-nano` takes the
               binary, UP-Term:share/nano, the record drawer and the status record away again
-  zipaddon    the same for up-zip (zip left the base for an add-on): UP-Term:bin/zip lands, `zip -h` prints
+  zipaddon    the same for upkg-zip (zip left the base for an add-on): UP-Term:bin/zip lands, `zip -h` prints
               "Zip 3.0" (sentinel), remove takes it away again
 
 Resumable (RULES section 6a): the verdict of each case goes to build/<rig>/upkg/<case>.json with a
@@ -50,11 +50,11 @@ ROOT = ir.ROOT
 VTC = ir.VTC
 BUILD = ROOT / 'build'
 OUT = paths.REPORTS / 'upkg'
-NVIM = 'up-nvim'
+NVIM = 'upkg-nvim'
 CONF = 'T:upkg-rig.conf'
 STATUS = 'UP-Term:pkg/upkg/status'
 STAGE = 'T:upkg-stage'
-ADDONS = ['up-claude', 'up-pi', 'up-nvim', 'up-python']
+ADDONS = ['upkg-claude', 'upkg-pi', 'upkg-nvim', 'upkg-python']
 CASES = ['version', 'updatelist', 'install', 'upgrade', 'migrate', 'remove', 'needsbase', 'badsum', 'listnew', 'appaddon', 'zipaddon']
 OLD_NVIM = 'UP-Term-nvim'
 
@@ -356,18 +356,18 @@ def case_needsbase(ck, rel):
 
 
 def case_badsum(ck, rel):
-    if installed_version('up-claude') or exists('ENVARC:upkg/up-claude'):
-        ck(False, 'badsum: precondition, up-claude is installed (ENVARC:upkg/up-claude): remove it first')
+    if installed_version('upkg-claude') or exists('ENVARC:upkg/upkg-claude'):
+        ck(False, 'badsum: precondition, upkg-claude is installed (ENVARC:upkg/upkg-claude): remove it first')
         return
     text = (BUILD / 'ipk/Packages').read_text()
-    good = next(p for p in parse_packages(text) if p['Package'] == 'up-claude')['SHA256sum']
-    rel.set(packages=edit_packages(text, 'up-claude', SHA256sum=('0' if good[0] != '0' else '1') + good[1:]))
+    good = next(p for p in parse_packages(text) if p['Package'] == 'upkg-claude')['SHA256sum']
+    rel.set(packages=edit_packages(text, 'upkg-claude', SHA256sum=('0' if good[0] != '0' else '1') + good[1:]))
     upkg('upkgupd', 'update')
-    rc, out = upkg('upkgsum', 'install up-claude')
+    rc, out = upkg('upkgsum', 'install upkg-claude')
     ck(rc != 0 and re.search(r'sha256|checksum|corrupt package file', out, re.I), 'badsum: refused over the checksum', out[-400:])
-    ck(installed_version('up-claude') is None, 'badsum: no status record for up-claude', installed_version('up-claude'))
-    ck(not exists('ENVARC:upkg/up-claude'), 'badsum: no ENVARC:upkg/up-claude')
-    ck(not exists('%s/up-claude' % STAGE), 'badsum: nothing of up-claude under %s' % STAGE)
+    ck(installed_version('upkg-claude') is None, 'badsum: no status record for upkg-claude', installed_version('upkg-claude'))
+    ck(not exists('ENVARC:upkg/upkg-claude'), 'badsum: no ENVARC:upkg/upkg-claude')
+    ck(not exists('%s/upkg-claude' % STAGE), 'badsum: nothing of upkg-claude under %s' % STAGE)
 
 
 def without_package(text, pkg):
@@ -378,7 +378,7 @@ def without_package(text, pkg):
 def case_listnew(ck, rel):
     """patch 0023/0022 on the rig: update keeps <feed>.prev, list-new prints what the last update added,
     (host: pkgs/opkg/check/list_new.sh)."""
-    pkg = 'up-pi'
+    pkg = 'upkg-pi'
     full = (BUILD / 'ipk/Packages').read_text()
     lists = 'UP-Term:pkg/upkg/lists'
     ir.run('Delete >NIL: %s/#? QUIET' % lists)
@@ -426,12 +426,12 @@ def app_addon(ck, rel, case, pkg, files, sentinel, want):
 
 
 def case_appaddon(ck, rel):
-    app_addon(ck, rel, 'appaddon', 'up-nano', ['UP-Term:bin/nano', 'UP-Term:share/nano'],
+    app_addon(ck, rel, 'appaddon', 'upkg-nano', ['UP-Term:bin/nano', 'UP-Term:share/nano'],
               'UP-Term:bin/nano --version', 'GNU nano')
 
 
 def case_zipaddon(ck, rel):
-    app_addon(ck, rel, 'zipaddon', 'up-zip', ['UP-Term:bin/zip'], 'UP-Term:bin/zip -h', 'Zip 3.0')
+    app_addon(ck, rel, 'zipaddon', 'upkg-zip', ['UP-Term:bin/zip'], 'UP-Term:bin/zip -h', 'Zip 3.0')
 
 
 TABLE = {'version': case_version, 'updatelist': case_updatelist, 'install': case_install, 'upgrade': case_upgrade, 'migrate': case_migrate,
@@ -639,7 +639,7 @@ def cli(argv):
     for c, why in skip:
         print('[SKIP] %s: %s' % (c, why))
     if todo:
-        for need in [BUILD / 'ipk/Packages', BUILD / 'dist/up-nvim/Files/install.dos']:
+        for need in [BUILD / 'ipk/Packages', BUILD / 'dist/upkg-nvim/Files/install.dos']:
             if not need.exists():
                 raise SystemExit('upkg_rig: no %s: make dist dist-ipk first' % need)
     with paths.rig_lock():

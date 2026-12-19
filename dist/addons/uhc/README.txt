@@ -1,4 +1,4 @@
-up-uhc: the UHC tools (Ultimate Hunting Companion) for AmigaOS 3, for UP-Term
+upkg-uhc: the UHC tools (Ultimate Hunting Companion) for AmigaOS 3, for UP-Term
 
 Contents: this package carries no UHC files. Install runs UHC's own installer: it downloads uhcinstall from
 uhc.megaburken.net and runs it (ARCH=os3 DEST=SYS:UHC SILENT). That installer downloads and unpacks the UHC tools
@@ -18,6 +18,6 @@ the old ";BEGIN uhc" block out of S:User-Startup, drops the UHC variables that n
 and copies your UHC packages (ExtBin, ExtDoc, Packages/Installed) from UP-Term:uhc into SYS:UHC.
 In a Shell, for example:  aget
 
-Install: run Install (Installer) or, with upkg, install up-uhc. Uninstall takes only up-uhc's own leftovers out
+Install: run Install (Installer) or, with upkg, install upkg-uhc. Uninstall takes only upkg-uhc's own leftovers out
 (the old UP-Term:uhc tree of 1.0 to 1.3); UHC stays: SYS:UHC, its ";BEGIN UHC" block, ENVARC:UHC and your packages.
 UHC updates itself (uhcupdate).

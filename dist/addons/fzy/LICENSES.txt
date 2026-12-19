@@ -1,4 +1,4 @@
-up-fzy: parts, licences and where the source is
+upkg-fzy: parts, licences and where the source is
 
 Part                          Licence                          Source
 ----------------------------  -------------------------------  --------------------------------------------

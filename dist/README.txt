@@ -969,7 +969,7 @@ WINNER
   connects FTP, opens UP-Term here and configures the lister display.
   Directory Opus is not part of the base kit. To get it, type
     upkg install dopus
-  (the package up-dopus: upstream Directory Opus 5.104, the build for your
+  (the package upkg-dopus: upstream Directory Opus 5.104, the build for your
   CPU, installed by its own installer; an existing DOpus5: drawer is never
   touched). Without Directory Opus running, these keys do nothing and no
   window opens. The commands uterm-edit and uterm-view open a file in an
@@ -1134,7 +1134,7 @@ NETWORK
 
 UPTELNET
   uptelnet is a telnet client for the window (no ixemul; needs a TCP/IP
-  stack). up-claude.lha's C:Claude uses it (that archive carries its own copy) to reach Claude Code on the NAS
+  stack). upkg-claude.lha's C:Claude uses it (that archive carries its own copy) to reach Claude Code on the NAS
   or a Mac, with a key instead of the password once the NAS has paired this Amiga (KEY file).
  On the Mac, from an UP-Term source checkout (nothing is installed; it
   runs until Ctrl-C):
@@ -1232,10 +1232,10 @@ WASABI (REMOTE DEVELOPMENT, CLAUDE CODE ON ANOTHER COMPUTER)
   wasabid answers only private network addresses; the link is encrypted
   only when the Amiga has AmiSSL 5 and keys (wasabi's README). Uninstall
   stops and removes it.
-  up-claude.lha also carries this wasabid (as C:wasabid, only when none is
+  upkg-claude.lha also carries this wasabid (as C:wasabid, only when none is
   there): uptelnet starts a session daemon from it for each login to the
   NAS, with a key of its own, and ends it with the login. A wasabid put
-  in by this kit is used as it is; the one up-claude.lha put in is not
+  in by this kit is used as it is; the one upkg-claude.lha put in is not
   started at boot.
 
 CON: AND RAW:
@@ -1277,19 +1277,19 @@ CONSOLE.DEVICE
 ADD-ONS
   Neovim, Python, Claude and amiga-pi are archives of their own, next to
   up-term.lha. Each has its own Install, Uninstall and README.txt:
-    up-nvim.lha     Neovim 0.12 and its runtime (UP-Term:nvim). Needs this
+    upkg-nvim.lha   Neovim 0.12 and its runtime (UP-Term:nvim). Needs this
                     one installed first: it runs on its patched
                     ixemul.library; its Install says so and stops when this
                     one is missing or too old.
-    up-python.lha   Python 3.14 (SYS:Python3, Python3: assigned at boot).
+    upkg-python.lha Python 3.14 (SYS:Python3, Python3: assigned at boot).
                     Stands alone: brings an ixemul.library when LIBS: has
                     none of version 47 or newer, and uses this kit's.
-    up-claude.lha   C:Claude and C:uptelnet (Claude, Anthropic's AI model).
+    upkg-claude.lha C:Claude and C:uptelnet (Claude, Anthropic's AI model).
                     Stands alone.
-    up-pi.lha       C:amiga-pi (pi, the coding agent). Stands alone.
-    up-dopus.lha    Directory Opus 5.104 (DOpus5:), the build for your CPU, run
+    upkg-pi.lha     C:amiga-pi (pi, the coding agent). Stands alone.
+    upkg-dopus.lha  Directory Opus 5.104 (DOpus5:), the build for your CPU, run
                     through its own installer. Stands alone.
-    up-uhc.lha      The UHC tools (Ultimate Hunting Companion): runs UHC's own
+    upkg-uhc.lha    The UHC tools (Ultimate Hunting Companion): runs UHC's own
                     installer, which downloads the tools. Needs this one
                     installed first, a network connection and LhA.
     upkg-patina.lha Patina: the flat Workbench look (window frames, gadgets,
@@ -1309,7 +1309,7 @@ ADD-ONS
   them out too, before it takes UP-Term out.
   The stand-alone ones install on a Workbench with no UP-Term and record
   themselves in ENVARC:upkg; in an UP-Term window they use its screen, keys
-  and vsh. Uninstall of UP-Term takes up-nvim out first, by its own
+  and vsh. Uninstall of UP-Term takes upkg-nvim out first, by its own
   Uninstall (and asks once about UP-Term:var); the stand-alone ones stay.
   An UP-Term installed from the single kit (before the split) that had Neovim,
   Python, Claude or amiga-pi keeps them when up-term.lha is installed over it

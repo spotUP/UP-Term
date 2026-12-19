@@ -5,14 +5,14 @@
 Feed: two packages built here with tools/pkgs.py (build_ipk / write_feed) from a temp table and a temp staged tree:
   up-launchchk  Launch: UP-Term:bin/launchprobe <token>  (tests/amiga/launchprobe.c: writes T:launch-sentinel with
                 the token and its stack, carries "$STACK: 262144", exits 7)
-  up-nano       Launch: UP-Term:bin/nano  (the ports build of nano; a real app)
+  upkg-nano       Launch: UP-Term:bin/nano  (the ports build of nano; a real app)
 Checks (each a PASS/FAIL line in report.md):
   binaries   the upkg and upkg-ui on the rig have the md5 of the build (the ports checkout, $UPTERM_PORTS)
   launch     Enter on the installed row up-launchchk: the sentinel holds the token, the window shows the browse list
              and the status "up-launchchk exited with code 7"; the reported stack is >= 262144
   delete     Delete on the installed row removes it: gone from `upkg list-installed`, no record drawer
-  app        Enter on the installed row up-nano starts nano (screen text), Ctrl-X quits it, browse is back with
-             "up-nano exited with code 0"
+  app        Enter on the installed row upkg-nano starts nano (screen text), Ctrl-X quits it, browse is back with
+             "upkg-nano exited with code 0"
 Needs: the kit of `make dist` (UPTERM_KIT=<kit drawer> when it is not in this checkout), the ports checkout with the
 `upkg browse` build (UPTERM_PORTS=<checkout>, build/sysroot/UP-Term/bin/{upkg,upkg-ui,nano}), `make build/amiga/launchprobe`,
 the rig up (UPTERM_RIG=8 rig.py start --max --purpose "..."). The rig's UP-Term:etc/upkg.conf is put back at the end; the
@@ -40,7 +40,7 @@ SENTINEL = 'T:launch-sentinel'
 COOKIE = 262144
 DELETE = 0x46
 TITLE = 'upkg-browse-launch'
-CHK, NANO = 'up-launchchk', 'up-nano'
+CHK, NANO = 'up-launchchk', 'upkg-nano'
 TABLE_HEAD = '# id  archive  version  needs-base  ixemul  record  handed  consumes  launch\n'
 UNINSTALL = 'FailAt 21\nDelete >NIL: "UP-Term:bin/%(bin)s" ALL QUIET\nDelete >NIL: "UP-Term:pkg/%(a)s" ALL QUIET\nEcho "%(a)s removed."\n'
 INSTALL = ('.KEY DIR/A,STEP/K\n.BRA {\n.KET }\nFailAt 21\nCD "{DIR}"\nMakeDir >NIL: UP-Term:bin UP-Term:pkg UP-Term:pkg/%(a)s\n'
@@ -173,7 +173,7 @@ def main(argv):
             check('browse list is back', NANO in t1 and CHK in t1, '')
             check('status "%s exited with code 7"' % CHK, '%s exited with code 7' % CHK in t1, '')
 
-            # point 6: Enter on up-nano (real app)
+            # point 6: Enter on upkg-nano (real app)
             ir.run('Delete >NIL: %s QUIET' % SENTINEL)
             for _ in range(names.index(NANO) - names.index(CHK)):
                 typewin.key(ubr.DOWN, wait=0.3)

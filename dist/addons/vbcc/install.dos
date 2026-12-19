@@ -1,7 +1,7 @@
 .KEY DIR/A,STEP/K
 .BRA {
 .KET }
-; up-vbcc install: the vbcc C compiler for AmigaOS 68k (vc, vbccm68k, vasm, vlink, the m68k-amigaos
+; upkg-vbcc install: the vbcc C compiler for AmigaOS 68k (vc, vbccm68k, vasm, vlink, the m68k-amigaos
 ; target) in UP-Term:vbcc, with the VBCC: assign, its path and the VBCC environment variable
 ; Run by this archive's Install (an Installer script), which asks the questions:
 ;   Execute <archive>/Files/install.dos <archive>/Files [STEP <part>]

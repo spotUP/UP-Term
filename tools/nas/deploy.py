@@ -173,7 +173,7 @@ def send(pack, unpack, spool=None):
 
 
 def stage(dest):
-    """Copy the drawer (the copy list and deploy.py) into dest: what up-claude ships as its nas/ drawer."""
+    """Copy the drawer (the copy list and deploy.py) into dest: what upkg-claude ships as its nas/ drawer."""
     dest = pathlib.Path(dest)
     for base, name in pack_list():
         src = pathlib.Path(base) / name
@@ -208,7 +208,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dry-run", action="store_true", help="print the copy and ssh commands, run nothing")
     ap.add_argument("--no-build", action="store_true", help="skip docker compose build (copy and up -d only)")
-    ap.add_argument("--stage", metavar="DIR", help="copy the drawer and deploy.py into DIR (the up-claude build), run nothing else")
+    ap.add_argument("--stage", metavar="DIR", help="copy the drawer and deploy.py into DIR (the upkg-claude build), run nothing else")
     ap.add_argument("--spool", metavar="FILE", help="write the archive to FILE (default T:nas.tar on the Amiga) and feed ssh by a redirect, not a pipe")
     a = ap.parse_args(argv)
     if a.stage:

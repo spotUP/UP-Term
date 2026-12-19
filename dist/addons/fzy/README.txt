@@ -1,4 +1,4 @@
-up-fzy: fzy, the fuzzy finder, for UP-Term
+upkg-fzy: fzy, the fuzzy finder, for UP-Term
 
 Contents: bin/fzy, share/man/man1/fzy.1, licenses/fzy.
 Licence: MIT; see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, share, licenses)
 change of the path. In an UP-Term window, in vsh:
   fzy --version
 
-Install: run Install (Installer) or, with upkg, install up-fzy. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-fzy. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

@@ -1,4 +1,4 @@
-up-vim: parts, licences and where the source is
+upkg-vim: parts, licences and where the source is
 
 Part                                                   Licence              Source
 -----------------------------------------------------  -------------------  -------------------------------

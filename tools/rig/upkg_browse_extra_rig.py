@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """upkg_browse_extra_rig.py -- `upkg browse` checks the plain upkg_browse_rig.py does not make (upkg browse-dialogs plan):
 
-  B3  an interactive package (up-claude: Files/questions, control field UP-Term-Interactive: yes) is installed from the
+  B3  an interactive package (upkg-claude: Files/questions, control field UP-Term-Interactive: yes) is installed from the
       browser in the PLAIN window, not the programbox: its question ("Claude Code on your server") is on the window text,
       the answer typed there reaches ENVARC:Claude/remote, "Press Return to go back to the list." comes after it.
   B4  pipe timing under opkg patch 0024: a slow package (up-a-slow, built here into a temp feed drawer, never into build/ipk:
@@ -33,7 +33,7 @@
       default personality and in an AMIGA window.
 
 Setup and teardown are upkg_browse_rig's (base from the kit when stale, upkg copied, feed over http,
-conf swapped, rig stopped at the end). Needs the same files as upkg_browse_rig plus build/ipk/up-claude_*.ipk.
+conf swapped, rig stopped at the end). Needs the same files as upkg_browse_rig plus build/ipk/upkg-claude_*.ipk.
 
   upkg_browse_extra_rig.py [--out DIR] [--only CASE]... [--upkg FILE]   report.md and screenshots go to DIR (default build/rig-reports/<rig>/upkg-browse-extra);
                                               --only runs just that case (B3, B4, B4b, B5, B6, RI, RL); repeat it for more
@@ -53,7 +53,7 @@ import winch_rig
 sys.path.insert(0, str(paths.ports() / 'pkgs/opkg/check'))
 import ipk as ipklib   # the host checks' .ipk writer
 
-ASK = 'up-claude'
+ASK = 'upkg-claude'
 SLOW = 'up-a-slow'      # the first row: Down does not move the list in an AMIGA window (todos.md UPKG-AMIGAKEYS)
 SLOWASK = 'up-slow-ask'
 QUESTION = 'Claude Code on your server'

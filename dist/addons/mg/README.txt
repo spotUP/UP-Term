@@ -1,4 +1,4 @@
-up-mg: mg, the small Emacs-style editor, for UP-Term
+upkg-mg: mg, the small Emacs-style editor, for UP-Term
 
 Contents: bin/mg, share/man/man1/mg.1, licenses/mg.
 Licence: public domain, BSD and ISC; see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, share, licenses)
 change of the path. In an UP-Term window, in vsh:
   mg
 
-Install: run Install (Installer) or, with upkg, install up-mg. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-mg. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

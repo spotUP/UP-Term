@@ -46,7 +46,7 @@ GITREV  := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git diff --qui
 # The base's version and the build day in the $VER of every base program (C:UPTerm, vtcon-handler,
 # pty-handler, vsh, hl, mdv, icat, sz, rz, uptelnet, upgetty, UPConsole, UPDemo), so "Version UPTerm" says the base it
 # came with: the version from dist/packages.txt (the one tools/mkkit.py writes into UP-Term.version), the
-# day as mkkit.py writes it. C:Claude ships in the up-claude add-on and says that row's version
+# day as mkkit.py writes it. C:Claude ships in the upkg-claude add-on and says that row's version
 # (UPCLAUDE_VERSION). The header is rewritten only when it changes, so the programs rebuild when a
 # version or the day moves, not on every make.
 # Written while the Makefile is read, not by a FORCE rule: `-q` runs no recipe, so a FORCE header counted as remade

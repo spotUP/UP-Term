@@ -11,16 +11,44 @@
 # other). Product names (C:Claude, C:amiga-pi, SYS:Python3) do not change. The base archive became up-term (2026-10-20) and
 # is not listed: it is no opkg package, and its record (the UP-Term: assign) kept its name, so an install made
 # by v1.2 is found, updated and uninstalled as before.
-Claude        up-claude
-amiga-pi      up-pi
-UP-Term-nvim  up-nvim
-Python3       up-python
-UP-Term-git   up-git
-UP-Term-perl  up-perl
-UP-Term-vim   up-vim
-up-hexedit    up-hexed   1.0
-up-picocom    up-picom   1.0
-up-sqlite3    up-sqlite  1.0
-up-flat       upkg-patina   1.2
-Flat          upkg-patina   1.0
-up-patina     upkg-winner   1.6
+up-claude     upkg-claude  1.2
+Claude        upkg-claude
+up-pi         upkg-pi      1.0
+amiga-pi      upkg-pi
+up-nvim       upkg-nvim    1.0
+UP-Term-nvim  upkg-nvim
+up-python     upkg-python  1.0
+Python3       upkg-python
+up-git        upkg-git     1.0
+UP-Term-git   upkg-git
+up-perl       upkg-perl    1.0
+UP-Term-perl  upkg-perl
+up-vim        upkg-vim     1.0
+UP-Term-vim   upkg-vim
+up-hexed      upkg-hexed   1.1
+up-hexedit    upkg-hexed   1.0
+up-picom      upkg-picom   1.1
+up-picocom    upkg-picom   1.0
+up-sqlite     upkg-sqlite  1.1
+up-sqlite3    upkg-sqlite  1.0
+up-flat       upkg-patina  1.2
+Flat          upkg-patina  1.0
+up-patina     upkg-winner  1.6
+up-bitchx     upkg-bitchx  1.0
+up-vbcc       upkg-vbcc    1.0
+up-mutt       upkg-mutt    1.0
+up-lynx       upkg-lynx    1.0
+up-joe        upkg-joe     1.0
+up-mg         upkg-mg      1.0
+up-nano       upkg-nano    1.0
+up-tig        upkg-tig     1.0
+up-ncdu       upkg-ncdu    1.0
+up-nnn        upkg-nnn     1.0
+up-lua        upkg-lua     1.0
+up-jq         upkg-jq      1.0
+up-nc         upkg-nc      1.0
+up-fzy        upkg-fzy     1.0
+up-ctags      upkg-ctags   1.0
+up-zip        upkg-zip     1.0
+up-dopus      upkg-dopus   1.1
+up-uhc        upkg-uhc     1.6

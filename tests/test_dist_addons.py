@@ -43,7 +43,7 @@ class EveryAddOn(unittest.TestCase):
         self.assertEqual(sorted(r['id'] for r in ADDONS), sorted(hand + slim.ids()))
 
     def test_a_failed_write_ends_the_install_with_rc_20_before_the_success_line(self):
-        """Disk full (rig, up-nvim through upkg): Copy and Echo-to-file failed with rc 20, but `FailAt 21`
+        """Disk full (rig, upkg-nvim through upkg): Copy and Echo-to-file failed with rc 20, but `FailAt 21`
         lets rc 20 pass, so the script ran on and printed "Neovim installed" with exit 0. Every Copy and
         every Echo to a file is followed by `If WARN` / `Quit 20`, so the Installer and upkg's postinst
         (rc=$? of Execute) see the failure. Host-side check of the assembled script text."""
@@ -296,8 +296,8 @@ class EveryAddOn(unittest.TestCase):
         base = mi.build(ROOT / 'dist/Uninstall', 'base')
         for r in ADDONS:
             if r['needs-base'] == '-':
-                self.assertNotIn(r['record'], base.replace('ENVARC:upkg/up-claude\n', '').replace('ENVARC:upkg/up-pi\n', '')
-                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', '').replace('ENVARC:upkg/upkg-patina\n', ''), r['id'])
+                self.assertNotIn(r['record'], base.replace('ENVARC:upkg/upkg-claude\n', '').replace('ENVARC:upkg/upkg-pi\n', '')
+                                 .replace('ENVARC:upkg/upkg-python\n', '').replace('ENVARC:upkg/upkg-dopus\n', '').replace('ENVARC:upkg/upkg-patina\n', ''), r['id'])
             else:
                 self.assertIn('Execute %s/Uninstall' % r['record'], base)
 
@@ -305,14 +305,13 @@ class EveryAddOn(unittest.TestCase):
         """The base Uninstall asks three questions of ENVARC:upkg: the names in it are packages.txt's"""
         base = mi.build(ROOT / 'dist/Uninstall', 'base')
         names = set(re.findall(r'EXISTS ENVARC:upkg/(\S+)', base))
-        # up-dopus leaves no assign, startup block or library behind: the base Uninstall has nothing to undo for it
+        # upkg-dopus leaves no assign, startup block or library behind: the base Uninstall has nothing to undo for it
         want = {r['record'].split('/')[-1] for r in ADDONS if r['needs-base'] == '-' and r['id'] != 'dopus'}
         old = {o.split('/')[-1] for r in ADDONS for o, _ in pkgs.old_record(r)}    # the migration renames name the old records too
         self.assertEqual(names - old, want)
 
 
-RENAMED = [r for r in ADDONS if r['archive'] not in pkgs.NEW_PACKAGES]     # a new package has no old record
-OLD_RECORDS = [(r, old, new) for r in RENAMED for old, new in pkgs.old_record(r)]     # one entry per old name
+OLD_RECORDS = [(r, old, new) for r in ADDONS for old, new in pkgs.old_record(r)]     # one entry per old name
 
 
 class RecordMigration(unittest.TestCase):
@@ -494,7 +493,7 @@ class PythonUninstall(unittest.TestCase):
         # ... else by restoring the S:User-Startup Install kept, only when it is still that plus the block
         self.assertNotIn('Compare ', un.replace('no C:Compare', ''), 'a stock Workbench has no C:Compare (rig 2, 2026-10-13)')
         self.assertIn('If "$uspsize" EQ "$usnsize"', un)
-        self.assertIn('Copy ENVARC:upkg/up-python/User-Startup.before S:User-Startup CLONE QUIET', un)
+        self.assertIn('Copy ENVARC:upkg/upkg-python/User-Startup.before S:User-Startup CLONE QUIET', un)
         self.assertLess(v, un.index('If "$uspsize" EQ "$usnsize"'))
         # ... else it stays, and says so
         self.assertIn('S:User-Startup changed since Python3 was installed', un)
@@ -507,7 +506,7 @@ class PythonUninstall(unittest.TestCase):
             self.assertIn('Echo >>T:User-Startup.python "%s"' % line, self.S['uninstall'])
         # a name the base's unstartup.sh (every ";BEGIN UP-Term...") does not take with it
         self.assertNotIn('BEGIN UP-Term', dos)
-        self.assertIn('Copy S:User-Startup ENVARC:upkg/up-python/User-Startup.before CLONE QUIET', dos)
+        self.assertIn('Copy S:User-Startup ENVARC:upkg/upkg-python/User-Startup.before CLONE QUIET', dos)
 
     def test_the_ixemul_part_installs_only_when_none_that_new_is_there_and_never_downgrades(self):
         """THE IXEMUL.LIBRARY RULE: a library of 47 or newer stays (UP-Term's 80 included)."""
@@ -598,9 +597,9 @@ class ClaudeInstall(unittest.TestCase):
         """NL18: C:wasabid for the session daemon; a wasabid already there (the base kit's) is left alone"""
         dos = self.S['dos']
         self.assertIn('If NOT EXISTS C:wasabid\n  Copy wasabid C:wasabid CLONE QUIET', dos)
-        self.assertIn('Echo >ENVARC:upkg/up-claude/wasabid "installed by up-claude.lha"', dos)
+        self.assertIn('Echo >ENVARC:upkg/upkg-claude/wasabid "installed by upkg-claude.lha"', dos)
         # a later install updates only our own copy (the marker), never another one
-        self.assertIn('Else\n  If EXISTS ENVARC:upkg/up-claude/wasabid\n    Copy wasabid C:wasabid CLONE QUIET', dos)
+        self.assertIn('Else\n  If EXISTS ENVARC:upkg/upkg-claude/wasabid\n    Copy wasabid C:wasabid CLONE QUIET', dos)
         parts = (ROOT / 'dist/addons/claude/parts.txt').read_text()
         self.assertRegex(parts, r'(?m)^claude\s+Files/wasabid$')
         self.assertRegex(parts, r'(?m)^claude\s+Files/wasabid\.LICENSE$')
@@ -614,13 +613,13 @@ class ClaudeInstall(unittest.TestCase):
 
     def test_uninstall_removes_only_the_wasabid_this_archive_put_in_and_not_one_the_boot_block_starts(self):
         un = self.S['uninstall']
-        self.assertIn('If EXISTS ENVARC:upkg/up-claude/wasabid\n  Search >NIL: S:User-Startup "C:wasabid"\n  If WARN\n'
-                      '    Delete >NIL: C:wasabid QUIET\n  EndIf\n  Delete >NIL: ENVARC:upkg/up-claude/wasabid QUIET', un)
-        self.assertLess(un.index('ENVARC:upkg/up-claude/wasabid'), un.index('Delete >NIL: "$uptrec" ALL QUIET'))
+        self.assertIn('If EXISTS ENVARC:upkg/upkg-claude/wasabid\n  Search >NIL: S:User-Startup "C:wasabid"\n  If WARN\n'
+                      '    Delete >NIL: C:wasabid QUIET\n  EndIf\n  Delete >NIL: ENVARC:upkg/upkg-claude/wasabid QUIET', un)
+        self.assertLess(un.index('ENVARC:upkg/upkg-claude/wasabid'), un.index('Delete >NIL: "$uptrec" ALL QUIET'))
 
     def test_the_base_installer_help_mentions_the_session_daemon(self):
         base = (ROOT / 'dist/Install.installer').read_text()
-        self.assertIn('up-claude.lha brings its own wasabid for the session', base)
+        self.assertIn('upkg-claude.lha brings its own wasabid for the session', base)
 
 
 SKILLS = ['amigados', 'arexx', 'amiga-c-build', 'amiga-autodocs']
@@ -636,14 +635,14 @@ class PiInstall(unittest.TestCase):
 
     def test_the_changelog_goes_to_the_record_drawer_not_the_settings_drawer(self):
         """P12-B2: amiga-pi shows its CHANGELOG.md as What's New and for /changelog, read from
-        ENVARC:upkg/up-pi/CHANGELOG.md (amiga-pi's pi_platform.changelog); Install copies it into the record drawer
+        ENVARC:upkg/upkg-pi/CHANGELOG.md (amiga-pi's pi_platform.changelog); Install copies it into the record drawer
         (Uninstall removes that drawer whole) and writes nothing into ENVARC:amiga-pi; the kit stages it from amiga-pi."""
         dos = self.S['dos']
-        self.assertIn('Copy CHANGELOG.md ENVARC:upkg/up-pi/CHANGELOG.md CLONE QUIET', dos)
-        self.assertLess(dos.index('MakeDir >NIL: ENVARC:upkg ENVARC:upkg/up-pi'), dos.index('Copy CHANGELOG.md'))
+        self.assertIn('Copy CHANGELOG.md ENVARC:upkg/upkg-pi/CHANGELOG.md CLONE QUIET', dos)
+        self.assertLess(dos.index('MakeDir >NIL: ENVARC:upkg ENVARC:upkg/upkg-pi'), dos.index('Copy CHANGELOG.md'))
         self.assertIn('pi              Files/CHANGELOG.md', (ROOT / 'dist/addons/pi/parts.txt').read_text())
         self.assertIn('cp $(AMIGA_PI)/CHANGELOG.md $(KIT_pi)/Files/CHANGELOG.md', (ROOT / 'Makefile').read_text())
-        self.assertIn('Set uptrec "ENVARC:upkg/up-pi"', self.S['uninstall'])
+        self.assertIn('Set uptrec "ENVARC:upkg/upkg-pi"', self.S['uninstall'])
         self.assertIn('Delete >NIL: "$uptrec" ALL QUIET', self.S['uninstall'])
 
     def test_uninstall_removes_the_binary_not_the_settings_drawer(self):
@@ -684,7 +683,7 @@ class PiInstall(unittest.TestCase):
         check = re.search(r'(?ms)^dist-check:[^\n]*\n.*?^\t@test -s \$\(BUILD\)/up-term-src.lha', mk).group(0)
         for n in SKILLS:     # dist-check lists the four SKILL.md in the lha
             self.assertIn(n, check)
-        self.assertIn('up-pi/Files/skills/$$s/SKILL.md', check)
+        self.assertIn('upkg-pi/Files/skills/$$s/SKILL.md', check)
 
     def test_the_readme_names_the_ndk_convention_and_that_the_autodocs_are_not_shipped(self):
         rd = (ROOT / 'dist/addons/pi/README.txt').read_text()
@@ -770,7 +769,7 @@ class DopusAddOn(unittest.TestCase):
 
 
 class UhcAddOn(unittest.TestCase):
-    """up-uhc 1.5 installs UHC by running the author's own installer (uhcinstall). The host cannot run AmigaDOS:
+    """upkg-uhc 1.5 installs UHC by running the author's own installer (uhcinstall). The host cannot run AmigaDOS:
     these tests read the assembled script text and its line order (rig 8 runs the real thing, see
     thoughts/spot/term-findings/uhc-1.5-uhcinstall.md)."""
     A = ROOT / 'dist/addons/uhc'
@@ -941,7 +940,7 @@ class UhcAddOn(unittest.TestCase):
         # live: the drawer exists before Path ADD takes its lock, at the top level (not inside the legacy copy)
         self.assertEqual(self.guards(L, live), [])
         self.assertEqual(self.guards(L, mk), [])
-        # the drawer is made on every run, so UHC's own boot block finds it; up-uhc writes no lines of its own
+        # the drawer is made on every run, so UHC's own boot block finds it; upkg-uhc writes no lines of its own
         self.assertFalse(any('User-Startup' in x and x.startswith('Echo >>') for x in S))
 
     def test_uhc_extbin_is_put_on_the_workbench_path_right_after_the_shell_path(self):
