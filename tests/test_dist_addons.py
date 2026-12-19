@@ -873,6 +873,14 @@ class UhcAddOn(unittest.TestCase):
         self.assertEqual(S[e + 1], 'Set uhcmode foreign')
         self.assertTrue(fresh < g < e < runs[0])
 
+    def test_settings_an_old_uninstall_took_from_env_come_back_before_the_mode_test(self):
+        L = self.dos()
+        for copy, name in (('Copy ENVARC:UHCBIN ENV:UHCBIN QUIET', 'UHCBIN'), ('Copy ENVARC:UHC ENV:UHC ALL QUIET', 'UHC')):
+            i = self.at(L, copy)
+            self.assertEqual(self.guards(L, i)[-2:], ['EXISTS ENVARC:' + name, 'NOT EXISTS ENV:' + name])
+            # after the variables that name UP-Term: are gone from ENVARC:, before UHCBIN decides the mode
+            self.assertTrue(self.at(L, 'Delete >NIL: ENVARC:UHC/EXTDOC QUIET') < i < self.at(L, 'Set uhcmode fresh'))
+
     def test_an_empty_or_unset_uhcbin_never_reaches_exists(self):
         """1.4 deleted UHCBIN and then tested If EXISTS "$UHCBIN": the empty expansion is the current directory,
         so the mode became foreign and uhcinstall never ran."""

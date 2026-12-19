@@ -81,6 +81,18 @@ If EXISTS ENVARC:UHC/EXTDOC
     Delete >NIL: ENVARC:UHC/EXTDOC QUIET
   EndIf
 EndIf
+; The Uninstall of up-uhc 1.1 to 1.4 deleted UHC's settings from ENV: and left them in ENVARC:, so after an update UHC had
+; none until the next boot. What ENVARC: holds and ENV: lacks comes back here, as the boot would do it.
+If EXISTS ENVARC:UHCBIN
+  If NOT EXISTS ENV:UHCBIN
+    Copy ENVARC:UHCBIN ENV:UHCBIN QUIET
+  EndIf
+EndIf
+If EXISTS ENVARC:UHC
+  If NOT EXISTS ENV:UHC
+    Copy ENVARC:UHC ENV:UHC ALL QUIET
+  EndIf
+EndIf
 ; 2. Mode. "foreign": a UHC install exists (SYS:UHC/UHC-Startup, or UHCBIN set to an existing drawer): used as it
 ; is. "fresh": nothing there, uhcinstall runs. "Set" is tested with GetEnv and WARN, then the value is tested
 ; for being non-empty before EXISTS sees it.
