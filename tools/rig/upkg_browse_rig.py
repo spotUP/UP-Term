@@ -118,11 +118,12 @@ class State:
     saved = based = False
 
 
-def setup(rel, st, must=must):
+def setup(rel, st, must=must, base=True):
     """The rig ready for a browse run: the kit's base (installed when stale), upkg in
-    UP-Term:bin, the served feed `rel` and its conf as the default config. teardown() undoes it."""
+    UP-Term:bin, the served feed `rel` and its conf as the default config. teardown() undoes it.
+    base=False keeps the base the rig has: the rig's boot already put the kit's programs in it."""
     ir.put_vsh()
-    st.based = upkg_rig.ensure_base(must, note, IPK)
+    st.based = base and upkg_rig.ensure_base(must, note, IPK)
     for n, src in (('upkg', UPKG),):
         shutil.copy(src, ir.VTC / n)
         rc, o = ir.run('Copy VTC:%s UP-Term:bin/%s CLONE' % (n, n))
