@@ -289,7 +289,7 @@ const pg_item pg_items[] = {
       NULL,
       4, 0, 14, PGD_NONE },
     { PG_AM_FONT_CHOOSE, PG_PAGE_PATINA, PGK_BUTTON, "Choose...",
-      "Choose a fixed-width font for the Patina menu in the font requester.",
+      "Choose a fixed-width font for the Winner menu in the font requester.",
       4, 1, 0, PGD_NONE },
     { PG_AM_FONT_CLEAR, PG_PAGE_PATINA, PGK_BUTTON, "Clear",
       "Use the built-in menu font again.",

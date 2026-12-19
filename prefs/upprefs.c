@@ -1693,7 +1693,7 @@ static void pick_menu_font(struct app *a)
     long size = 0, isize = 0;
     iname[0] = 0;
     prefs_font_parse(a->f.am_font, iname, sizeof(iname), &isize);
-    if (!asl_pick_font(0, a->win, "Patina menu font", iname, isize, 0, name, sizeof(name), &size))
+    if (!asl_pick_font(0, a->win, "Winner menu font", iname, isize, 0, name, sizeof(name), &size))
         return;
     if (!prefs_font_compose(name, size, spec, sizeof(spec))) {
         set_status(a, "The font's name has a colon: not usable.");

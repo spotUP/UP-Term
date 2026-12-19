@@ -765,8 +765,8 @@ PATINA
   Left Amiga + K                     Key bindings
   Left Amiga + H                     Help
   Left Amiga + Shift + H             Tutorial
-  Left Amiga + Shift + /             Patina Help
-  Left Amiga + Ctrl + Shift + Q      Quit Patina
+  Left Amiga + Shift + /             Winner Help
+  Left Amiga + Ctrl + Shift + Q      Quit Winner
   Left Amiga + T                     New tab
   Left Amiga + W                     Close tab
   Left Amiga + Backspace             Close tab
