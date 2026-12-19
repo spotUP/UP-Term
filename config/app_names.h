@@ -1,7 +1,7 @@
 /* app_names.h - the app-identity names the shared core puts in ENV/ENVARC paths,
  * window titles and message-port names. Defaults are Patina's; a product that
- * vendors this core (Dovetail) overrides them on the compiler line, e.g.
- *   -DAPP_NAME='"Dovetail"' -DAPP_ENV_DIR='"Dovetail"' -DAPP_PORT='"DOVETAIL"'
+ * vendors this core (Winner) overrides them on the compiler line, e.g.
+ *   -DAPP_NAME='"Winner"' -DAPP_ENV_DIR='"Winner"' -DAPP_PORT='"WINNER"'
  * APP_LOOK_DIR is not overridable. Every use concatenates string literals, so the result stays a compile-time constant. */
 #ifndef UPCORE_APP_NAMES_H
 #define UPCORE_APP_NAMES_H
@@ -27,8 +27,8 @@
 
 /* The window manager's drawer: its own keys (tile-*, patina-index-*, shot-dir; amconf AM_OWN_WM) live in
  * APP_WM_ENVARC/prefs, the look and shared keys in APP_LOOK_ENVARC/prefs. Fixed for the same reason as
- * APP_LOOK_DIR: UP-Term Prefs and Patina reach Dovetail's file whatever the vendoring product is called. */
-#define APP_WM_DIR    "Dovetail"
+ * APP_LOOK_DIR: UP-Term Prefs and Patina reach Winner's file whatever the vendoring product is called. */
+#define APP_WM_DIR    "Winner"
 #define APP_WM_ENV    "ENV:" APP_WM_DIR
 #define APP_WM_ENVARC "ENVARC:" APP_WM_DIR
 

@@ -46,11 +46,11 @@ enum {
 
 /* Who owns a key (settings_def.c, the owner field of each Patina row), and so which file holds it:
  * look and shared keys live in prefs_paths_look (ENVARC:Patina/prefs), WM keys in prefs_paths_wm
- * (ENVARC:Dovetail/prefs). Shared keys have no copy: the WM reads them from the look file. */
+ * (ENVARC:Winner/prefs). Shared keys have no copy: the WM reads them from the look file. */
 enum { AM_OWN_LOOK = 1, AM_OWN_WM = 2, AM_OWN_SHARED = 4 };
 #define AM_OWN_ALL (AM_OWN_LOOK | AM_OWN_WM | AM_OWN_SHARED)
 /* The keys this program writes: a save leaves every other key, in either file, as it stands.
- * Set on the compiler line (Patina: -DAMCONF_OWN=5, look and shared); UP-Term and Dovetail write all. */
+ * Set on the compiler line (Patina: -DAMCONF_OWN=5, look and shared); UP-Term and Winner write all. */
 #ifndef AMCONF_OWN
 #define AMCONF_OWN AM_OWN_ALL
 #endif
@@ -152,13 +152,13 @@ typedef struct amconf_io {
 /* where the values came from */
 enum { AMCONF_DEFAULTS = -1, AMCONF_ENV, AMCONF_ENVARC, AMCONF_LEGACY_ENV, AMCONF_LEGACY_ENVARC };
 /* Each key from its home file: the look and shared keys from ENV:Patina/prefs, else ENVARC:Patina/prefs; the
- * WM keys from ENV:Dovetail/prefs, else ENVARC:, else (no WM file yet, before the split) the look file; with
+ * WM keys from ENV:Winner/prefs, else ENVARC:, else (no WM file yet, before the split) the look file; with
  * neither file, the UP-Term file (ENV: then ENVARC:). The source taken: the look file's, else the WM file's. */
 int amconf_load_with(const amconf_io *io, am_prefs *out);
 
 /* Save p to ENVARC: then ENV: (keep 0: ENV: only, "Use"), each key the program owns (amconf_own) merged
  * into its home file. The WM file is not made while its keys still equal the values read from the look file
- * (Dovetail's first start copies the old drawer only when ENVARC:Dovetail is absent). A prefs_save_at
+ * (Winner's first start copies the old drawer only when ENVARC:Winner is absent). A prefs_save_at
  * result; *failed the target. */
 int amconf_save_with(const amconf_io *io, const am_prefs *p, int keep, int *failed);
 
