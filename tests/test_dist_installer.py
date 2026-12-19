@@ -716,6 +716,16 @@ class KeptTerminfoIsAFile(unittest.TestCase):
                 self.assertIn("Type >NIL: %s\nIf NOT ERROR\nCopy %s %s CLONE\n" % (src, src, dst), text)
 
 
+class OurIxpipeHandlerIsRefreshed(unittest.TestCase):
+    """ixemul's own IXPIPE: is never overwritten; ours (ENVARC:up-term/ixpipe) gets the kit's handler on every Update."""
+
+    def test_the_handler_is_copied_under_our_mark_only(self):
+        text = re.sub(r"(?m)^ +", "", DOS)
+        self.assertEqual(text.count("Copy ixpipe-handler "), 1)
+        self.assertIn("If EXISTS ENVARC:up-term/ixpipe\nCopy ixpipe-handler L: CLONE\nEndIf\n", text)
+        self.assertLess(text.index('Echo >ENVARC:up-term/ixpipe'), text.index("Copy ixpipe-handler "))
+
+
 class ReturnCodeChecks(unittest.TestCase):
     """EndIf, Else and Lab are commands that succeed: the return code after one is 0 (measured on OS 3.2,
     thoughts/shared/research/s60-evidence/case7-run.md item 6). So is an If whose condition holds (read in the

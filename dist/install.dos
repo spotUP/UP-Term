@@ -1183,9 +1183,12 @@ EndIf
 ; IXPIPE: (ixemul's own handler): kept as it is when ixemul's install put
 ; it there; ENVARC:up-term/ixpipe marks ours for Uninstall
 If NOT EXISTS DEVS:DOSDrivers/IXPIPE
-  Copy ixpipe-handler L: CLONE
   Copy IXPIPE DEVS:DOSDrivers/IXPIPE CLONE
   Echo >ENVARC:up-term/ixpipe "installed by UP-Term"
+EndIf
+; ours is refreshed on every Update too
+If EXISTS ENVARC:up-term/ixpipe
+  Copy ixpipe-handler L: CLONE
 EndIf
 Assign >NIL: IXPIPE: EXISTS DEVICES
 If WARN
