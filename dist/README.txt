@@ -1074,6 +1074,10 @@ THE SHELL FOR UNIX PROGRAMS
   In vsh, a name that starts with "/" means what it means on AmigaDOS
   (the parent directory) when something is there, and otherwise what it
   means on Unix: /RAM/notes is RAM:notes, as ixemul programs name it.
+  In a script (a script file, vsh -c, commands from a pipe) the Unix meaning
+  comes first whenever there is a volume, assign or device of that name: /T/x
+  is T:x even when the parent directory holds a drawer T. Write ../T/x for
+  that one. AmigaDOS commands get their arguments as they are written.
 
 A SCREEN OF ITS OWN, FULL SCREEN
   An UP-Term window can have a screen to itself: Settings > Screen >

@@ -496,46 +496,66 @@ static void close_stream(BPTR fh)
 
 static BPTR lock_name(const char *path, char *used, int max);
 
+/* Is the shell running a script (not SO_INTERACTIVE: a file, -c, piped input)? Set once sh_invoke has
+ * read the options, which never change it afterwards; subshells are processes in this address space and
+ * share it, so $( ) and a function or sourced file at a prompt read names as the prompt does. */
+static int in_script;
+
+/* name (no colon) is a volume, assign or device of this machine: the DOS list, never a Lock, which could
+ * ask for a disk. */
+static int has_volume(const char *name)
+{
+    const ULONG kinds = LDF_DEVICES | LDF_VOLUMES | LDF_ASSIGNS;
+    int there = FindDosEntry(LockDosList(kinds | LDF_READ), (STRPTR)name, kinds) != 0;
+    UnLockDosList(kinds | LDF_READ);
+    return there;
+}
+
+/* The process's requesters off ("insert volume"); gives what pr_WindowPtr is to be set back to. */
+static APTR no_requesters(void)
+{
+    struct Process *me = (struct Process *)FindTask(0);
+    APTR win = me->pr_WindowPtr;
+    me->pr_WindowPtr = (APTR)-1;
+    return win;
+}
+
 static sh_fh os_open(void *os, const char *path, int mode)
 {
     BPTR fh;
-    char p[256], an[256];
-    const char *vol;
+    char p[256], other[256];
+    const char *vol = path, *slash = strrchr(path, '/');
+    APTR win = ((struct Process *)FindTask(0))->pr_WindowPtr;
     (void)os;
-    /* "./x" and "../x" as AmigaDOS names them (AmigaDOS has no "." entry: ". ./e.sh" and
-     * ENV=./e.sh could not open a file that was there) */
-    sh_amiga_name(path, an, sizeof(an));
-    path = an;
-    vol = path;
     while (*vol == '/')
         vol++; /* "//vol/x" is "/vol/x" to ixemul (sh_unix_root) */
-    if (path[0] == '/' && *vol) {
+    /* p: "./x" and "../x" as AmigaDOS names them (AmigaDOS has no "." entry: ". ./e.sh" and
+     * ENV=./e.sh could not open a file that was there) */
+    if (sh_slash_name(path, in_script, has_volume, p, sizeof(p))) {
+        no_requesters(); /* the volume may be one whose disk is not in a drive */
+    } else if (path[0] == '/' && p[0] == '/' && *vol) {
         /* "/vol/x" as Unix means it when the Amiga meaning (the parent's
          * x) has nothing there: the file itself, or for a new file its
          * directory */
         BPTR l;
         char dir[256];
-        const char *slash = strrchr(path, '/');
-        if ((l = lock_name(path, p, sizeof(p))) != 0) {
+        if ((l = lock_name(path, other, sizeof(other))) != 0) {
             UnLock(l);
-            path = p;
-        } else if (mode != SH_OPEN_READ && slash && slash > vol && slash - path < (long)sizeof(dir)) {
+            strcpy(p, other);
+        } else if (mode != SH_OPEN_READ && slash > vol && slash - path < (long)sizeof(dir)) {
             memcpy(dir, path, (size_t)(slash - path));
             dir[slash - path] = 0;
-            if ((l = lock_name(dir, p, sizeof(p))) != 0) {
+            if ((l = lock_name(dir, other, sizeof(other))) != 0) {
                 UnLock(l);
-                if (strchr(p, ':') && p[0] != '/') {
-                    AddPart((STRPTR)p, (STRPTR)(slash + 1), sizeof(p));
-                    path = p;
+                if (strchr(other, ':') && other[0] != '/') {
+                    AddPart((STRPTR)other, (STRPTR)(slash + 1), sizeof(other));
+                    strcpy(p, other);
                 }
             }
         }
     }
-    if (mode == SH_OPEN_READ)
-        return (sh_fh)Open((STRPTR)path, MODE_OLDFILE);
-    if (mode == SH_OPEN_WRITE)
-        return (sh_fh)Open((STRPTR)path, MODE_NEWFILE);
-    fh = Open((STRPTR)path, MODE_READWRITE);
+    fh = Open((STRPTR)p, mode == SH_OPEN_READ ? MODE_OLDFILE : mode == SH_OPEN_WRITE ? MODE_NEWFILE : MODE_READWRITE);
+    ((struct Process *)FindTask(0))->pr_WindowPtr = win;
     if (fh && mode == SH_OPEN_APPEND)
         Seek(fh, 0, OFFSET_END);
     return (sh_fh)fh;
@@ -544,9 +564,17 @@ static sh_fh os_open(void *os, const char *path, int mode)
 static int os_remove(void *os, const char *path)
 {
     char an[256];
+    BPTR lock;
+    APTR win;
+    int ok;
     (void)os;
-    sh_amiga_name(path, an, sizeof(an));
-    return DeleteFile((STRPTR)an) ? 0 : -1;
+    /* the file os_open made by this name (it was the Amiga meaning alone) */
+    if ((lock = lock_name(path, an, sizeof(an))) != 0)
+        UnLock(lock);
+    win = no_requesters();
+    ok = DeleteFile((STRPTR)an) != 0;
+    ((struct Process *)FindTask(0))->pr_WindowPtr = win;
+    return ok ? 0 : -1;
 }
 
 /* where process substitution puts its files: T: (RAM: when no T: is assigned) */
@@ -1146,11 +1174,16 @@ static int resolve(const char *name, const char *path, BPTR *seg, char *found, l
             return 1; /* Resident: the Shell runs it */
     }
     {
-        char used[256];
+        char used[256], other[256];
         /* a bare name naming a drawer here goes on to $PATH; a path to a drawer is no command either (the
          * Shell SystemTags started for it entered the drawer in its own process, a cd that never reached
          * vsh): not found, and the executor's bare-directory cd takes it */
         if ((lock = lock_name(name, used, sizeof(used))) != 0 && !lock_is_dir(lock)) {
+            /* the parent's "/T/x.sh" ("../T/x.sh", or typed so at the prompt): the new vsh that runs the
+             * script would read T:x.sh, so the script goes by its full name */
+            if (sh_slash_name(used, 1, has_volume, other, sizeof(other)) &&
+                NameFromLock(lock, (STRPTR)other, sizeof(other)))
+                strcpy(used, other);
             UnLock(lock);
             if ((*seg = LoadSeg((STRPTR)used)) != 0)
                 home_of(used, home);
@@ -1975,30 +2008,30 @@ static long os_read_line(void *os, sh_fh fh, char *buf, long max)
     return (long)strlen(buf);
 }
 
-/* path as AmigaDOS names it, into used: the Amiga meaning first ("/x" is
- * the parent's x), and when nothing is there by it, the Unix one ("/vol/x"
- * is vol:x, as $PATH and ixemul programs name it -- V2: "/VTC/bin/nvim"
- * was "not found"). The lock, or 0. */
+/* path as AmigaDOS names it, into used. In a script "/vol/x" is vol:x when there is such a volume
+ * (sh_slash_name decides). Else the Amiga meaning first ("/x" is the parent's x), and when nothing is
+ * there by it, the Unix one ("/vol/x" is vol:x, as $PATH and ixemul programs name it -- V2:
+ * "/VTC/bin/nvim" was "not found"). The lock, or 0 with the name a new file gets in used. */
 static BPTR lock_name(const char *path, char *used, int max)
 {
     BPTR lock;
-    sh_amiga_name(path, used, max);
-    if ((lock = Lock((STRPTR)used, SHARED_LOCK)) != 0)
-        return lock;
-    if (sh_unix_root(path, used, max)) {
-        /* the Unix reading is a guess ("/vol/x"): a volume this machine does
-         * not have (UP-Term: before its assign) is "no such file", never an
-         * "insert volume" requester */
-        struct Process *me = (struct Process *)FindTask(0);
-        APTR win = me->pr_WindowPtr;
-        me->pr_WindowPtr = (APTR)-1;
-        lock = Lock((STRPTR)used, SHARED_LOCK);
-        me->pr_WindowPtr = win;
-        if (lock)
+    APTR win;
+    int unix_first = sh_slash_name(path, in_script, has_volume, used, max);
+    if (!unix_first) {
+        if ((lock = Lock((STRPTR)used, SHARED_LOCK)) != 0)
             return lock;
+        if (!sh_unix_root(path, used, max))
+            return 0;
     }
-    sh_amiga_name(path, used, max); /* not there either way: the Amiga name */
-    return 0;
+    /* the Unix reading is a guess ("/vol/x"): a volume this machine does
+     * not have (UP-Term: before its assign) is "no such file", never an
+     * "insert volume" requester */
+    win = no_requesters();
+    lock = Lock((STRPTR)used, SHARED_LOCK);
+    ((struct Process *)FindTask(0))->pr_WindowPtr = win;
+    if (!lock && !unix_first)
+        sh_amiga_name(path, used, max); /* not there either way: the Amiga name */
+    return lock;
 }
 
 static int os_chdir(void *os, const char *path)
@@ -2142,7 +2175,7 @@ static int os_stat(void *os, const char *path, sh_stat *st, int nofollow)
         st->owned = st->group = 1;
         return 0;
     }
-    /* the name as cd and open read it (lock_name: the Amiga meaning, else "/vol/x" as vol:x): test -d
+    /* the name as cd and open read it (lock_name): test -d
      * /RAM/x was false, and a CDPATH entry in Unix form found nothing, while cd /RAM/x went there. A
      * question ("is there a file?"), never an "insert volume" requester: a $PATH entry on a volume this
      * machine does not have made `type x` wait for a click nobody gives */
@@ -2798,6 +2831,7 @@ static int vsh_main(int argc, char **argv)
     {
         sh_invoke_info inf;
         sh_invoke(&sh, argc, argv, IsInteractive(Input()), &inf);
+        in_script = !(sh.opts & SO_INTERACTIVE);
         command = inf.command;
         script = inf.script;
         norc = inf.norc;

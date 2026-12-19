@@ -40,12 +40,33 @@ int sh_unix_root(const char *in, char *out, long max)
     while (i < n && in[i] != '/')
         out[o++] = in[i++];
     out[o++] = ':';
-    if (i < n)
-        i++;
+    while (i < n && in[i] == '/')
+        i++; /* "/vol//x" is vol:x: "vol:/x" is the parent of the root to AmigaDOS */
     while (i < n)
         out[o++] = in[i++];
     out[o] = 0;
     return 1;
+}
+
+int sh_slash_name(const char *path, int script, int (*has_volume)(const char *name), char *out, int max)
+{
+    char *colon;
+    int there;
+    sh_amiga_name(path, out, max);
+    /* only a name written with the slash: "../T/x" is "/T/x" to AmigaDOS and means the parent's T
+     * everywhere; "/dev/null" is NIL: already */
+    if (!script || path[0] != '/' || out[0] != '/')
+        return 0;
+    if (sh_unix_root(path, out, max)) {
+        colon = strchr(out, ':');
+        *colon = 0;
+        there = has_volume(out);
+        *colon = ':';
+        if (there)
+            return 1;
+    }
+    sh_amiga_name(path, out, max);
+    return 0;
 }
 
 int sh_path_next(const char **p, char *dir, long max)
