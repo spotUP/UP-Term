@@ -1893,7 +1893,7 @@ static void a_unix_absolute_name_maps_to_its_volume(void)
 /* upkg ran its postinst as "//UP-Term/pkg/upkg/info/UP-Term-nvim.postinst" (dest root "/" joined
  * to info_dir "/UP-Term/...") and vsh said "not found" (status 127) although ixemul's ls found the
  * file: ixemul collapses a leading run of slashes (__plock.c unslashify), so the Unix reading does too.
- * The Amiga reading (the grandparent's x) is still tried first, in vsh.c lock_name. */
+ * Which reading comes first is sh_slash_name's. */
 static void a_doubled_leading_slash_is_the_same_unix_name(void)
 {
     char out[64];
@@ -1903,6 +1903,47 @@ static void a_doubled_leading_slash_is_the_same_unix_name(void)
     CHECK_STR(out, "RAM:x");
     CHECK(sh_unix_root("//RAM", out, sizeof(out)));
     CHECK_STR(out, "RAM:");
+    CHECK(sh_unix_root("/RAM//x", out, sizeof(out))); /* "$DIR//x": RAM:/x is an error to AmigaDOS */
+    CHECK_STR(out, "RAM:x");
+}
+
+static int volume_asked;
+static int only_t(const char *name)
+{
+    volume_asked++;
+    return !strcmp(name, "T");
+}
+
+/* Rig 8, 2026-12-19, with T: and the parent's T both there: `echo a > /T/x; ls /T/x` wrote SYS:T/x and
+ * looked for T:x. In a script "/T/x" is T:x, for a file that is not there yet too. */
+static void a_script_writes_slash_t_where_ls_looks(void)
+{
+    char out[64];
+    CHECK(sh_slash_name("/T/x", 1, only_t, out, sizeof(out)) == 1);
+    CHECK_STR(out, "T:x");
+    CHECK(sh_slash_name("/T", 1, only_t, out, sizeof(out)) == 1);
+    CHECK_STR(out, "T:");
+    CHECK(sh_slash_name("//T//d/x", 1, only_t, out, sizeof(out)) == 1);
+    CHECK_STR(out, "T:d/x");
+    /* no such volume or assign: the Amiga meaning, in a script too */
+    CHECK(sh_slash_name("/src/x", 1, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "/src/x");
+    /* the prompt keeps the parent's T, and does not read the DOS list */
+    volume_asked = 0;
+    CHECK(sh_slash_name("/T/x", 0, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "/T/x");
+    /* "../T" is the parent's T by its spelling; these are no volume names either */
+    CHECK(sh_slash_name("../T/x", 1, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "/T/x");
+    CHECK(sh_slash_name("./T/x", 1, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "T/x");
+    CHECK(sh_slash_name("T:x", 1, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "T:x");
+    CHECK(sh_slash_name("/", 1, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "/");
+    CHECK(sh_slash_name("/dev/null", 1, only_t, out, sizeof(out)) == 0);
+    CHECK_STR(out, "NIL:");
+    CHECK(volume_asked == 0);
 }
 
 /* HOME is a volume root ("System:"); POSIX code writes "$HOME/.tutorial", "System:/.tutorial", which
@@ -2600,6 +2641,19 @@ static void execute_runs_lines_literally(void)
     amiscr_put("RAM:u", "echo sourced\n");
     sh_run_text(&sh, "source RAM:u; . RAM:u", &inc);
     CHECK_STR(slot(OUT)->data, "sourced\nsourced\n");
+    /* rig 7, 2026-12-19: ". file > out" left out empty and wrote to the terminal. The redirection, its own or
+     * the one around it, holds for every line of the file */
+    run("");
+    amiscr_put("RAM:r", "echo one\necho two\n");
+    sh_run_text(&sh, ". RAM:r > RAM:r1; { . RAM:r; } > RAM:r2; echo end; cat < RAM:r1; cat < RAM:r2", &inc);
+    CHECK_STR(slot(OUT)->data, "end\none\ntwo\none\ntwo\n");
+    /* with no redirection an exec in the file holds for its next lines and for the shell after it */
+    run("");
+    amiscr_put("RAM:r", "exec > RAM:r3\necho in\n");
+    sh_run_text(&sh, "echo top; . RAM:r; echo after", &inc);
+    CHECK_STR(slot(OUT)->data, "top\n");
+    CHECK_STR(slot(f_open(0, "RAM:r3", SH_OPEN_READ))->data, "in\nafter\n");
+    run("");
 }
 
 /* S2: Quit [rc] ends the script with rc; only the inner script of a nested Execute. */
@@ -3129,6 +3183,7 @@ void suite_sh_exec(void)
     umask_builtin();
     a_unix_absolute_name_maps_to_its_volume();
     a_doubled_leading_slash_is_the_same_unix_name();
+    a_script_writes_slash_t_where_ls_looks();
     a_slash_after_the_volume_colon_is_counted();
     a_unix_relative_name_is_the_amiga_one();
     a_quoted_word_reaches_the_os_layer_flagged();

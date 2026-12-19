@@ -420,9 +420,15 @@ int sh_path_next(const char **p, char *dir, long max);
  * "/vol" is "vol:", into out (max bytes); a run of leading slashes counts as
  * one, as ixemul has it ("//vol/rest" is "vol:rest" too). 0 for anything else
  * (slashes alone, a relative name, too long). On AmigaDOS a leading "/" is the
- * parent directory, so vsh tries a name that way first and this one only
- * when there is nothing by the Amiga meaning (vsh.c lock_name). */
+ * parent directory: sh_slash_name says which meaning comes first. */
 int sh_unix_root(const char *in, char *out, long max);
+/* The one place that decides what "/name/rest" means first (owner decision 2026-12-19). In a script
+ * (script: the shell is not SO_INTERACTIVE) it is name:rest when has_volume("name") says there is such a
+ * volume, assign or device, as ixemul programs read it: 1, that name in out, and there is no second
+ * reading -- a new file is made there too. Otherwise 0 and the Amiga name (sh_amiga_name) in out: the
+ * parent's name/rest comes first and the Unix meaning only when nothing is there. has_volume is asked
+ * only for a script's name that starts with "/". */
+int sh_slash_name(const char *path, int script, int (*has_volume)(const char *name), char *out, int max);
 /* The OS layer, for a command file it found and could not load: the argv that runs it in this shell
  * when its #! (or ;!) line names /bin/sh or /bin/bash (ixemul's rule; sh_exec.c), else 0. Malloc'ed;
  * out[1] is malloc'ed too when it is not argv[0] (the interpreter's argument). */

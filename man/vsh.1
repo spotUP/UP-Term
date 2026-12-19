@@ -50,6 +50,21 @@ means on Unix:
 is
 .Pa RAM:notes ,
 as ixemul programs name it.
+In a script
+.Pq a script file, Fl c , No or commands read from a pipe
+the Unix meaning comes first whenever there is a volume, assign or device of
+that name:
+.Pa /T/x
+is
+.Pa T:x
+even when the parent directory holds a drawer T.
+Write
+.Pa ../T/x
+for that one.
+A file sourced at the prompt, a function and
+.Ql $( )
+there read names as the prompt does.
+An AmigaDOS command gets its arguments as they are written.
 .Pp
 The
 .Ic type
