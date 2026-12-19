@@ -1621,10 +1621,19 @@ def rig_keymap():
     return km
 
 def os_tree_keymap(tree):
-    """An --os/--os32 tree boots with the Mac layout's keymap (rig_keymap)."""
+    """An --os/--os32 tree boots with the Mac layout's keymap (rig_keymap). AmigaOS 3.2 installs the keymaps in
+    Storage/Keymaps, where IPrefs does not look: the one needed is copied to Devs/Keymaps, as its user would."""
     km = rig_keymap()
-    if km != "usa" and not (tree / "Devs/Keymaps" / km).exists():
-        print("[WARN] rig keymap: %s has no Devs/Keymaps/%s, IPrefs keeps usa" % (tree.name, km))
+    devs, storage = tree / "Devs/Keymaps", tree / "Storage/Keymaps"
+    if km != "usa" and not (devs / km).exists():
+        if (storage / km).exists():
+            devs.mkdir(parents=True, exist_ok=True)
+            for name in (km, km + ".info"):
+                if (storage / name).exists():
+                    shutil.copy2(storage / name, devs / name)
+        else:
+            print("[WARN] rig keymap: %s has no keymap %s, the rig uses usa" % (tree.name, km))
+            km = "usa"   # a prefs file naming a missing keymap makes IPrefs fail at boot
     dst = tree / "Prefs/Env-Archive/Sys/input.prefs"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(input_prefs_bytes(km))
