@@ -2651,9 +2651,25 @@ static void execute_set_unset_get_are_amiga_locals(void)
     run("");
     amiscr_put("RAM:v1", "Set greeting hello big world\nget greeting\necho $greeting\nUNSET greeting\nget greeting\necho [$greeting]\nsay_hi\n");
     sh_run_text(&sh, "shopt -s expand_aliases; alias say_hi='echo aliased'; execute RAM:v1; shopt -u expand_aliases", &inc);
-    CHECK_STR(slot(OUT)->data, "hello big world\nhello big world\n[]\naliased\n");
+    CHECK_STR(slot(OUT)->data, "hello big world\nhello big world\n[$greeting]\naliased\n");
     /* outside a script set is still the bash builtin */
     CHECK_STR(run("set -- a b; echo $#"), "2\n");
+}
+
+/* An unset variable keeps its text, as in the AmigaDOS Shell (A1200, OS 3.2, 2026-12-19); a set empty one is empty.
+ * UHC's S/pkg-envcheck depends on it: with "" the drawer it should make "exists" (the current directory). */
+static void execute_unset_variable_keeps_its_text(void)
+{
+    int inc = 0;
+    run("");
+    amiscr_put("RAM:u1",
+               "echo \"[$nosuch] [${nosuch}] [$nosuch/x]\"\n"
+               "echo $nosuch ${no/such}\n"
+               "If \"$nosuch\" EQ \"*$nosuch\"\necho unset-form\nEndIf\n"
+               "If \"$nosuch\" EQ \"\"\necho no\nEndIf\n"
+               "Set empty \"\"\necho \"[$empty]\"\nIf \"$empty\" EQ \"\"\necho empty-form\nEndIf\n");
+    sh_run_text(&sh, "execute RAM:u1", &inc);
+    CHECK_STR(slot(OUT)->data, "[$nosuch] [${nosuch}] [$nosuch/x]\n$nosuch ${no/such}\nunset-form\n[]\nempty-form\n");
 }
 
 /* S7b-1: Set v hi / Set v=hi make $v visible to Echo; Echo "rc=$RC" keeps its '=' */
@@ -3082,6 +3098,7 @@ void suite_sh_exec(void)
     execute_quit_sets_rc();
     execute_failat_aborts();
     execute_set_unset_get_are_amiga_locals();
+    execute_unset_variable_keeps_its_text();
     execute_set_forms_and_equals_kept();
     execute_if_else_endif();
     execute_if_condition_flags();
