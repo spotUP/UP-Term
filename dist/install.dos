@@ -15,7 +15,7 @@
 ;     [ICONLIB] (Peter Keunecke's IconLib as LIBS:icon.library: the 46.4 build on OS 3.0/3.1, the 51.4
 ;               build on 3.2; the old library is kept once as LIBS:icon.library.patina-backup)
 ;     [SOLIDWIN] (Thomas Rapp's SolidWin 1.12 in C:, started at every boot: solid window moving)
-;     [WASABI]  (wasabid 0.11b2, remote development and Claude Code on another computer, with a
+;     [WASABI]  (wasabid 0.11b4, remote development and Claude Code on another computer, with a
 ;               key: no unless asked; replaces an older wasabid and amiagent of ours)
 ; (Python, Neovim, Claude and amiga-pi are archives of their own: Python3,
 ;  up-nvim, Claude and amiga-pi, each with its own Install.)
@@ -1074,24 +1074,24 @@ If "$optserial" EQ "SERIAL"
     Echo >>S:User-Startup ";END UP-Term serial"
   EndIf
 EndIf
-; WASABI: wasabid 0.11b2 in C: (wasabi/SOURCE.txt), for working on this Amiga
+; WASABI: wasabid 0.11b4 in C: (wasabi/SOURCE.txt), for working on this Amiga
 ; from another machine over the network, and for Claude Code on another
 ; computer (wasabi_mcp.py). It runs any command a client with the key
 ; sends -- and with no key set, any client's: wasabikey makes one
 ; (a key already set stays), saved in ENVARC:wasabi.key (a marker when it
 ; is ours, for Uninstall). Started now and at every boot from a marked
 ; block in S:User-Startup. An older wasabid of ours (the 0.2 of earlier
-; kits: marker ENVARC:up-term/wasabid and no "wasabid 0.11b2" in the file) is
+; kits: marker ENVARC:up-term/wasabid and "wasabid 0.2" in the file) is
 ; replaced by the new file; with wasabi unticked it is stopped and removed
-; (the block in S:User-Startup then starts nothing). A 0.9 of ours stays
-; when unticked. With wasabi ticked a running wasabid is never stopped: it
+; (the block in S:User-Startup then starts nothing). A later one of
+; ours (0.9 and up) stays when unticked. With wasabi ticked a running wasabid is never stopped: it
 ; may be the machine's only control channel, and an Install run over wasabi
 ; died with it part way (the A1200, 2026-10-17). The new file is copied over
 ; the loaded one and runs from the next boot.
 Set oldwasabid ""
 If EXISTS ENVARC:up-term/wasabid
-  Search >NIL: C:wasabid "wasabid 0.11b2"
-  If WARN
+  Search >NIL: C:wasabid "wasabid 0.2"
+  If NOT WARN
     Set oldwasabid 1
   EndIf
 EndIf
@@ -1109,7 +1109,7 @@ Delete >NIL: ENV:upw QUIET
 If NOT "$optwasabi" EQ "WASABI"
   If "$oldwasabid" EQ "1"
     Delete >NIL: C:wasabid ENVARC:up-term/wasabid QUIET
-    Echo "Note: the older wasabid of an earlier kit was removed; tick wasabi to install wasabid 0.11b2."
+    Echo "Note: the older wasabid of an earlier kit was removed; tick wasabi to install wasabid 0.11b4."
   EndIf
 EndIf
 UnSet >NIL: oldwasabid
