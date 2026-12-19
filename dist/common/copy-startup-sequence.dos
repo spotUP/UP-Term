@@ -1,0 +1,27 @@
+; S:Startup-Sequence gets the new text a block editor left in T:Startup-Sequence.up-term. The old file is renamed and
+; a new one written: a boot shell that never ends (LoadWB replaced by DOpus) keeps S:Startup-Sequence open for the
+; whole session, and Copy over an open file fails with "object is in use", while Rename works. When the write fails
+; the old file gets its name back and T:Startup-Sequence.up-term stays: callers read that as the failure.
+If EXISTS T:Startup-Sequence.up-term
+  Delete >NIL: S:Startup-Sequence.in-use QUIET
+  Set upssheld ""
+  Rename >NIL: S:Startup-Sequence S:Startup-Sequence.in-use
+  If NOT WARN
+    Set upssheld 1
+  EndIf
+  ; the rename fails when an earlier install of this boot left its .in-use file open: S:Startup-Sequence itself is
+  ; then not the open one, and the plain Copy works
+  Copy T:Startup-Sequence.up-term S:Startup-Sequence CLONE QUIET
+  If NOT WARN
+    Delete >NIL: T:Startup-Sequence.up-term QUIET
+    ; still open: it stays until the next install or an owner's Delete, nothing reads it
+    Delete >NIL: S:Startup-Sequence.in-use QUIET
+  Else
+    If "$upssheld" EQ "1"
+      Delete >NIL: S:Startup-Sequence QUIET
+      Rename >NIL: S:Startup-Sequence.in-use S:Startup-Sequence
+    EndIf
+    Echo "S:Startup-Sequence could not be written and is unchanged."
+  EndIf
+  UnSet upssheld
+EndIf

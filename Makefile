@@ -2142,7 +2142,7 @@ $(foreach p,$(SLIM_IDS),$(eval $(call SLIM_RULE,$(p))))
 # up-dopus goes last, after one [INFO] line: its install.dos runs upstream's own Install DOpus5 Installer script, which
 # has no unattended mode (Novice still asks and shows messages), so its window waits for answers; every other package
 # is in by then. No package Depends on up-dopus, so the order breaks nothing.
-# shortcut: Install-Packages is not run on a rig by any test, add a rig case when the full kit is released again.
+# tools/rig/full_kit_rig.py runs this kit on a rig, base and every package except up-dopus; run it before a release.
 FULL_BASE ?= $(BUILD)/up-term.lha
 FULL_IPK ?= $(BUILD)/ipk
 FULL_STAGE := $(BUILD)/dist-full/up-term
