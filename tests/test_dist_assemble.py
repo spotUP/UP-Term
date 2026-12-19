@@ -55,8 +55,8 @@ class Assemble(unittest.TestCase):
         v = mi.read_values('base')
         # only the archive that needs the base is run from UP-Term:pkg; the stand-alone ones (ENVARC:upkg) are left alone
         self.assertEqual(v['ADDONUNINSTALL'],
-                         '\n'.join('If EXISTS UP-Term:pkg/up-%s/Uninstall\n  Execute UP-Term:pkg/up-%s/Uninstall\nEndIf' % (i, i)
-                                   for i in [r['archive'][3:] for r in pkgs.rows() if r['id'] != 'base' and r['record'].startswith('UP-Term:pkg/')]))
+                         '\n'.join('If EXISTS UP-Term:pkg/%s/Uninstall\n  Execute UP-Term:pkg/%s/Uninstall\nEndIf' % (i, i)
+                                   for i in [r['archive'] for r in pkgs.rows() if r['id'] != 'base' and r['record'].startswith('UP-Term:pkg/')]))
         # Files/Claude finds an old Files/ClaudeCode by substring too: one search covers both
         handed = {p for r in pkgs.rows() if r['id'] != 'base' and r['handed'] != '-' for p in r['handed'].split(',')}
         searched = {p for p in handed if not any(q != p and p.startswith(q) for q in handed)}
