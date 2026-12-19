@@ -1,15 +1,16 @@
 """make patina-assets winner-assets: patina_assets.py <patina|winner> <dir>. Fetch the lha and the ipk of the release that
-tools/<name>.rev names (up-flat from Patina, up-winner from Winner) and check their sha256."""
+tools/<name>.rev names (upkg-patina from Patina, upkg-winner from Winner) and check their sha256."""
 import hashlib, pathlib, subprocess, sys
 
-PINS = {'patina': ('up-flat', 'flat_'), 'winner': ('up-winner', '')}   # pin: archive, prefix of its sha256 keys
+# pin: archive, prefix of its sha256 keys, id of its row in dist/packages.txt
+PINS = {'patina': ('upkg-patina', 'flat_', 'flat'), 'winner': ('upkg-winner', '', 'winner')}
 pin = sys.argv[1]
-name, prefix = PINS[pin]
+name, prefix, pkg_id = PINS[pin]
 rev = dict(l.split(None, 1) for l in pathlib.Path(__file__).with_name(pin + '.rev').read_text().splitlines()
            if l.strip() and not l.startswith('#'))
 rev = {k: v.strip() for k, v in rev.items()}
 if rev['tag'] == 'pending':
-    sys.exit('[ERROR] tools/%s.rev names no release yet; use `make dist-%s` from the pinned source' % (pin, name[3:]))
+    sys.exit('[ERROR] tools/%s.rev names no release yet; use `make dist-%s` from the pinned source' % (pin, pkg_id))
 out = pathlib.Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 subprocess.run(['gh', 'release', 'download', rev['tag'], '-R', 'spotUP/' + pin, '-p', name + '[._]*', '-D', str(out), '--clobber'], check=True)

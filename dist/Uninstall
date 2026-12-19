@@ -91,10 +91,10 @@ EndIf
 If EXISTS ENVARC:up-term/unstartup.sh
   Set unst ENVARC:up-term/unstartup.sh
 EndIf
-; the up-flat package (its record was Flat before PFP-14) owns the ";BEGIN UP-Term Flat" and "Flat-Pens" blocks:
+; the upkg-patina package (its record was Flat before PFP-14) owns the ";BEGIN UP-Term Flat" and "Flat-Pens" blocks:
 ; they stay while it is installed (unstartup.sh keeps the blocks its third argument names, PFP-20)
 Set unkeep ""
-If EXISTS ENVARC:upkg/up-flat
+If EXISTS ENVARC:upkg/upkg-patina
   Set unkeep Flat
 EndIf
 If EXISTS ENVARC:upkg/Flat

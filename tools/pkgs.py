@@ -174,16 +174,15 @@ SUMMARY = {
     'dopus': 'Directory Opus 5 5.104 (the 68k build for the CPU), through its own installer',
     'uhc': 'the UHC tools (aget, UHCSearch and the get/search scripts) in SYS:UHC',
     'winner': 'Winner, the Workbench window manager: drawn menus, key actions, app index, notifier and AmTile',
-    'flat': 'Flat, the flat Workbench look: window frames, gadgets, icon sets and colour themes (needs no UP-Term)',
+    'flat': 'Patina, the flat Workbench look: window frames, gadgets, icon sets and colour themes (needs no UP-Term)',
 }
 # Packages that never had another name (born as up-<x>, 2026-10-25 up-bitchx): they have no line in
 # dist/package-renames.txt and no old record to migrate. tests/test_dist_packages.py holds both facts.
 # Derived: the archive (committed dist/packages.txt, not UPTERM_PACKAGES_TXT: a test's fixture table has no slim ids;
 # an archive is not always up-<id>: hexedit ships as up-hexed) of every slim package (dist/slim.txt) with no old name.
-# up-dopus is no slim package: born as up-dopus (2026-10-26), the one hand-written package without an old record (up-uhc, 2026-10-26, the second;
-# Flat, PFP-4 2026-12-08, the newest).
+# up-dopus is no slim package: born as up-dopus (2026-10-26), the one hand-written package without an old record (up-uhc, 2026-10-26, the second).
 NEW_PACKAGES = tuple(r['archive'] for r in rows(ROOT / 'dist/packages.txt')
-                    if r['id'] in slim.ids() and not old_names(r['archive'])) + ('up-dopus', 'up-uhc', 'Flat')
+                    if r['id'] in slim.ids() and not old_names(r['archive'])) + ('up-dopus', 'up-uhc')
 EPOCH = 0
 
 
@@ -238,7 +237,7 @@ def depends(pkg_id):
 
 def table_depends(path=DEPENDS):
     """{id: [opkg names]} of dist/package-depends.txt ("id name..." a line, # comments): the runtime packages a
-    package of this repo needs that has no ports recipe (up-winner needs Flat, PFP-4)."""
+    package of this repo needs that has no ports recipe (upkg-winner needs upkg-patina, PFP-4)."""
     if not pathlib.Path(path).is_file():
         return {}
     out = {}

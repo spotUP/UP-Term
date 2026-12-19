@@ -28,7 +28,7 @@ $(PATINA_MOVED_FILES): $(PATINA_PIN)/src/.stamp ;
 patina-assets winner-assets: %-assets:
 	python3 tools/patina_assets.py $* $(BUILD)/$*/assets
 # Winner pin: tools/winner.rev names the commit of the window manager's own repository (the programs Winner, patina-menu,
-# patina-index, amnotify and AmTile, the package up-winner). Same route as the Patina pin: `make winner-src` archives it
+# patina-index, amnotify and AmTile, the package upkg-winner). Same route as the Patina pin: `make winner-src` archives it
 # into build/winner/<commit>/src. WINNER_GIT=<winner checkout> skips the clone.
 WINNER_COMMIT := $(strip $(shell awk '$$1=="commit"{print $$2}' tools/winner.rev))
 WINNER_PIN    := $(BUILD)/winner/$(WINNER_COMMIT)
@@ -1870,8 +1870,8 @@ KIT_nvim := $(BUILD)/dist/up-nvim
 KIT_python := $(BUILD)/dist/up-python
 KIT_dopus := $(BUILD)/dist/up-dopus
 KIT_uhc := $(BUILD)/dist/up-uhc
-KIT_winner := $(BUILD)/dist/up-winner
-KIT_flat := $(BUILD)/dist/up-flat
+KIT_winner := $(BUILD)/dist/upkg-winner
+KIT_flat := $(BUILD)/dist/upkg-patina
 # the upkg-only packages: every id of dist/slim.txt (git, perl, vim, bitchx, vbcc and the application ports); one stage
 # drawer and one dist-<id> target each, from the table, no target per package
 SLIM_IDS := $(shell python3 tools/slim.py ids)
@@ -2093,7 +2093,7 @@ dist-dopus: $(BUILD)/amiga/upupdate $(LHA)
 	$(MAKE) $(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24
 	mkdir -p $(KIT_dopus)/Files/toolbar && cp -R $(DOPUS_TOOLBAR_DIR)/Images $(DOPUS_TOOLBAR_DIR)/Buttons $(KIT_dopus)/Files/toolbar/
 	python3 tools/mkkit.py dopus
-# up-winner and up-flat: each repository's own dist target, run in its pinned source (build/winner/<commit>/src from
+# upkg-winner and upkg-patina: each repository's own dist target, run in its pinned source (build/winner/<commit>/src from
 # tools/winner.rev, build/patina/<commit>/src from tools/patina.rev) with vtcon's NDK, upupdate, patched lha and font
 # venv, so no release tag is needed. libupkgui: Winner builds it from its own tools/upkgui.rev, one sysroot per rev in
 # the main checkout (UPKGUI_HOME). The staged tree and lha are copied to where dist-index and dist-ipk read them. The
@@ -2107,13 +2107,13 @@ WINNER_MAKE = $(MAKE) -C $(WINNER_PIN)/src $(PIN_MAKE_VARS) UPKGUI_HOME=$(abspat
 PIN_KIT_VARS = UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS)
 dist-winner: $(WINNER_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
 	$(WINNER_MAKE) $(PIN_KIT_VARS) dist-winner
-	rm -rf $(KIT_winner) && mkdir -p $(BUILD)/dist && cp -R $(WINNER_SRC_BUILD)/dist/up-winner $(KIT_winner)
-	cp $(WINNER_SRC_BUILD)/up-winner.lha $(WINNER_SRC_BUILD)/up-winner.readme $(BUILD)/
-# Flat (PFP-4): the flat look as its own stand-alone package; up-winner needs it (dist/package-depends.txt)
+	rm -rf $(KIT_winner) && mkdir -p $(BUILD)/dist && cp -R $(WINNER_SRC_BUILD)/dist/upkg-winner $(KIT_winner)
+	cp $(WINNER_SRC_BUILD)/upkg-winner.lha $(WINNER_SRC_BUILD)/upkg-winner.readme $(BUILD)/
+# Flat (PFP-4): the flat look as its own stand-alone package; upkg-winner needs it (dist/package-depends.txt)
 dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
 	$(PATINA_MAKE) $(PIN_KIT_VARS) dist-flat
-	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-flat $(KIT_flat)
-	cp $(PATINA_SRC_BUILD)/up-flat.lha $(PATINA_SRC_BUILD)/up-flat.readme $(BUILD)/
+	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/upkg-patina $(KIT_flat)
+	cp $(PATINA_SRC_BUILD)/upkg-patina.lha $(PATINA_SRC_BUILD)/upkg-patina.readme $(BUILD)/
 # one program from its pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
 # changes under its commit, so the program is current once built
 $(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp

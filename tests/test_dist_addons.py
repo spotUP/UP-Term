@@ -17,12 +17,12 @@ import test_dist_installer as ti
 from kitsize import PATINA_SRC
 
 ADDONS = [r for r in pkgs.rows() if r['id'] != 'base']
-# up-winner's and up-flat's drawers and their script assemblers live in the Winner and Patina repos: theirs to check
+# upkg-winner's and upkg-patina's drawers and their script assemblers live in the Winner and Patina repos: theirs to check
 DRAWERS = [r for r in ADDONS if r['id'] not in ('winner', 'flat')]
 
 
 def scripts(pkg_id):
-    a = ti.addon_dir(pkg_id)   # up-flat's from the Patina pin, up-winner's from the Winner pin
+    a = ti.addon_dir(pkg_id)   # upkg-patina's from the Patina pin, upkg-winner's from the Winner pin
     return {'installer': mi.build(a / 'Install.installer', pkg_id),
             'dos': mi.build(a / 'install.dos', pkg_id),
             'uninstall': mi.build(ROOT / 'dist/common/uninstall-addon.dos', pkg_id)}
@@ -297,7 +297,7 @@ class EveryAddOn(unittest.TestCase):
         for r in ADDONS:
             if r['needs-base'] == '-':
                 self.assertNotIn(r['record'], base.replace('ENVARC:upkg/up-claude\n', '').replace('ENVARC:upkg/up-pi\n', '')
-                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', '').replace('ENVARC:upkg/up-flat\n', ''), r['id'])
+                                 .replace('ENVARC:upkg/up-python\n', '').replace('ENVARC:upkg/up-dopus\n', '').replace('ENVARC:upkg/upkg-patina\n', ''), r['id'])
             else:
                 self.assertIn('Execute %s/Uninstall' % r['record'], base)
 
@@ -312,15 +312,15 @@ class EveryAddOn(unittest.TestCase):
 
 
 RENAMED = [r for r in ADDONS if r['archive'] not in pkgs.NEW_PACKAGES]     # a new package has no old record
+OLD_RECORDS = [(r, old, new) for r in RENAMED for old, new in pkgs.old_record(r)]     # one entry per old name
 
 
 class RecordMigration(unittest.TestCase):
-    """The up-* rename: a record the old Installer or old .lha left under the old name is renamed to the new
+    """The package renames: a record the old Installer or old .lha left under the old name is renamed to the new
     one before anything looks at it, in the add-on's own check step, in the Installer's update probe and in the
     base Uninstall (so it still finds the add-ons)."""
     def test_each_add_on_check_step_renames_its_old_record_first(self):
-        for r in RENAMED:
-            (old, new), = pkgs.old_record(r)
+        for r, old, new in OLD_RECORDS:
             check = mi.build(ROOT / ('dist/common/%s' % mi.read_values(r['id'])['CHECKFRAG']), r['id'])
             if old.startswith('UP-Term:'):
                 # a record under UP-Term:: renamed through the one real drawer, resolved first (a multi-directory
@@ -369,22 +369,20 @@ class RecordMigration(unittest.TestCase):
         self.assertEqual(out.count('Assign >NIL: UPTREAL: "$uptdir"'), 1)
 
     def test_each_add_on_installer_probe_renames_it_too(self):
-        for r in RENAMED:
-            (old, new), = pkgs.old_record(r)
+        for r, old, new in OLD_RECORDS:
             upd = mi.build(ROOT / 'dist/common/update.installer', r['id'])
             self.assertIn('(run (cat "Rename >NIL: " "%s" " " "%s"))' % (old, new), upd, r['id'])
 
     def test_the_base_uninstall_renames_every_old_record_before_it_looks_at_any(self):
         base = mi.build(ROOT / 'dist/Uninstall', 'base')
-        first_look = base.index('Execute UP-Term:pkg/up-')
-        for r in RENAMED:
-            (old, new), = pkgs.old_record(r)
+        first_look = re.search('Execute UP-Term:pkg/up(kg)?-', base).start()
+        for r, old, new in OLD_RECORDS:
             block = 'If EXISTS %s\n  If NOT EXISTS %s\n    Rename >NIL: %s %s\n  EndIf\nEndIf' % (old, new, old, new)
             self.assertIn(block, base, r['id'])
             self.assertLess(base.index(block), first_look, r['id'])
-        # one per renamed record (10 since f686c417); S:Startup-Sequence has renames of its own (copy-startup-sequence.dos)
+        # one per old name; S:Startup-Sequence has renames of its own (copy-startup-sequence.dos)
         records = [l for l in base.splitlines() if 'Rename >NIL:' in l and 'S:Startup-Sequence' not in l]
-        self.assertEqual(len(records), len(RENAMED))
+        self.assertEqual(len(records), len(OLD_RECORDS))
 
     def test_the_base_itself_renames_nothing(self):
         self.assertEqual(mi.read_values('base')['RENAMERECORD'], '')

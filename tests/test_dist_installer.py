@@ -23,7 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import mkinstaller as mi
 import mkmanifest
-# the pinned sources (make patina-src, make winner-src) hold up-flat's and up-winner's drawers, the rest is here
+# the pinned sources (make patina-src, make winner-src) hold upkg-patina's and upkg-winner's drawers, the rest is here
 PATINA_SRC, addon_dir = mi.kitsize.PATINA_SRC, mi.kitsize.addon_dir
 INSTALLER = mi.build(ROOT / "dist/Install.installer", "base")
 DOS = mi.build(ROOT / "dist/install.dos", "base")

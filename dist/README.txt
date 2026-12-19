@@ -740,9 +740,9 @@ VIEWING FILES (hl, mdv)
   with + - |). hl --help and mdv --help list the options; Ctrl-C stops hl.
 
 WINNER
-  Winner, the window manager, is the optional up-winner add-on (up to 1.6 it was
+  Winner, the window manager, is the optional upkg-winner add-on (up to 1.6 it was
   called Patina, up-patina): the base Install offers it (default yes),
-  Uninstall removes it, and it needs up-flat and base 1.2. Without it the Winner
+  Uninstall removes it, and it needs upkg-patina and base 1.2. Without it the Winner
   programs and keys below are absent.
   Winner is a small commodity that gives the whole machine Super-key
   shortcuts, the way a tiling desktop does. Super is the Left Amiga key. It
@@ -864,7 +864,7 @@ WINNER
   Left Amiga + B                     Status bar
   [end keys]
   The quick menu (Left Amiga + Space) is a short list you filter by typing;
-  (Winner menus and the key viewer need the up-winner add-on.)
+  (Winner menus and the key viewer need the upkg-winner add-on.)
   Left Amiga + K is the key viewer. Two programs draw them. patina-gui is
   the drawn menu: its own borderless window with an icon in front of each row.
   patina-menu is the text menu in a console window. The setting
@@ -1292,12 +1292,12 @@ ADD-ONS
     up-uhc.lha      The UHC tools (Ultimate Hunting Companion): runs UHC's own
                     installer, which downloads the tools. Needs this one
                     installed first, a network connection and LhA.
-    up-flat.lha     Flat: the flat Workbench look (window frames, gadgets,
+    upkg-patina.lha Patina: the flat Workbench look (window frames, gadgets,
                     icon sets and colour themes). Stands alone. Offered by
-                    Install (default yes), before up-winner, which needs it.
-    up-winner.lha   Winner: the Left Amiga menu and keys, the app index,
+                    Install (default yes), before upkg-winner, which needs it.
+    upkg-winner.lha Winner: the Left Amiga menu and keys, the app index,
                     the notifier and AmTile. Offered by Install (default
-                    yes); needs this one and up-flat installed first.
+                    yes); needs this one and upkg-patina installed first.
   Git, Perl and Vim are packages for upkg, not archives: they were in this
   archive before the slim base, and they install at the same places
   (UP-Term:bin, UP-Term:share). Type  upkg install git  (or perl, vim) in an

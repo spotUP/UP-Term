@@ -17,8 +17,8 @@
 # in T:<file without S:>.up-term (T:Shell-Startup.up-term); the first argument is
 # then "" for every UP-Term block or a block name.
 # A third argument names blocks the plain call keeps: "Flat" keeps ";BEGIN UP-Term Flat" and
-# ";BEGIN UP-Term Flat-<any>" (the up-flat package names its blocks Flat and Flat-Pens; the base's
-# Uninstall leaves them while up-flat is installed, PFP-20).
+# ";BEGIN UP-Term Flat-<any>" (the upkg-patina package names its blocks Flat and Flat-Pens; the base's
+# Uninstall leaves them while upkg-patina is installed, PFP-20).
 # Uninstall runs it with vsh and copies the result back; every other line
 # stays byte for byte (no field splitting, no backslash processing).
 IFS=''

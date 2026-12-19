@@ -92,7 +92,7 @@ def pin_src(name):
     return ROOT / 'build' / name / rev['commit'].strip() / 'src'
 
 
-# packages whose drawer and readme live in another repository: Flat's in Patina, up-winner's in Winner
+# packages whose drawer and readme live in another repository: Flat's in Patina, upkg-winner's in Winner
 PATINA_SRC, WINNER_SRC = pin_src('patina'), pin_src('winner')
 PIN_SRC = {'flat': PATINA_SRC, 'winner': WINNER_SRC}
 

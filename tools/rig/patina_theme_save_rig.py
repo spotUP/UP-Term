@@ -30,7 +30,7 @@ STABLE_READS = 2
 POLL = 0.5
 OPEN_SECS = 60
 STEP_SECS = 30
-SHIPPED = ('UP-Term:Patina/Themes', 'Flat:Themes')   # the rig kit's drawer, then the up-flat package's
+SHIPPED = ('UP-Term:Patina/Themes', 'Flat:Themes')   # the rig kit's drawer, then the upkg-patina package's
 PREFS = ('ENV:Patina/prefs', 'ENVARC:Patina/prefs')
 APPLY_DONE = 'PATINA_WBCLOSES'   # lf_gt_select (patina/leaf.c) writes it once gt_dos_select, desk_dos_apply included, returned
 APPLY_SECS = 60
@@ -173,7 +173,7 @@ def theme_line(path):
 
 
 def shipped_themes():
-    """Themes the rig boot copied from VTC:patina-themes (rig.py stages them at install), or those of up-flat."""
+    """Themes the rig boot copied from VTC:patina-themes (rig.py stages them at install), or those of upkg-patina."""
     have = []
     for drawer in SHIPPED:
         rc, out = c.run('List %s LFORMAT=%%n' % drawer)

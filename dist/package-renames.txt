@@ -21,5 +21,6 @@ UP-Term-vim   up-vim
 up-hexedit    up-hexed   1.0
 up-picocom    up-picom   1.0
 up-sqlite3    up-sqlite  1.0
-Flat          up-flat       1.0
-up-patina     up-winner     1.6
+up-flat       upkg-patina   1.2
+Flat          upkg-patina   1.0
+up-patina     upkg-winner   1.6

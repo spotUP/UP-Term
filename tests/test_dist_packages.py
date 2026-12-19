@@ -74,9 +74,9 @@ class Packages(unittest.TestCase):
             if r['needs-base'] == '-':
                 self.assertFalse(r['archive'].lower().startswith('up-term'), r['id'])
             else:
-                self.assertTrue(r['archive'].startswith('up-'), r['id'])
+                self.assertTrue(r['archive'].startswith(('up-', 'upkg-')), r['id'])
         self.assertEqual({r['id'] for r in ROWS[1:] if r['needs-base'] == '-'}, {'claude', 'dopus', 'pi', 'python', 'flat'})
-        self.assertEqual([r['archive'] for r in ROWS], ['up-term', 'up-claude', 'up-pi', 'up-nvim', 'up-python', 'up-dopus', 'up-uhc', 'up-flat', 'up-winner'])
+        self.assertEqual([r['archive'] for r in ROWS], ['up-term', 'up-claude', 'up-pi', 'up-nvim', 'up-python', 'up-dopus', 'up-uhc', 'upkg-patina', 'upkg-winner'])
 
     def test_a_stand_alone_archive_with_an_ixemul_version_carries_the_library(self):
         for r in ROWS[1:]:
@@ -114,14 +114,13 @@ class Renames(unittest.TestCase):
     def test_every_new_name_is_a_package_and_no_old_name_is(self):
         archives = {r['archive'] for r in pkgs.rows()}
         pairs = pkgs.renames()
-        self.assertEqual(len(pairs), 12)
+        self.assertEqual(len(pairs), 13)
         for old, new in pairs:
             self.assertIn(new, archives)
             self.assertNotIn(old, archives)
             self.assertNotIn(old, {r['record'].rstrip('/').split('/')[-1] for r in pkgs.rows()})
             self.assertNotEqual(old, new)
         self.assertEqual(len({o for o, _ in pairs}), len(pairs), 'an old name twice')
-        self.assertEqual(len({n for _, n in pairs}), len(pairs), 'a new name twice')
         self.assertNotIn('UP-Term', [n for _, n in pairs] + [o for o, _ in pairs])
 
     def test_a_renamed_package_is_newer_than_its_old_name(self):
@@ -129,7 +128,7 @@ class Renames(unittest.TestCase):
         at the same version `upkg upgrade` says everything is up to date and the old package stays."""
         ver = {r['archive']: r['version'] for r in pkgs.rows()}
         olds = pkgs.rename_old_versions()
-        self.assertEqual(sorted(olds), ['up-flat', 'up-hexed', 'up-picom', 'up-sqlite', 'up-winner'])
+        self.assertEqual(sorted(olds), ['up-hexed', 'up-picom', 'up-sqlite', 'upkg-patina', 'upkg-winner'])
         num = lambda v: tuple(int(x) for x in v.split('.'))
         for new, old_v in olds.items():
             self.assertGreater(num(ver[new]), num(old_v), '%s %s is not newer than its old name at %s' % (new, ver[new], old_v))
@@ -146,9 +145,20 @@ class Renames(unittest.TestCase):
                 self.assertEqual(pkgs.old_record(r), [], r['id'])
                 continue
             self.assertIn(r['archive'], renamed, r['id'])
-            (old, new), = pkgs.old_record(r)
-            self.assertEqual(new, r['record'].rstrip('/'))
-            self.assertNotEqual(old, new)
+            for old, new in pkgs.old_record(r):
+                self.assertEqual(new, r['record'].rstrip('/'))
+                self.assertNotEqual(old, new)
+
+    def test_the_old_window_manager_becomes_winner_and_the_look_becomes_patina(self):
+        """The trap of the upkg- names: up-patina was the window manager, so it must never become upkg-patina,
+        the new name of the look (Flat, then up-flat)."""
+        new_names = {}
+        for old, new in pkgs.renames():
+            new_names.setdefault(old, []).append(new)
+        self.assertEqual({o: n for o, n in new_names.items() if len(n) > 1}, {}, 'an old name with two new names')
+        self.assertEqual(new_names['up-patina'], ['upkg-winner'])
+        self.assertEqual(pkgs.old_names('upkg-winner'), ['up-patina'])
+        self.assertEqual(sorted(pkgs.old_names('upkg-patina')), ['Flat', 'up-flat'])
 
     def test_the_highest_old_version_counts_when_a_package_was_renamed_twice(self):
         with tempfile.TemporaryDirectory() as d:
@@ -167,7 +177,7 @@ class Renames(unittest.TestCase):
 
 class Readme(unittest.TestCase):
     """K2-9: the Aminet readme of every archive (dist/aminet/<id>.readme.in, tools/mkreadme.py)."""
-    IDS = [r['id'] for r in ROWS if r['id'] not in ('winner', 'flat')] + ['src']   # up-winner's and up-flat's readme.in are in their pinned sources
+    IDS = [r['id'] for r in ROWS if r['id'] not in ('winner', 'flat')] + ['src']   # upkg-winner's and upkg-patina's readme.in are in their pinned sources
 
     def test_every_archive_has_a_readme_with_every_field_in_order(self):
         for i in self.IDS:
@@ -191,7 +201,7 @@ class Readme(unittest.TestCase):
 
     def test_an_add_on_requires_the_base_at_the_version_packages_txt_names(self):
         for r in ROWS[1:]:
-            if r['id'] in ('winner', 'flat'):   # up-winner's and up-flat's readme.in are in their pinned sources
+            if r['id'] in ('winner', 'flat'):   # upkg-winner's and upkg-patina's readme.in are in their pinned sources
                 continue
             req = mr.fields(mr.build(r['id'])[1])['Requires']
             if r['needs-base'] == '-':

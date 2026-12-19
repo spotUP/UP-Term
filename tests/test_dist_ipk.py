@@ -248,15 +248,17 @@ class RenamedPackages(unittest.TestCase):
         return tarfile.open(fileobj=io.BytesIO(m['control.tar.gz'])).extractfile('./control').read().decode()
 
     def test_every_rename_is_in_every_control_and_in_the_packages_index(self):
-        # the first seven are the 1.0 add-on renames; the next three are the 30-character kit names (f686c417); Flat is PFP-14;
-        # up-patina is the window manager's old name
+        # the first seven are the 1.0 add-on renames; the next three are the 30-character kit names (f686c417); Flat and up-flat are
+        # the look's old names; up-patina is the window manager's old name, not the look's
         want = {'Claude': 'up-claude', 'amiga-pi': 'up-pi', 'UP-Term-nvim': 'up-nvim', 'Python3': 'up-python',
                 'UP-Term-git': 'up-git', 'UP-Term-perl': 'up-perl', 'UP-Term-vim': 'up-vim',
-                'up-hexedit': 'up-hexed', 'up-picocom': 'up-picom', 'up-sqlite3': 'up-sqlite', 'Flat': 'up-flat',
-                'up-patina': 'up-winner'}
+                'up-hexedit': 'up-hexed', 'up-picocom': 'up-picom', 'up-sqlite3': 'up-sqlite', 'Flat': 'upkg-patina',
+                'up-flat': 'upkg-patina', 'up-patina': 'upkg-winner'}
         self.assertEqual(dict(pkgs.renames()), want)
         by_name = {s['Package']: s for s in stanzas(self.packages)}
-        for old, new in want.items():
+        for new in sorted(set(want.values())):
+            old = ', '.join(pkgs.old_names(new))     # one field names every old name
+            self.assertEqual(sorted(old.split(', ')), sorted(o for o, n in want.items() if n == new))
             r = next(r for r in pkgs.addons(pkgs.TABLE) if r['archive'] == new)
             for text in (self.control(r), self.packages_entry(by_name[new])):
                 for field in ('Replaces', 'Conflicts', 'Provides'):

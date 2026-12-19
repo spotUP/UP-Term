@@ -1100,8 +1100,8 @@ def reboot_patina_check(ck, log, patina=True):
     rig_reboot()    # DH0: kept: a stop + start clones it anew from the master and the install is gone
     ir._shown = None
     time.sleep(5)
-    if not patina:   # the pure base kit has no Winner (the up-winner add-on): reboot only, no Winner checks
-        print('[SKIP] reboot Winner checks: up-winner is not staged in this case')
+    if not patina:   # the pure base kit has no Winner (the upkg-winner add-on): reboot only, no Winner checks
+        print('[SKIP] reboot Winner checks: upkg-winner is not staged in this case')
         ir.stock_libs()
         return
     m = ami._m()

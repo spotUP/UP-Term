@@ -1568,7 +1568,7 @@ def addon_install(ck, pkg, with_base=True):
     addon_verify(ck, pkg, with_base=with_base)
 
 
-ADDON_NEEDS = {'winner': ['flat']}   # up-winner refuses without Flat ("needs Flat: install up-flat.lha first")
+ADDON_NEEDS = {'winner': ['flat']}   # upkg-winner refuses without Flat ("needs Flat: install upkg-patina.lha first")
 
 
 def case_addon(ck, pkg):
@@ -2042,7 +2042,7 @@ def status_processes():
 def case_legw(ck):
     """Leg W W8: where the install starts Winner. Install on a clean image, the blocks and icons, a reboot, the start
     order, Uninstall. The one reachability test of plan 2026-11-08-legw-startup-move.md (D1, D4, D6)."""
-    prepare(None, ['flat', 'winner'])   # the add-ons own them: up-flat the Flat block, up-winner the WBStartup icons
+    prepare(None, ['flat', 'winner'])   # the add-ons own them: upkg-patina the Flat block, upkg-winner the WBStartup icons
     before = Before()
     plant('flat')
     plant('winner')

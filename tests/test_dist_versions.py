@@ -77,7 +77,7 @@ class Versions(unittest.TestCase):
             self.assertIn('cpython-amiga none unknown', r.stdout)
 
     def test_patina_and_winner_show_their_pinned_commits(self):
-        for part, archive in (('patina', 'up-flat'), ('winner', 'up-winner')):
+        for part, archive in (('patina', 'upkg-patina'), ('winner', 'upkg-winner')):
             with open(os.path.join(ROOT, 'tools', part + '.rev')) as f:
                 commit = [l.split()[1] for l in f if l.startswith('commit ')][0]
             with tempfile.TemporaryDirectory() as tmp:

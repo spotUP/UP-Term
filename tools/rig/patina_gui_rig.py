@@ -661,10 +661,10 @@ def search_rows(name, tag):
     row beyond the window cannot be read by scrolling Down. Packages > Search shows the matches as a new level (a full
     draw): menu open > Packages > Search, text typed, Return; the search node's rows (None on a failed step). A text
     with no match shows the note "No packages here"."""
-    text = name[3:] if name.startswith('up-') else name
+    text = re.sub('^up(kg)?-', '', name)
     if open_pkg_search() is None:
         return None
-    for ch in text:       # a package name is searched by what follows its "up-" prefix; a substring of the name matches
+    for ch in text:       # a package name is searched by what follows its "up-" or "upkg-" prefix; a substring of the name matches
         ami.key(RAW_KEYS[ch])
         time.sleep(.3)
     c.run('Delete >NIL: ENV:PATINA_ROWS QUIET')
@@ -1045,7 +1045,7 @@ PKG_FAIL = 'up-zzfail'     # a Packages stanza whose .ipk the local feed does no
 
 def ghost_stanza(name):
     """A Packages stanza whose .ipk the local feed does not serve."""
-    return ('Package: %s\nVersion: 1.0\nArchitecture: m68k-amigaos\nFilename: %s_1.0_m68k-amigaos.ipk\n'
+    return ('Package: %s\nVersion: 1.0\nArchitecture: m68k-amigaos\nFilename: %s_1.0_m68k.ipk\n'
             'Size: 1234\nSHA256sum: %s\nDescription: rig failing package\n' % (name, name, '0' * 64))
 
 
