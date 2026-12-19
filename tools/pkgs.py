@@ -162,7 +162,7 @@ SUMMARY = {
     'python': 'Python 3.14 in SYS:Python3',
     'dopus': 'Directory Opus 5 5.104 (the 68k build for the CPU), through its own installer',
     'uhc': 'the UHC tools (aget, UHCSearch and the get/search scripts) in SYS:UHC',
-    'patina': 'Patina, the Workbench desktop layer: drawn menus, key actions, app index, notifier and AmTile',
+    'winner': 'Winner, the Workbench window manager: drawn menus, key actions, app index, notifier and AmTile',
     'flat': 'Flat, the flat Workbench look: window frames, gadgets, icon sets and colour themes (needs no UP-Term)',
 }
 # Packages that never had another name (born as up-<x>, 2026-10-25 up-bitchx): they have no line in
@@ -172,7 +172,7 @@ SUMMARY = {
 # up-dopus is no slim package: born as up-dopus (2026-10-26), the one hand-written package without an old record (up-uhc, 2026-10-26, the second;
 # Flat, PFP-4 2026-12-08, the newest).
 NEW_PACKAGES = tuple(r['archive'] for r in rows(ROOT / 'dist/packages.txt')
-                    if r['id'] in slim.ids() and not old_names(r['archive'])) + ('up-dopus', 'up-uhc', 'up-patina', 'Flat')
+                    if r['id'] in slim.ids() and not old_names(r['archive'])) + ('up-dopus', 'up-uhc', 'Flat')
 EPOCH = 0
 
 
@@ -227,7 +227,7 @@ def depends(pkg_id):
 
 def table_depends(path=DEPENDS):
     """{id: [opkg names]} of dist/package-depends.txt ("id name..." a line, # comments): the runtime packages a
-    package of this repo needs that has no ports recipe (up-patina needs Flat, PFP-4)."""
+    package of this repo needs that has no ports recipe (up-winner needs Flat, PFP-4)."""
     if not pathlib.Path(path).is_file():
         return {}
     out = {}

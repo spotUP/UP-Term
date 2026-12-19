@@ -13,15 +13,15 @@ sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import paths
 
 BUILD = paths.VTCON / 'build/amiga'   # this checkout's probes (idleprobe, wbfake...)
-# program -> make target that builds it: the Patina programs come from the pinned Patina source (patina split S8-c,
-# paths.PATINA_BUILD), the probes from this checkout (patina-menu needs upterm-ports built, see the Makefile)
-TARGETS = {n: os.path.relpath(paths.amiga_program(n), paths.VTCON)   # relpath: PATINA_BUILD may sit outside vtcon
-           for n in ('Patina', 'patina-menu', 'patina-gui', 'patina-index', 'wbfake', 'scrprobe',
+# program -> make target that builds it: the pins' programs come from their pinned sources (patina split S8-c,
+# paths.PIN_PROGRAMS), the probes from this checkout (patina-menu needs upterm-ports built, see the Makefile)
+TARGETS = {n: os.path.relpath(paths.amiga_program(n), paths.VTCON)   # relpath: a pin's build may sit outside vtcon
+           for n in ('Winner', 'patina-menu', 'patina-gui', 'patina-index', 'wbfake', 'scrprobe',
                      'lcmdprobe', 'AmTile', 'patina-flat', 'pubscreen')}
 local_file = paths.amiga_program   # the host build of program n (tests point it at a temp dir)
 
-# staged when a rig script names nothing: patina-gui is the menu Patina draws, patina-menu its text fallback
-DEFAULT = ('Patina', 'patina-menu', 'patina-gui', 'patina-index')
+# staged when a rig script names nothing: patina-gui is the menu Winner opens, patina-menu its text fallback
+DEFAULT = ('Winner', 'patina-menu', 'patina-gui', 'patina-index')
 
 
 class StageError(SystemExit):

@@ -33,7 +33,7 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   env RIG_NO_BUILD=1: push build/amiga as it is, no stale check or rebuild (release staging)
                   (RIG-STALE-BASE-GUARD; the reason is required and printed);
                   --purpose "<who: what>": the window title says which session runs the
-                  rig and for what, e.g. "Patina session: menu terminal check")
+                  rig and for what, e.g. "Winner session: menu terminal check")
                   --overscan: AGA rigs show the whole overscan picture (zoom = full), not the cropped 640x512 area;
                   --os <30|31|314|32|321|322|35|39>: boot the owner's clean installed
                   Workbench of that version (paths.OS_IMAGES; own copy per rig,
@@ -1313,7 +1313,7 @@ def sys_hdf_edit_file(image, path, edit):
         subprocess.run([xdf, str(image), "write", str(tmp), path], check=True, capture_output=True)
     tmp.unlink()
 
-KIT_WBSTARTUP_ICONS = ("WBStartup/Patina.info", "WBStartup/patina-index.info")
+KIT_WBSTARTUP_ICONS = ("WBStartup/Winner.info", "WBStartup/Patina.info", "WBStartup/patina-index.info")   # Patina: a kit before 1.7
 
 def sys_hdf_skip_blocks(image):
     """I1145: --no-solidwin / --no-patina-block take the kit's blocks out of the clone's S:User-Startup.
@@ -1388,7 +1388,7 @@ def sys_hdf_monitors(image):
     "Picasso96: Could not create graphics board context for 'REPLAY'" to the boot console. That output opens the
     initial CLI window ('AmigaDOS', 640x256) on the PAL Workbench screen before C:IPrefs; IPrefs then has a window
     open when it resets the screen to the RTG mode in ENVARC:Sys/screenmode.prefs and raises "Intuition is attempting
-    to reset the Workbench screen", and DOpus' backdrop and the Patina bar keep Retry failing. The clone drops the
+    to reset the Workbench screen", and DOpus' backdrop and the Winner bar keep Retry failing. The clone drops the
     driver; the master is never touched."""
     xdf = shutil.which("xdftool") or str(pathlib.Path.home() / ".local/bin/xdftool")
     have = subprocess.run([xdf, str(image), "list", "Devs/Monitors"], capture_output=True, text=True).stdout
@@ -2085,13 +2085,13 @@ def require_vsh(vsh):
 
 def stage_upterm(dest, vsh):
     """The kit's UP-Term: drawer as far as the icon needs it (R9): bin/vsh, the tool
-    of UP-Term.info, and the icon and its text file, made as `make dist-base` makes them. Patina and
+    of UP-Term.info, and the icon and its text file, made as `make dist-base` makes them. Winner and
     patina-menu go to bin beside vsh when they were built, at paths.UPTERM_BIN (the rig drawer; the
-    rig scripts start them from there, as UP-Term: moves with a kit install); before this the rig had no Patina."""
+    rig scripts start them from there, as UP-Term: moves with a kit install); before this the rig had no Winner."""
     require_vsh(vsh)
     (dest / "bin").mkdir(parents=True, exist_ok=True)
     shutil.copyfile(vsh, dest / "bin/vsh")
-    for name in ("Patina", "patina-menu", "patina-gui", "patina-index", "AmTile"):
+    for name in ("Winner", "patina-menu", "patina-gui", "patina-index", "AmTile"):
         if (vsh.parent / name).is_file():
             shutil.copyfile(vsh.parent / name, dest / "bin" / name)
     subprocess.run([sys.executable, "-I", str(ROOT / "tools/mkicon.py"), str(dest / "UP-Term.info")], check=True)
@@ -2297,18 +2297,18 @@ def stage_screennotify(vtc):
         shutil.copyfile(src, dst)
         print("refreshed ixp6/screennotify.library", dst.stat().st_size, "bytes")
 
-def pinned_patina():
-    """The Patina programs of the pinned Patina build, name -> path. A program the pin has not built yet is built
-    first (ensure_built, the Makefile's pin rule). Before, a missing pin build was skipped without a word and the rig
-    kept the old build/amiga Patina: on the --a500 rig that one has no 68000 guard, Uninstall's `Patina QUIT`
+def pinned_programs():
+    """The programs of the pinned Patina and Winner builds, name -> path. A program a pin has not built yet is built
+    first (ensure_built, the Makefile's pin rules). Before, a missing pin build was skipped without a word and the rig
+    kept the old build/amiga copy: on the --a500 rig that one has no 68000 guard, Uninstall's `Winner QUIT`
     gurued #80000004 and every installer_rig case failed with connection refused (RIG-A500-CONNREFUSED)."""
-    missing = [paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if not (paths.PATINA_BUILD / n).is_file()]
+    missing = [f for f in paths.PIN_PROGRAMS.values() if not f.is_file()]
     if missing:
         ensure_built(missing)
-    still = [f.name for f in missing if not f.is_file()]
+    still = [str(f) for f in missing if not f.is_file()]
     if still:
-        print("[WARN] pinned Patina build lacks %s (%s): the rig keeps its old copies" % (", ".join(still), paths.PATINA_BUILD))
-    return {n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()}
+        print("[WARN] the pinned builds lack %s: the rig keeps its old copies" % ", ".join(still))
+    return {n: f for n, f in paths.PIN_PROGRAMS.items() if f.is_file()}
 
 def program_pairs(vtc, built):
     """The one list of (build file, VTC: copy) pairs for the build/amiga programs: each file of `built`, in VTC: and in
@@ -2318,7 +2318,7 @@ def program_pairs(vtc, built):
     pairs = []
     files = {f.name: f for f in built.iterdir() if f.is_file()}
     # the Patina programs come from the pinned Patina build, not build/amiga (patina split S8-c)
-    files.update(pinned_patina())
+    files.update(pinned_programs())
     # --a500: VTC:vtcon-handler is the 68000 build (built_handler); the 68020 one fails its startup there
     if A500 and "vtcon-handler" in files:
         files["vtcon-handler"] = built_handler()
@@ -2357,8 +2357,8 @@ def ensure_built(files, run=None):
         print("[WARN] RIG_NO_BUILD=1: build/amiga pushed as it is, no stale check")
         return []
     run = run or subprocess.run
-    # this tree's build/amiga and the pinned Patina build (the Makefile's pin rule builds those, patina split S8-c)
-    own = {(ROOT / "build/amiga").resolve(), paths.PATINA_BUILD.resolve()}
+    # this tree's build/amiga and the two pinned builds (the Makefile's pin rules build those, patina split S8-c)
+    own = {(ROOT / "build/amiga").resolve(), paths.PATINA_BUILD.resolve(), paths.WINNER_BUILD.resolve()}
     picked = {f.name: f.resolve() for f in map(pathlib.Path, files)
               if f.resolve().parent in own and f.name not in _BUILT_CURRENT}
     names = sorted(picked)
@@ -2590,7 +2590,7 @@ def merge_build():
     global _MERGED_BUILD
     mine, main = ROOT / "build/amiga", paths.MAIN_CHECKOUT / "build/amiga"
     # the Patina programs come from the pinned Patina build, never build/amiga (patina split S8-c)
-    pin = pinned_patina()
+    pin = pinned_programs()
     own = {f.name for f in mine.iterdir() if f.is_file()} if mine.is_dir() else set()
     theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own and f.name not in pin] \
         if main.is_dir() and main.resolve() != mine.resolve() else []

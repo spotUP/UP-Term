@@ -35,13 +35,13 @@ if COPY in lines:
 with tempfile.TemporaryDirectory() as tmp:
     tmp = pathlib.Path(tmp)
     (tmp / "vsh").write_bytes(b"vsh-binary")
-    (tmp / "Patina").write_bytes(b"patina-binary")
+    (tmp / "Winner").write_bytes(b"winner-binary")
     (tmp / "patina-menu").write_bytes(b"menu-binary")
     if hasattr(rig, "stage_upterm"):
         rig.stage_upterm(tmp / "Apps", tmp / "vsh")
-        # 2026-10-22: the rig had no Patina (install refreshed only what VTC: held), so no rig check could start it
-        check((tmp / "Apps/bin/Patina").is_file() and (tmp / "Apps/bin/Patina").read_bytes() == b"patina-binary",
-              "UP-Term:bin/Patina is the built Patina, where the kit puts it")
+        # 2026-10-22: the rig had no Winner, then called Patina (install refreshed only what VTC: held), so no rig check could start it
+        check((tmp / "Apps/bin/Winner").is_file() and (tmp / "Apps/bin/Winner").read_bytes() == b"winner-binary",
+              "UP-Term:bin/Winner is the built Winner, where the kit puts it")
         check((tmp / "Apps/bin/patina-menu").is_file() and (tmp / "Apps/bin/patina-menu").read_bytes() == b"menu-binary",
               "UP-Term:bin/patina-menu is the built patina-menu")
         check((tmp / "Apps/bin/vsh").read_bytes() == b"vsh-binary", "UP-Term:bin/vsh is vsh")
@@ -66,9 +66,9 @@ import paths
 check(rig.paths.UPTERM_BIN == "VTC:%s/bin" % rig.paths.UPTERM_DRAWER, "UPTERM_BIN is the staged drawer's bin")
 for script in ("patina_rig.py", "patina_menu_rig.py"):
     src = (HERE / "rig" / script).read_text()
-    check("UP-Term:bin/Patina" not in src, "%s does not start Patina from UP-Term: (a kit install moves it)" % script)
-    check("Run >NIL: %s/Patina" in src and "paths.UPTERM_BIN" in src,
-          "%s starts Patina from paths.UPTERM_BIN, where stage_upterm stages it" % script)
+    check("UP-Term:bin/Winner" not in src, "%s does not start Winner from UP-Term: (a kit install moves it)" % script)
+    check("Run >NIL: %s/Winner" in src and "paths.UPTERM_BIN" in src,
+          "%s starts Winner from paths.UPTERM_BIN, where stage_upterm stages it" % script)
 
 # install removes what no committed code makes at the root of the host drawer, and an orphan drawer icon
 import subprocess

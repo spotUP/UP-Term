@@ -131,11 +131,11 @@ def main():
     os.makedirs(out, exist_ok=True)
     install_sets()
     c.run('Copy DOpus5:Buttons/Toolbar %s' % CUSTOM)
-    for m in re.finditer(r'Process\s+(\d+):.*RAM:Patina\b', c.run('Status')[1]):
+    for m in re.finditer(r'Process\s+(\d+):.*RAM:Winner\b', c.run('Status')[1]):
         c.run('Break %s C' % m.group(1))
         time.sleep(3)
     if not g.patina_up():
-        c.run('Run >NIL: VTC:Patina')
+        c.run('Run >NIL: VTC:Winner')
         time.sleep(8)
     print('process Patina running:', g.patina_up())
     font_h, prx, pry, geom = screen_facts()

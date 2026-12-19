@@ -20,20 +20,11 @@ rig). Checked:
 import pathlib, re, sys, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
-PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
-
-
-def addon_dir(pid):
-    """An add-on's drawer: up-patina's and Flat's live in the pinned Patina source (patina split S9, PFP-4), the rest here."""
-    return PATINA_SRC / "dist/addons" / pid if pid in ("patina", "flat") else ROOT / "dist/addons" / pid
-
 sys.path.insert(0, str(ROOT / "tools"))
 import mkinstaller as mi
 import mkmanifest
-# vtcon's mkinstaller assembles up-patina's scripts only here, for these checks; its parts.txt is in the pin too
-_parts_file = mi.kitsize.parts_file
-mi.kitsize.parts_file = lambda pid: addon_dir(pid) / "parts.txt" if pid in ("patina", "flat") else _parts_file(pid)
+# the pinned sources (make patina-src, make winner-src) hold up-flat's and up-winner's drawers, the rest is here
+PATINA_SRC, addon_dir = mi.kitsize.PATINA_SRC, mi.kitsize.addon_dir
 INSTALLER = mi.build(ROOT / "dist/Install.installer", "base")
 DOS = mi.build(ROOT / "dist/install.dos", "base")
 
@@ -670,13 +661,16 @@ class WasabiDaemonOption(unittest.TestCase):
         self.assertIn("Delete >NIL: C:wasabid QUIET", un[un.index("If EXISTS ENVARC:up-term/wasabid"):][:300])
 
     def test_uninstall_waits_for_patina_to_end_before_the_drawer_goes(self):
-        # Break C only signals Patina; its process held UP-Term:bin while Delete ALL ran, and an
+        # the window manager is Winner; an install from before its rename has it as Patina, and both are stopped.
+        # Break C only signals it; its process held UP-Term:bin while Delete ALL ran, and an
         # empty UP-Term/bin stayed behind (rig 9 fresh-all check 38, 2026-10-29)
         un = mi.build(ROOT / "dist/Uninstall", "base")
-        brk = un.index("Status >ENV:upw COM Patina")
-        lab = un.index("Lab patinagone", brk)
+        lab = un.index("Lab patinagone", max(un.index("Status >ENV:upw COM " + n) for n in ("Patina", "Winner")))
         loop = un[lab:un.index("UnSet upwait", lab)]
-        self.assertIn("Status >NIL: COM UP-Term:bin/Patina", loop)
+        for n in ("Patina", "Winner"):
+            self.assertIn('"$updest/bin/%s" >NIL: QUIT' % n, un[:lab])
+            self.assertIn("Status >NIL: COM UP-Term:bin/%s\n" % n, loop)
+            self.assertIn("Status >NIL: COM %s\n" % n, loop)
         self.assertIn("Wait 1", loop)
         self.assertIn("Skip patinagone BACK", loop)
         self.assertIn('If NOT "$upwait" EQ ".........."', loop)   # bounded: 10 s at most

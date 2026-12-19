@@ -21,10 +21,10 @@ then stage and start this branch's Patina (the 3.2 kit does not auto-start it; o
 Delete ENV:Sys/{palette,wbpattern,font,pointer}.prefs and ENV:Patina/prefs between runs for a clean baseline.
 Run: UPTERM_RIG=3 python3 tools/rig/patina_desk_rig.py
 FLAT-C9 case (the theme pick reaches the flat_state block of a running patina-flat; no flatwin, no desktop-theme needed):
-  make patina-flat build/amiga/Patina; python3 tools/rig/patina_gui_rig.py --setup
+  make patina-flat build/amiga/Winner; python3 tools/rig/patina_gui_rig.py --setup
   UPTERM_RIG=<n> python3 tools/rig/patina_desk_rig.py --flat
 FLAT-ABSENT-AT-BOOT case (the Patina start makes patina-flat resident when a flat switch is on and none runs):
-  make patina-flat build/amiga/Patina; python3 tools/rig/patina_gui_rig.py --setup
+  make patina-flat build/amiga/Winner; python3 tools/rig/patina_gui_rig.py --setup
   UPTERM_RIG=<n> python3 tools/rig/patina_desk_rig.py --flat-ensure
 Exit status 1 on any [FAIL]."""
 import os, re, subprocess, sys, tempfile, time
@@ -191,7 +191,7 @@ def live_pens_differ():
         # apply writes the 3.1-safe form and resets the screen itself (stock pens differ from the desk pens), so no trigger is needed
         print('[INFO] trigger: SYS:Prefs/Palette < 47, no stock Palette USE (3.2-format file; the stock pens already differ)')
         return
-    rc, _ = tile.send('PATINA', 'BAR OFF')
+    rc, _ = tile.send('WINNER', 'BAR OFF')
     say(rc == 0 and tile.bar_box() is None, 'trigger: bar closed before the stock palette USE', str(rc))
     ami.put(STOCK_PALETTE, 'T:stockpal.prefs')
     c.run('SYS:Prefs/Palette FROM T:stockpal.prefs USE')
@@ -199,7 +199,7 @@ def live_pens_differ():
     c.run('Delete >NIL: ENV:Sys/palette.prefs ENVARC:Sys/palette.prefs QUIET')   # only the live pens matter: keep the baseline clean
     for r in ifaces_blocked():
         print('[INFO] trigger: requester with the bar closed: %s | %s' % (ami.describe_requester(r), requester_text(r)))
-    rc, _ = tile.send('PATINA', 'BAR ON')
+    rc, _ = tile.send('WINNER', 'BAR ON')
     say(rc == 0 and tile.bar_box() is not None, 'trigger: bar open again before the desk apply', str(rc))
 
 
@@ -356,7 +356,7 @@ def flat_case():
     running patina-flat from the prefs (desk_flat_state) and redraws the window frames (win_refresh_frames).
     DK_FG=2, DK_ACCENT=3, DK_BG=0 are the pens desk_flat_glyph_pens / desk_flat_state define (render/desk_core.h)."""
     if not g.patina_up():
-        print('[FAIL] the Patina commodity is not running')
+        print('[FAIL] the Winner commodity is not running')
         return 1
     g.close_menu()
     ami.put(os.path.join(ROOT, 'build', 'amiga', 'patina-flat'), 'RAM:patina-flat')
@@ -404,7 +404,7 @@ def patina_restart(tag):
             break
         time.sleep(0.5)
     else:
-        return say(False, '%s: port PATINA still up 10 s after QUIT' % tag)
+        return say(False, '%s: port WINNER still up 10 s after QUIT' % tag)
     c.run('Delete >NIL: ENV:PATINA_FLAT_START')   # each Patina counts from 0; the old value must not pass for a new start
     return g.start_patina(tag)
 
@@ -422,7 +422,7 @@ def flat_ensure_case():
       3. prefs off, patina-flat gone, Patina restarted: nothing resident, PATINA_FLAT_START 0 (the switch moves the output).
     Before the fix step 1 failed: STATUS flat=absent after the Patina start (rig 93, installer-borders-rig-measure.md)."""
     if not g.patina_up():
-        print('[FAIL] the Patina commodity is not running')
+        print('[FAIL] the Winner commodity is not running')
         return 1
     g.close_menu()
     ami.put(os.path.join(ROOT, 'build', 'amiga', 'patina-flat'), 'RAM:patina-flat')   # STATUS probe of flat_stop / flat_pens
@@ -465,7 +465,7 @@ def main():
     if '--flat-ensure' in sys.argv:
         return flat_ensure_case()
     if not g.patina_up():
-        print('[FAIL] the Patina commodity is not running')
+        print('[FAIL] the Winner commodity is not running')
         return 1
     g.close_menu()
     for tgt in ('build/amiga/wbpens', 'build/amiga/dripens'):    # rig helpers: make builds them, so the run needs no manual step
@@ -549,7 +549,7 @@ def main():
     say(n_env('PATINA_DESKS') == desks0 + 1, 'on: PATINA_DESKS +1', 'was %r now %r' % (desks0, t.env('PATINA_DESKS')))
     # S56-PALETTE-31-SAFE: the palette bit stays on 3.1 (mask 15 everywhere)
     say(t.env('PATINA_DESKMASK') == '15', 'on: PATINA_DESKMASK 15', t.env('PATINA_DESKMASK'))
-    # R1.17: IPrefs resets the Workbench screen after the USE and cannot while the bar is on it ("Please close the following windows: Patina bar")
+    # R1.17: IPrefs resets the Workbench screen after the USE and cannot while the bar is on it ("Please close the following windows: Winner bar")
     reset_ok, got_pens, want_pens = watch_reset(scr0)
     say(reset_ok, 'on: IPrefs applied the palette (DrawInfo pens 0..10 == desk pens)',
         'screen %s -> %s, pens %r want %r' % (scr0, got_pens[1], got_pens[0], want_pens))
@@ -557,9 +557,9 @@ def main():
     say(not blocked, 'on: no System Request from IPrefs after the desk apply', '; '.join(blocked))
     if blocked:
         print('[INFO] dismissed: %s (rig is dirty: stop it, do not reuse)' % ami.dismiss_requesters())
-        tile.send('PATINA', 'BAR ON')
+        tile.send('WINNER', 'BAR ON')
     say(n_env('PATINA_WBCLOSES') == closes0 + 1, 'on: the apply closed the windows around the reset (PATINA_WBCLOSES +1)', 'was %r now %r' % (closes0, t.env('PATINA_WBCLOSES')))
-    rc, st = tile.send('PATINA', 'BAR STATUS')
+    rc, st = tile.send('WINNER', 'BAR STATUS')
     say(rc == 0 and st.startswith('bar=1') and tile.bar_box() is not None, 'on: the bar is open again after the desk apply', '%r %r' % (rc, st))
     got = settle(SYS_FILES)
     # 38923fcf: dk_put wrote ENV:Sys/<x>.prefs itself and the stock editor's USE wrote it again: SYS:Prefs/Pointer raised

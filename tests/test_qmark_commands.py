@@ -16,9 +16,9 @@ the helper is static, inlined), and the call's behaviour is the host suite
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
-PIN = re.search(r'^commit\s+(\S+)', open(os.path.join(ROOT, 'tools/patina.rev')).read(), re.M).group(1)
-PATINA_SRC = 'build/patina/' + PIN + '/src/'
+# the pinned sources `make patina-src` and `make winner-src` extract
+PATINA_SRC, WINNER_SRC = ('build/%s/%s/src/' % (n, re.search(r'^commit\s+(\S+)', open(os.path.join(ROOT, 'tools', n + '.rev')).read(), re.M).group(1))
+                          for n in ('patina', 'winner'))
 fails = 0
 
 def check(ok, what):
@@ -50,14 +50,14 @@ COMMANDS = {
     'ps': 'proc/ps_amiga.c',
     'top': 'proc/top_amiga.c',
     'Claude': 'claude/main_amiga.c',
-    'Patina': PATINA_SRC + 'patina/patina.c',
-    'patina-menu': PATINA_SRC + 'patina/menu.c',
+    'Winner': WINNER_SRC + 'winner/winner.c',
+    'patina-menu': WINNER_SRC + 'winner/menu.c',
     'patina-gui': PATINA_SRC + 'patina/gui.c',
-    'patina-index': PATINA_SRC + 'patina/index.c',
+    'patina-index': WINNER_SRC + 'winner/index.c',
     'patina-flat': PATINA_SRC + 'patina/flat.c',
     'patina-icons': PATINA_SRC + 'patina/icons.c',
-    'amnotify': PATINA_SRC + 'patina/amnotify.c',
-    'AmTile': PATINA_SRC + 'patina/tile.c',
+    'amnotify': WINNER_SRC + 'winner/amnotify.c',
+    'AmTile': WINNER_SRC + 'winner/tile.c',
     'WBPath': 'install/wbpath.c',
     'Agent': 'install/agent.c',
 }
@@ -110,7 +110,7 @@ for n in EXCLUDED:
     check(n in names, 'excluded %s is still a Makefile program' % n)
 
 for n in sorted(COMMANDS):
-    if not COMMANDS[n].startswith(PATINA_SRC):   # Patina's programs build in Patina's Makefile (S9)
+    if not COMMANDS[n].startswith((PATINA_SRC, WINNER_SRC)):   # they build in their own repos' Makefiles
         check(n in names, '%s is built by the Makefile' % n)
     src = open(os.path.join(ROOT, COMMANDS[n])).read()
     check('#include "../tty/qmark.h"' in src or '#include "tty/qmark.h"' in src, '%s: %s includes tty/qmark.h' % (n, COMMANDS[n]))

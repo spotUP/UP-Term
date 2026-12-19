@@ -1,4 +1,4 @@
-; Icons of the drawn Patina menu: node id = Symbols Nerd Font code point ; Nerd Fonts name.
+; Icons of the drawn Winner menu: node id = Symbols Nerd Font code point ; Nerd Fonts name.
 ; An id is a [menu] row of keymap or a group (the node whose children are rows). A node without an
 ; entry here leaves its icon column empty, except an index group: `drawer` is the glyph of any index group
 ; (a scanned drawer such as apps.tools) with no entry of its own (mi_item_id). tools/gen_menu_icons.py converts each glyph at build time.

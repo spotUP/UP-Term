@@ -11,7 +11,7 @@ import stage_rig
 class Stage(unittest.TestCase):
     def setUp(self):
         d = pathlib.Path(tempfile.mkdtemp())
-        (d / "Patina").write_bytes(b"new build")
+        (d / "Winner").write_bytes(b"new build")
         stage_rig.local_file = lambda n: d / n
         self.rig, self.puts = {}, []
 
@@ -23,23 +23,23 @@ class Stage(unittest.TestCase):
         self.rig[remote] = pathlib.Path(local).read_bytes()
 
     def stage(self, **kw):
-        return stage_rig.stage_build(("Patina",), build=False, dest="VTC:Apps/bin", read=self.read, put=self.put, **kw)
+        return stage_rig.stage_build(("Winner",), build=False, dest="VTC:Apps/bin", read=self.read, put=self.put, **kw)
 
     def test_stale_copy_is_restaged(self):
-        self.rig["VTC:Apps/bin/Patina"] = b"hand copied earlier"
-        self.assertEqual(self.stage(), {"Patina": "restaged"})
-        self.assertEqual(self.rig["VTC:Apps/bin/Patina"], b"new build")
+        self.rig["VTC:Apps/bin/Winner"] = b"hand copied earlier"
+        self.assertEqual(self.stage(), {"Winner": "restaged"})
+        self.assertEqual(self.rig["VTC:Apps/bin/Winner"], b"new build")
 
     def test_missing_copy_is_staged(self):
-        self.assertEqual(self.stage(), {"Patina": "restaged"})
+        self.assertEqual(self.stage(), {"Winner": "restaged"})
 
     def test_current_copy_is_left(self):
-        self.rig["VTC:Apps/bin/Patina"] = b"new build"
-        self.assertEqual(self.stage(), {"Patina": "current"})
+        self.rig["VTC:Apps/bin/Winner"] = b"new build"
+        self.assertEqual(self.stage(), {"Winner": "current"})
         self.assertEqual(self.puts, [])
 
     def test_a_put_that_does_not_land_fails_loudly(self):
-        self.rig["VTC:Apps/bin/Patina"] = b"stale"
+        self.rig["VTC:Apps/bin/Winner"] = b"stale"
         self.put = lambda local, remote: None
         with self.assertRaises(stage_rig.StageError):
             self.stage()
@@ -100,10 +100,10 @@ class RequireFresh(unittest.TestCase):
         return run
 
     def test_stale_target_is_named(self):
-        run = self.run_q({stage_rig.TARGETS["Patina"]: 1, stage_rig.TARGETS["patina-gui"]: 0})
+        run = self.run_q({stage_rig.TARGETS["Winner"]: 1, stage_rig.TARGETS["patina-gui"]: 0})
         with self.assertRaises(stage_rig.StageError) as e:
-            stage_rig.require_fresh(("Patina", "patina-gui"), run)
-        self.assertIn("[ERROR] stale: " + stage_rig.TARGETS["Patina"], str(e.exception))
+            stage_rig.require_fresh(("Winner", "patina-gui"), run)
+        self.assertIn("[ERROR] stale: " + stage_rig.TARGETS["Winner"], str(e.exception))
         self.assertNotIn("patina-gui", str(e.exception))
 
     def test_helper_maps_rc_0_1_2(self):
@@ -115,11 +115,11 @@ class RequireFresh(unittest.TestCase):
         self.assertEqual(seen, ["c"])
 
     def test_current_passes(self):
-        stage_rig.require_fresh(("Patina",), self.run_q({stage_rig.TARGETS["Patina"]: 0}))
+        stage_rig.require_fresh(("Winner",), self.run_q({stage_rig.TARGETS["Winner"]: 0}))
 
     def test_make_error_is_not_stale(self):
         with self.assertRaises(stage_rig.StageError) as e:
-            stage_rig.require_fresh(("Patina",), self.run_q({stage_rig.TARGETS["Patina"]: 2}))
+            stage_rig.require_fresh(("Winner",), self.run_q({stage_rig.TARGETS["Winner"]: 2}))
         self.assertNotIn("stale", str(e.exception))
 
     def test_setup_no_build_stops_before_any_copy(self):
@@ -134,10 +134,10 @@ class RequireFresh(unittest.TestCase):
 
     # KIT-PATINA-FLAT: --setup stages the build's patina-flat and proves Patina's boot start loaded it
     def _setup_rig(self, flat_survives_break=False, status_word="on", flat_pref="on"):
-        """A fake rig: Status lists the kit Patina and its patina-flat until Break; Run Patina brings Patina back
-        (no patina-flat: Patina does not load it at start); the kit's boot line loads patina-flat only while
+        """A fake rig: Status lists the kit Winner and its patina-flat until Break; Run Winner brings Winner back
+        (no patina-flat: Winner does not load it at start); the kit's boot line loads patina-flat only while
         ENV:Patina/prefs turns flat on (patina-flat BOOT)."""
-        procs = {2: "UP-Term:bin/Patina", 3: "UP-Term:bin/patina-flat BOOT"}
+        procs = {2: "UP-Term:bin/Winner", 3: "UP-Term:bin/patina-flat BOOT"}
         cmds = []
 
         def run(cmd, timeout=None):
@@ -148,8 +148,8 @@ class RequireFresh(unittest.TestCase):
                 n = int(cmd.split()[1])
                 if "patina-flat" not in procs.get(n, "") or not flat_survives_break:
                     procs.pop(n, None)
-            if cmd.startswith("Run >NIL: VTCX:Apps/bin/Patina"):
-                procs[4] = "VTCX:Apps/bin/Patina"
+            if cmd.startswith("Run >NIL: VTCX:Apps/bin/Winner"):
+                procs[4] = "VTCX:Apps/bin/Winner"
             if cmd == "Run >NIL: UP-Term:bin/patina-flat BOOT":
                 if flat_pref == "on" and not any("patina-flat" in v for v in procs.values()):
                     procs[5] = "UP-Term:bin/patina-flat BOOT"

@@ -57,19 +57,29 @@ _use_venv_for_pillow()
 # third-party SDKs and archives (gitignored, so a worktree has none): this checkout's vendor/ if it has one, else the
 # main checkout's. The Makefile asks (`paths.py vendor`).
 VENDOR = VTCON / "vendor" if (VTCON / "vendor").is_dir() else MAIN_CHECKOUT / "vendor"
-# The Patina pin (patina split S8, the Makefile's PATINA_PIN): tools/patina.rev's commit, unpacked by `make patina-src`.
-# PATINA_BUILD holds the Patina programs `make dist-patina` builds in the pinned source (env PATINA_BUILD: another tree).
-PATINA_COMMIT = dict(l.split(None, 1) for l in (VTCON / "tools/patina.rev").read_text().splitlines()
-                     if l.strip() and not l.startswith("#"))["commit"].strip()
+def _pin_commit(name):
+    return dict(l.split(None, 1) for l in (VTCON / "tools" / (name + ".rev")).read_text().splitlines()
+                if l.strip() and not l.startswith("#"))["commit"].strip()
+
+
+# The two pins (patina split S8, the Makefile's PATINA_PIN and WINNER_PIN): the commit in tools/patina.rev (the look) and
+# tools/winner.rev (the window manager), unpacked by `make patina-src winner-src`. PATINA_BUILD and WINNER_BUILD hold the
+# programs `make dist-flat` and `make dist-winner` build there (env PATINA_BUILD, WINNER_BUILD: another tree).
+PATINA_COMMIT = _pin_commit("patina")
 PATINA_PIN = VTCON / "build/patina" / PATINA_COMMIT
 PATINA_BUILD = pathlib.Path(os.environ.get("PATINA_BUILD") or PATINA_PIN / "src/build/amiga")
-# the Patina programs (Patina's Makefile AMIGA_PROGS): rig tools take these from PATINA_BUILD, not build/amiga
-PATINA_PROGRAMS = ("Patina", "patina-menu", "patina-gui", "patina-index", "patina-flat", "patina-icons", "amnotify", "AmTile")
+WINNER_COMMIT = _pin_commit("winner")
+WINNER_PIN = VTCON / "build/winner" / WINNER_COMMIT
+WINNER_BUILD = pathlib.Path(os.environ.get("WINNER_BUILD") or WINNER_PIN / "src/build/amiga")
+# each pin's programs (its Makefile's AMIGA_PROGS): rig tools take these from the pin's build, not build/amiga
+PATINA_PROGRAMS = ("patina-gui", "patina-flat", "patina-icons")
+WINNER_PROGRAMS = ("Winner", "patina-menu", "patina-index", "amnotify", "AmTile")
+PIN_PROGRAMS = {**{n: PATINA_BUILD / n for n in PATINA_PROGRAMS}, **{n: WINNER_BUILD / n for n in WINNER_PROGRAMS}}
 
 
 def amiga_program(name):
-    """The built Amiga program `name`: PATINA_BUILD for a Patina program, else this checkout's build/amiga."""
-    return (PATINA_BUILD if name in PATINA_PROGRAMS else VTCON / "build/amiga") / name
+    """The built Amiga program `name`: from the pin that owns it, else this checkout's build/amiga."""
+    return PIN_PROGRAMS.get(name) or VTCON / "build/amiga" / name
 # the rig's own UP-Term: drawer in the host drawer VTC: (the Workbench labels a drawer icon with the file name,
 # so the owner sees Apps); rig.py, the rig scripts and their tests all take it from here
 UPTERM_DRAWER = "Apps"

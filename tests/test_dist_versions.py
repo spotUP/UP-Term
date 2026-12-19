@@ -76,14 +76,15 @@ class Versions(unittest.TestCase):
             r = self.run_script(tmp)
             self.assertIn('cpython-amiga none unknown', r.stdout)
 
-    def test_patina_shows_the_pinned_commit(self):
-        with open(os.path.join(ROOT, 'tools', 'patina.rev')) as f:
-            commit = [l.split()[1] for l in f if l.startswith('commit ')][0]
-        with tempfile.TemporaryDirectory() as tmp:
-            workspace(tmp)
-            r = subprocess.run(['sh', SCRIPT, '--package', 'up-patina', '1.6', tmp, 'vtcon', 'patina'],
-                               capture_output=True, text=True)
-            self.assertEqual(r.stdout.splitlines()[-1], 'patina pinned ' + commit[:7])
+    def test_patina_and_winner_show_their_pinned_commits(self):
+        for part, archive in (('patina', 'up-flat'), ('winner', 'up-winner')):
+            with open(os.path.join(ROOT, 'tools', part + '.rev')) as f:
+                commit = [l.split()[1] for l in f if l.startswith('commit ')][0]
+            with tempfile.TemporaryDirectory() as tmp:
+                workspace(tmp)
+                r = subprocess.run(['sh', SCRIPT, '--package', archive, '1.7', tmp, 'vtcon', part],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.stdout.splitlines()[-1], '%s pinned %s' % (part, commit[:7]))
 
     def test_package_header_carries_archive_and_version_and_parts_are_the_ones_given(self):
         """K2-7.4: mkversions.sh --package <archive> <version> [root [part ...]] for an add-on's repositories."""

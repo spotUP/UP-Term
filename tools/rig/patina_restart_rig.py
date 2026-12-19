@@ -8,7 +8,7 @@ within 10 s), no_guru, no_muforce_hit, no_busy_wait_sentinel, patch_chain_restor
 Needs the rig up with `rig.py start --max --os 32 --mmu` and `rig.py muforce on`. Resumable like patina_rig.py:
 verdicts in <RIG>/patina_restart/<row>.verdict; --only a,b, --failed, --fresh. Round timings go to timings.txt.
 """
-import argparse, pathlib, subprocess, sys, time
+import argparse, pathlib, re, subprocess, sys, time
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import paths, verdicts
 import ami, condev_rig as c
@@ -24,7 +24,7 @@ def arexx(cmd):
     m = ami._m()
     try:
         with ami._conn() as conn:
-            return m.arexx(conn, 'PATINA', cmd)[2].strip()
+            return m.arexx(conn, 'WINNER', cmd)[2].strip()
     except m.WasabiError:
         return ''             # no such port: the commodity is not running
 
@@ -49,10 +49,10 @@ def wait(cond, limit):
 
 def round_row(n):
     def fn():
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
         up = wait(port_up, 30)
         if up is None:
-            return False, 'port PATINA not up within 30 s'
+            return False, 'port WINNER not up within 30 s'
         st = arexx('STATUS')
         arexx('QUIT')
         gone = wait(lambda: not port_up(), 10)
@@ -74,7 +74,7 @@ def r_no_guru():
 
 def r_no_muforce_hit():
     out = rigpy('muforce', 'log')
-    hits = [l for l in out.splitlines() if 'patina' in l.lower()]
+    hits = [l for l in out.splitlines() if re.search('patina|winner', l, re.I)]
     return not hits, 'muforce log %d lines, %d for Patina: %r' % (len(out.splitlines()), len(hits), out[:200])
 
 
@@ -99,8 +99,8 @@ def clock_window():
 
 
 def r_chain():
-    ps = rigpy('wasabi', 'ps', 'Patina')
-    running = [l for l in ps.splitlines() if 'patina' in l.lower() and l.split()[:1] != ['ps']]
+    ps = rigpy('wasabi', 'ps', 'Winner')
+    running = [l for l in ps.splitlines() if re.search('patina|winner', l, re.I) and l.split()[:1] != ['ps']]
     c.run('Run >NIL: SYS:Utilities/Clock')
     seen = wait(clock_window, 15)
     wins = clock_window()

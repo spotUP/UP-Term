@@ -5,7 +5,7 @@ UPTERM_RIG=<n> python3 tools/rig/patina_marker_rig.py <a|b> <state.json>
      (UPTERM_RIG=<n> python3 tools/rig/rig.py reboot, after 5 s quiet) while the 15 s requester is still open.
   Before a: `UPTERM_RIG=<n> python3 tools/rig/patina_gui_rig.py --setup` (stages the build to VTCX:Apps/bin and starts it).
   b: after the reboot and the Patina start (a --os 32 rig boots the clean 3.2 image, whose S:User-Startup has no kit
-     block and starts no Patina: b then starts VTCX:Apps/bin/Patina itself, the way a kit's `Run >NIL: UP-Term:bin/Patina`
+     block and starts no Patina: b then starts VTCX:Apps/bin/Winner itself, the way a kit's `Run >NIL: UP-Term:bin/Winner`
      would; the marker is read at that start, desk_dos_marker_recover): PATINA_DESK_MARKER_REVERTS == 1, marker and marker dir gone, ENV:Sys + ENVARC:Sys md5 equal the recorded ones."""
 import json, os, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

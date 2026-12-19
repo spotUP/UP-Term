@@ -38,7 +38,7 @@ top-level groups, then the Settings children) and prefs/settings_def.c (table or
 Cursor blinks / Font / Screen mode row); the observed rows (sentinel or screen text) give the real position,
 and a disagreement in order between the file and the screen is a failure that names both.
 
-Run (rig up: UPTERM_RIG=7 tools/rig/rig.py start --max --purpose "vtcon-a1 Patina session: prefs R1 reachability",
+Run (rig up: UPTERM_RIG=7 tools/rig/rig.py start --max --purpose "vtcon-a1 Winner session: prefs R1 reachability",
 Patina running, handler + patina-menu installed, rig.py install):
   UPTERM_RIG=7 python3 tools/rig/patina_prefs_rig.py [--only ROW] [--failed] [--fresh] [--no-build]
 Also watch (plan R1, handoff "Watch"): M8 colour chips on a low-colour screen; look at the drawn menu by eye.
@@ -440,7 +440,7 @@ def r_theme_name():
         set_graphical()
         time.sleep(3)                      # Patina reloads on the prefs notify
         if not g.patina_up():
-            return False, 'the Patina commodity is not running'
+            return False, 'the Winner commodity is not running'
         g.close_menu()
         allowed = {w['title'] or '' for s in g.screens() for w in s['windows']}
         before = {p: theme_line(p) for p in PREFS}
@@ -494,7 +494,7 @@ LONG_FONT = 'AVeryLongFontNameForTheRightCheck.font:99'
 RIGHT_SECS = 20
 
 
-INDEX_CACHE = 'ENVARC:Patina/apps'
+INDEX_CACHE = 'ENVARC:Winner/apps'
 INDEX_LABEL = 'RigApp1'
 
 
@@ -633,7 +633,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     stage_rig.report(stage_rig.stage_build(build=not a.no_build))
     if not g.patina_up():      # the hotkey commodity; the rig boots without it (patina_gui_rig starts it the same way)
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
         time.sleep(3)
     passed = total = 0
     for name, fn in ROWS:

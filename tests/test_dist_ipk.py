@@ -248,10 +248,12 @@ class RenamedPackages(unittest.TestCase):
         return tarfile.open(fileobj=io.BytesIO(m['control.tar.gz'])).extractfile('./control').read().decode()
 
     def test_every_rename_is_in_every_control_and_in_the_packages_index(self):
-        # the first seven are the 1.0 add-on renames; the next three are the 30-character kit names (f686c417); Flat is PFP-14
+        # the first seven are the 1.0 add-on renames; the next three are the 30-character kit names (f686c417); Flat is PFP-14;
+        # up-patina is the window manager's old name
         want = {'Claude': 'up-claude', 'amiga-pi': 'up-pi', 'UP-Term-nvim': 'up-nvim', 'Python3': 'up-python',
                 'UP-Term-git': 'up-git', 'UP-Term-perl': 'up-perl', 'UP-Term-vim': 'up-vim',
-                'up-hexedit': 'up-hexed', 'up-picocom': 'up-picom', 'up-sqlite3': 'up-sqlite', 'Flat': 'up-flat'}
+                'up-hexedit': 'up-hexed', 'up-picocom': 'up-picom', 'up-sqlite3': 'up-sqlite', 'Flat': 'up-flat',
+                'up-patina': 'up-winner'}
         self.assertEqual(dict(pkgs.renames()), want)
         by_name = {s['Package']: s for s in stanzas(self.packages)}
         for old, new in want.items():

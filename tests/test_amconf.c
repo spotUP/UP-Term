@@ -772,7 +772,7 @@ static void test_amconf_save_keeps_unknown_keys(void)
     CHECK(strstr(mf_get(&m, EP), "future-key = 7") != 0);
 }
 
-/* PREFS-SPLIT: each key from its home file. The WM keys come from ENV(ARC):Dovetail/prefs; the look file's copy
+/* PREFS-SPLIT: each key from its home file. The WM keys come from ENV(ARC):Winner/prefs; the look file's copy
  * is read only while no WM file exists (before the split); a look key in the WM file is never read. */
 static void test_amconf_keys_load_from_their_file(void)
 {
@@ -795,10 +795,10 @@ static void test_amconf_keys_load_from_their_file(void)
     CHECK_STR(p.val[AM_FLATSIZE], "thin"); /* a look key in the WM file is ignored */
 }
 
-/* PREFS-SPLIT: UP-Term Prefs (all owners) saves the WM keys to ENV(ARC):Dovetail/prefs and the rest to Patina's
- * file; the WM file is not made while its keys are unchanged (Dovetail's first start copies the old drawer only
- * when ENVARC:Dovetail is absent). A look-only program (AMCONF_OWN 5) leaves the WM file alone. */
-static void test_amconf_wm_keys_save_to_dovetail(void)
+/* PREFS-SPLIT: UP-Term Prefs (all owners) saves the WM keys to ENV(ARC):Winner/prefs and the rest to Patina's
+ * file; the WM file is not made while its keys are unchanged (Winner's first start copies the old drawer only
+ * when ENVARC:Winner is absent). A look-only program (AMCONF_OWN 5) leaves the WM file alone. */
+static void test_amconf_wm_keys_save_to_winner(void)
 {
     memfs m;
     prefs_fs fs;
@@ -860,5 +860,5 @@ void suite_amconf(void)
     test_prefs_term_theme();
     test_amconf_save_keeps_unknown_keys();
     test_amconf_keys_load_from_their_file();
-    test_amconf_wm_keys_save_to_dovetail();
+    test_amconf_wm_keys_save_to_winner();
 }

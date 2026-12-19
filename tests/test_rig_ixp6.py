@@ -71,7 +71,7 @@ class BuildDrift(unittest.TestCase):
 
     def test_stage_upterm_carries_every_patina_program(self):
         src = inspect.getsource(rig.stage_upterm)
-        for name in ("Patina", "patina-menu", "patina-gui", "patina-index"):
+        for name in ("Winner", "patina-menu", "patina-gui", "patina-index"):
             self.assertIn('"%s"' % name, src)
 
     def test_start_warns(self):
