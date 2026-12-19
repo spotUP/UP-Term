@@ -2255,6 +2255,7 @@ dist-check: dist-check-ports $(BUILD)/amiga/keymap.o $(BUILD)/updiff_kit_drv $(C
 	@for s in amigados arexx amiga-c-build amiga-autodocs; do grep -q " up-pi/Files/skills/$$s/SKILL.md$$" $(BUILD)/up-pi.lst || { echo "dist-check: up-pi.lha lacks Files/skills/$$s/SKILL.md"; exit 1; }; done
 	@python3 tools/pkgs.py index $(BUILD) | cmp -s - $(BUILD)/upkg-index.txt || { echo "dist-check: $(BUILD)/upkg-index.txt does not match the archives: make dist-index"; exit 1; }
 	IPK_REQUIRE=1 python3 tests/test_dist_ipk.py
+	python3 tools/pkgs.py check-released $(BUILD)/ipk
 	SLIM_REQUIRE=1 python3 tests/test_dist_slim.py
 	@test -s $(BUILD)/up-term-src.lha || { echo "dist-check: $(BUILD)/up-term-src.lha missing: make dist"; exit 1; }
 	@lha l $(BUILD)/up-term-src.lha | grep -q "coreutils-5.2.1/coreutils-5.2.1-src.tar.bz2" || { echo "dist-check: up-term-src.lha lacks the coreutils source"; exit 1; }

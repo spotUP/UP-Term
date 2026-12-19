@@ -10,6 +10,8 @@
   python3 tools/pkgs.py feed <build>       <build>/ipk/Packages and Packages.gz of those .ipk files
   python3 tools/pkgs.py build-ipk --stage <dir> --control <file> --out <dir> [--postinst <f>] [--prerm <f>]
                                            a third-party .ipk (docs/upkg-publish.md) into <dir>; prints its path
+  python3 tools/pkgs.py released <dir>     the text of dist/released.txt for the published .ipk files in <dir>
+  python3 tools/pkgs.py check-released <dir>  fail when a package of <dir> changed since dist/released.txt at the same version
   python3 tools/pkgs.py feed-index <dir>   <dir>/Packages and Packages.gz of the third-party .ipk files in <dir>
 """
 import gzip, hashlib, io, os, pathlib, re, sys, tarfile
@@ -23,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 TABLE = pathlib.Path(os.environ.get('UPTERM_PACKAGES_TXT') or ROOT / 'dist/packages.txt')   # the env var: a test's fixture table for the CLI
 DEPENDS = ROOT / 'dist/package-depends.txt'
 RENAMES = ROOT / 'dist/package-renames.txt'
+RELEASED = ROOT / 'dist/released.txt'
 COLUMNS = ('id', 'archive', 'version', 'needs-base', 'ixemul', 'record', 'handed', 'consumes', 'launch')
 
 
@@ -598,6 +601,49 @@ def ipk_control(data):
         return tf.extractfile('./control').read().decode()
 
 
+def content_hash(data):
+    """sha256 over the files and links in .ipk bytes. VERSIONS and MANIFEST are left out: VERSIONS names the commit of
+    the build, so it changes on every release, and MANIFEST only repeats the other files."""
+    h = hashlib.sha256()
+    with tarfile.open(fileobj=io.BytesIO(dict(split_ar(data))['data.tar.gz'])) as tf:
+        for m in sorted(tf, key=lambda m: m.name):
+            if m.isdir() or m.name.rsplit('/', 1)[-1] in ('VERSIONS', 'MANIFEST'):
+                continue
+            body = tf.extractfile(m).read() if m.isfile() else m.linkname.encode()
+            h.update(('%s %s\n' % (m.name, hashlib.sha256(body).hexdigest())).encode())
+    return h.hexdigest()
+
+
+def contents(d):
+    """{(package, architecture): (version, content hash)} of every <d>/*.ipk."""
+    out = {}
+    for f in sorted(pathlib.Path(d).glob('*.ipk')):
+        data = f.read_bytes()
+        c = dict(l.split(': ', 1) for l in ipk_control(data).splitlines() if ': ' in l and l[0] != ' ')
+        out[c['Package'], c['Architecture']] = (c['Version'], content_hash(data))
+    if not out:
+        raise SystemExit('pkgs: no .ipk in %s' % d)
+    return out
+
+
+def released_text(d):
+    """dist/released.txt for a published release: <d> holds its .ipk files."""
+    return ('# What the latest release ships: package, architecture, version, content hash (tools/pkgs.py released).\n'
+            '# Written after each release; make dist-check refuses a package that changed and kept its version.\n'
+            + ''.join('%s %s %s %s\n' % (k + v) for k, v in sorted(contents(d).items())))
+
+
+def unbumped(d, released=RELEASED):
+    """The packages of <d>/*.ipk whose files differ from the release at the same version: upkg upgrade skips them."""
+    old = {}
+    for line in pathlib.Path(released).read_text(encoding='utf-8').splitlines():
+        if line and line[0] != '#':
+            f = line.split()
+            old[f[0], f[1]] = (f[2], f[3])
+    return ['%s %s' % (k[0], v[0]) for k, v in sorted(contents(d).items())
+            if k in old and old[k][0] == v[0] and old[k][1] != v[1]]
+
+
 def ext_feed(d):
     """Packages text of every <d>/*.ipk (third-party feed), sorted by file name; each control is checked again."""
     blocks = []
@@ -632,6 +678,13 @@ def main(argv):
             print(n)
     elif argv[:1] == ['feed'] and len(argv) == 2:
         write_feed(argv[1])
+    elif argv[:1] == ['released'] and len(argv) == 2:
+        sys.stdout.write(released_text(argv[1]))
+    elif argv[:1] == ['check-released'] and len(argv) == 2:
+        bad = unbumped(argv[1])
+        if bad:
+            sys.exit('pkgs: changed since the last release but the version is the same, so upkg upgrade never installs '
+                     'them: %s. Raise the version in dist/packages.txt or <id>_REVISION in the recipe.' % ', '.join(bad))
     elif argv[:1] == ['build-ipk']:
         import argparse
         a = argparse.ArgumentParser(prog='pkgs.py build-ipk')

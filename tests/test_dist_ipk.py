@@ -473,5 +473,35 @@ class ThirdPartyFeed(unittest.TestCase):
         self.cli('feed-index', str(self.feed), ok=False)
 
 
+class ReleasedTest(unittest.TestCase):
+    """A package that changed since the last release needs a new version, or upkg upgrade never installs it."""
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.table = self.tmp / 'packages.txt'
+        self.table.write_text(TABLE)
+        for a in ('up-nvim', 'Claude'):
+            stage(self.tmp, a)
+        self.files = self.tmp / 'dist/up-nvim/Files'
+        self.released = self.tmp / 'released.txt'
+        pkgs.ipk(self.tmp, self.table)
+        self.released.write_text(pkgs.released_text(self.tmp / 'ipk'))
+
+    def unbumped(self):
+        shutil.rmtree(self.tmp / 'ipk')
+        pkgs.ipk(self.tmp, self.table)
+        return pkgs.unbumped(self.tmp / 'ipk', self.released)
+
+    def test_a_new_build_stamp_is_no_change(self):
+        (self.files / 'VERSIONS').write_bytes(b'vtcon 1234567\n')
+        self.assertEqual(self.unbumped(), [])
+
+    def test_a_changed_file_needs_a_new_version(self):
+        (self.files / 'sub/prog').write_bytes(b'\x01' * 3000)
+        self.assertEqual(self.unbumped(), ['up-nvim 2.1-r1'])
+        self.table.write_text(TABLE.replace('2.1', '2.2'))
+        self.assertEqual(self.unbumped(), [])
+
+
 if __name__ == '__main__':
     unittest.main()
