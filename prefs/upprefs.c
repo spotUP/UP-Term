@@ -459,10 +459,10 @@ static const char *flat_prefs_status(void)
     }
     Permit();
     if (!found) {
-        /* Patina is the optional up-patina add-on: say so instead of the ambiguous "absent". */
+        /* the flat look is the optional up-flat add-on: say so instead of the ambiguous "absent". */
         BPTR lk = Lock((STRPTR)"UP-Term:bin/patina-flat", ACCESS_READ);
         if (!lk)
-            return "Not installed (up-patina package)";
+            return "Not installed (up-flat package)";
         UnLock(lk);
         return "Not running";
     }
