@@ -35,7 +35,7 @@ def arexx(cmd):
     m = ami._m()
     try:
         with ami._conn() as conn:
-            return m.arexx(conn, 'PATINA', cmd)[2].strip()
+            return m.arexx(conn, 'WINNER', cmd)[2].strip()
     except m.WasabiError:
         return ''
 
@@ -65,7 +65,7 @@ def stat(path):
 
 
 def start_patina():
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     end = time.time() + 15
     while time.time() < end:
         if arexx('STATUS'):
@@ -106,7 +106,7 @@ def hotkey():
 
 
 def window_box():
-    for t in ('Patina',):
+    for t in ('Winner',):
         w = ami.window(t)
         if w:
             return tuple(w['box'])
@@ -122,7 +122,7 @@ def case_migrate():
     write(OLDARC, '[profile default]', 'menu-style = text', 'patina-menu-font = topaz:8',
           'patina-app-icons = none', 'patina-hide-drawers = Work:Hidden')
     check(text(NEWARC) is None, 'before: no ENVARC:Patina/prefs')
-    check(start_patina(), 'first start: the commodity answers on PATINA')
+    check(start_patina(), 'first start: the commodity answers on WINNER')
     time.sleep(3)
     t1 = text(NEWARC)
     check(t1 is not None, 'first start wrote ENVARC:Patina/prefs')

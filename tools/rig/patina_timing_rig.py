@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""patina_timing_rig.py -- Patina quick-menu open latency, cold and warm (plan 2026-10-22-patina-commodity.md,
+"""patina_timing_rig.py -- Winner quick-menu open latency, cold and warm (plan 2026-10-22-patina-commodity.md,
 Phase D1: the menu needs a window in under 0.3 s).
 
 No screen reads: with `SetEnv PATINA_TIMING 1` the commodity and patina-menu append marks to RAM:patina.timing
@@ -11,8 +11,8 @@ cheap `Type` over wasabi.
   warm = the press after a previous one, nothing flushed
 Needs the rig up (rig.py start --max). Medians go to <RIG>/patina/menu-timing.txt.
 Warm server checks (plan 2026-10-27-patina-warm-menu-server.md, section 5): the "send" mark (commodity put the
-window spec on PATINA.MENUSRV: the warm path ran, the fallback has none), marks in order hotkey, send, start,
-terminal, ready; the port owner (PATINA.MENUSRV) is the same task at every open; hotkey to ready under --max-ms;
+window spec on WINNER.MENUSRV: the warm path ran, the fallback has none), marks in order hotkey, send, start,
+terminal, ready; the port owner (WINNER.MENUSRV) is the same task at every open; hotkey to ready under --max-ms;
 the Patina window gone after each open; a stale port (owner removed, port left) is taken over by the next open, which falls back cold and restarts the server;
 commodity quit removes the port.
 --drawn measures the drawn menu the same way (plan 2026-10-27-patina-gui-warm.md, G9/G11).
@@ -37,16 +37,16 @@ OUT = pathlib.Path(paths.REPORTS) / 'patina' / 'menu-timing.txt'
 
 
 ORDER = ('hotkey', 'send', 'start', 'terminal', 'ready')
-PORT, TASK = 'PATINA.MENUSRV', 'patina-menu'
+PORT, TASK = 'WINNER.MENUSRV', 'patina-menu'
 MID = 'terminal'
 
 
 def set_drawn():
-    """--drawn: the quick menu is the drawn one (patina-gui on PATINA.GUISRV, marks hotkey, send, start, window,
+    """--drawn: the quick menu is the drawn one (patina-gui on WINNER.GUISRV, marks hotkey, send, start, window,
     ready). The rig's host terminal is the active window, so menu-in-terminal = graphical picks it."""
     global ORDER, PORT, TASK, MID
     ORDER = ('hotkey', 'send', 'start', 'window', 'ready')
-    PORT, TASK, MID = 'PATINA.GUISRV', 'patina-gui', 'window'
+    PORT, TASK, MID = 'WINNER.GUISRV', 'patina-gui', 'window'
 
 
 def wasabi(*args):
@@ -63,7 +63,7 @@ def server_tasks():
 
 
 def port_owner():
-    """The task that owned PATINA.MENUSRV at the last open (the commodity notes mp_SigTask in ENV:PATINA_PORT_OWNER
+    """The task that owned WINNER.MENUSRV at the last open (the commodity notes mp_SigTask in ENV:PATINA_PORT_OWNER
     when PATINA_TIMING is set; a stale port keeps its dead owner). '0x...' like wasabi ps, or None for no port."""
     rc, out = c.run('GetEnv PATINA_PORT_OWNER')
     m = re.search(r'\b([0-9a-f]{8})\b', out)
@@ -80,9 +80,9 @@ def port_listed():
 
 def window_up():
     """The menu window: an XCON window other than the host (the text menu has no title), or the drawn menu's
-    window titled Patina (--drawn)."""
+    window titled Winner (--drawn)."""
     if TASK == 'patina-gui':
-        return any('window "Patina"' in l for l in wasabi('windows')[1].splitlines())
+        return any('window "Winner"' in l for l in wasabi('windows')[1].splitlines())
     return any('task XCON' in l and 'timinghost' not in l for l in wasabi('windows')[1].splitlines())
 
 
@@ -155,7 +155,7 @@ def warm_checks(a):
     verdict(PRESS['closed'] and task_up(base), 'Ctrl-C (drawn: the hotkey again) closes the menu, the port owner stays alive', str(base))
     r, got = press(False)
     verdict(PRESS['order'] == list(ORDER) and PRESS['owner'] == base, 'open after Ctrl-C is warm again', str(PRESS['order']))
-    # a real stale port: the owner task is gone (RemTask), PATINA.MENUSRV is still on the list
+    # a real stale port: the owner task is gone (RemTask), WINNER.MENUSRV is still on the list
     c.run('Delete >NIL: %s QUIET' % FILE)
     wasabi('kill', '--force', base)
     time.sleep(1)
@@ -170,12 +170,12 @@ def warm_checks(a):
     verdict(new not in (None, base) and task_up(new) and PRESS['order'] == list(ORDER),
             'next open is warm on a restarted server (new port owner)', '%s owner %s' % (PRESS['order'], new))
     # commodity quit: MS_QUIT, the port disappears and the server ends
-    wasabi('arexx', 'PATINA', 'QUIT')
+    wasabi('arexx', 'WINNER', 'QUIT')
     time.sleep(3)
     verdict(not port_listed() and not task_up(new), 'commodity quit: %s gone' % PORT + ', server task ended',
             'owner %s port listed %s' % (new, port_listed()))
     # no server, no commodity port: a fresh commodity starts one again (cold fallback is the stale-port step above)
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     time.sleep(4)
     press(False)
     time.sleep(3)
@@ -188,12 +188,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--runs', type=int, default=3)
     ap.add_argument('--no-build', action='store_true')
-    ap.add_argument('--drawn', action='store_true', help='the drawn menu (patina-gui, PATINA.GUISRV)')
+    ap.add_argument('--drawn', action='store_true', help='the drawn menu (patina-gui, WINNER.GUISRV)')
     ap.add_argument('--max-ms', type=int, default=500, help='hotkey to ready, warm opens')
     a = ap.parse_args()
     if a.drawn:
         set_drawn()
-        names = ('Patina', 'patina-gui')
+        names = ('Winner', 'patina-gui')
     else:
         names = stage_rig.DEFAULT
     stage_rig.report(stage_rig.stage_build(names, build=not a.no_build))
@@ -201,9 +201,9 @@ def main():
         c.run('MakeDir >NIL: ENV:Patina')
         c.run('Echo >ENV:Patina/prefs "[profile default]"')
         c.run('Echo >>ENV:Patina/prefs "menu-in-terminal = graphical"')
-    wasabi('arexx', 'PATINA', 'QUIT')     # a Patina of the rig's boot would keep the old code and refuse a second one
+    wasabi('arexx', 'WINNER', 'QUIT')     # a Patina of the rig's boot would keep the old code and refuse a second one
     time.sleep(3)
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     tabstate.open_host('timinghost')
     c.run('SetEnv PATINA_TIMING 1')
     time.sleep(1)

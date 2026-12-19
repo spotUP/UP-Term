@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """patina_cap_rig.py -- Patina screen capture (plan 2026-10-29-patina-p4-capture-notify-power.md R4.3, R4.4a, R4.4b, R4.5).
 
-Entry point: the Patina commodity's ARexx verb `CAP screen|window|region` (the keymap binding is R4.7, not wired
+Entry point: the Winner commodity's ARexx verb `CAP screen|window|region` (the keymap binding is R4.7, not wired
 yet), sent to the live commodity. Sentinel that the new code ran: the ARexx verb SHOTS answers the counter N and N moves only when
 shot.c wrote a file; the file is a FORM ILBM in RAM:Shots whose BMHD is the screen / window / dragged rectangle.
 The planar proof runs on the chipset
 screen of tests/amiga/shotscreen.c, a 320x200x4 screen with the active window "shotwin" (160x90).
 Expectations: screen -> BMHD 320x200; window -> BMHD = shotwin's Width x Height; region drag (40,40)-(240,140) in
 wasabi pointer units (twice the 320x200 lores pixels: 100x50 pixels) -> BMHD 101x51 (inclusive; 201x101 on a hires screen); Esc in the region window -> no new file, shots unchanged; clipboard unit 0 holds the same bytes
-as the file (FORM ILBM). Needs the rig up (rig.py start --max) and build/amiga/{Patina,snipprobe,shotscreen}. UPTERM_RIG=<n>."""
+as the file (FORM ILBM). Needs the rig up (rig.py start --max) and build/amiga/{Winner,snipprobe,shotscreen}. UPTERM_RIG=<n>."""
 import os, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths, ami, condev_rig as c
@@ -29,7 +29,7 @@ def check(ok, what, seen=''):
 def cap(arg):
     m = ami._m()
     with ami._conn() as conn:
-        r = m.arexx(conn, 'PATINA', 'CAP ' + arg)
+        r = m.arexx(conn, 'WINNER', 'CAP ' + arg)
     return r[0], r[2].strip()
 
 
@@ -70,9 +70,9 @@ def wait_win(title, secs=15):
 
 
 def main():
-    for n in ('Patina', 'snipprobe', 'shotscreen', 'shotfill'):
+    for n in ('Winner', 'snipprobe', 'shotscreen', 'shotfill'):
         ami.put(os.path.join(BUILD, n), 'RAM:' + n)
-    c.run('Protect RAM:Patina RWED')
+    c.run('Protect RAM:Winner RWED')
     if ar.port_up():
         ar.arexx('QUIT')
         time.sleep(2)
@@ -80,10 +80,11 @@ def main():
     import tempfile
     with tempfile.NamedTemporaryFile('w', delete=False, encoding='latin-1') as t:
         t.write('[profile default]\nshot-dir = RAM:Shots\n')
-    ami.put(t.name, 'ENV:Patina/prefs')   # an earlier run's shot-dir must not leak into this one
-    c.run('Run >NIL: RAM:Patina')
+    c.run('MakeDir >NIL: ENV:Winner')
+    ami.put(t.name, 'ENV:Winner/prefs')   # an earlier run's shot-dir must not leak into this one
+    c.run('Run >NIL: RAM:Winner')
     time.sleep(3)
-    check(ar.port_up(), 'Patina up')
+    check(ar.port_up(), 'Winner up')
     n0 = shots()
     check(n0 == 0, 'SHOTS answers 0 at start', n0)
     st = ar.arexx('STATUS') or ''
@@ -163,7 +164,7 @@ def main():
     # shot-dir key: the capture lands in the drawer the settings file names
     with tempfile.NamedTemporaryFile('w', delete=False, encoding='latin-1') as t:
         t.write('[profile default]\nshot-dir = RAM:ShotsKey\n')
-    ami.put(t.name, 'ENV:Patina/prefs')
+    ami.put(t.name, 'ENV:Winner/prefs')
     rc, path = cap('screen')
     check(rc == 0 and path.startswith('RAM:ShotsKey/shot-'), 'shot-dir key: CAP screen lands in RAM:ShotsKey', (rc, path))
     check(form_ok(ami.read_file(path)), 'the file in the shot-dir drawer is a whole FORM')
@@ -183,7 +184,7 @@ def main():
         check(rows[200][300] == 0x1020FF and rows[203][303] == 0x1020FF, 'FillPixelArray rect 2 reads back 0x1020FF',
               (hex(rows[200][300]), hex(rows[203][303])))
         check(rows[99][99] != 0xFF8040 and rows[108][116] != 0xFF8040, 'pixels just outside rect 1 differ')
-        cl = ami.read_file('ENV:Patina/clips') or b''
+        cl = ami.read_file('ENV:Winner/clips') or b''
         check(b'ILBM' not in cl and b'BMHD' not in cl and b'BODY' not in cl, 'clipwatch did not add the ILBM clip to the text history', len(cl))
         cb = clip_bytes()
         check(cb == buf, 'the clipboard holds the same FORM as the file', None if cb is None else (len(cb), len(buf)))

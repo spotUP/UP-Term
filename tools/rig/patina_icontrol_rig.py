@@ -44,7 +44,7 @@ def bar_back(what, secs=40):
     """The apply closes the bar around the screen reset and opens it again: wait for bar=1 and the window."""
     t0 = time.time()
     while time.time() - t0 < secs:
-        rc, st = tile.send('PATINA', 'BAR STATUS')
+        rc, st = tile.send('WINNER', 'BAR STATUS')
         if rc == 0 and st.startswith('bar=1') and tile.bar_box() is not None:
             d.say(True, '%s: the bar is back on screen' % what, '%.0f s' % (time.time() - t0))
             return

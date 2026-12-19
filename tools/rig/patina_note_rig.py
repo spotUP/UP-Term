@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""patina_note_rig.py -- the Patina notice port, amnotify and safe-off (plan 2026-10-29-patina-p4-capture-notify-power.md
+"""patina_note_rig.py -- the Winner notice port, amnotify and safe-off (plan 2026-10-29-patina-p4-capture-notify-power.md
 R4.9a, R4.10, R4.12 script part, R4.15 notes=N).
 
-Entry point: the running Patina commodity. Sentinel that the new code ran: STATUS ends with notes=N and N moves only when a
-NOTIFY reached note_core through the port PATINA.NOTIFY (ARexx NOTIFY / COUNT / CLEAR), through the CLI RAM:amnotify, or
-through the script S/safe-off (Reboot DRYRUN, then amnotify). NOTES on PATINA answers `notes=N shown=N last=<title>`.
+Entry point: the running Winner commodity. Sentinel that the new code ran: STATUS ends with notes=N and N moves only when a
+NOTIFY reached note_core through the port WINNER.NOTIFY (ARexx NOTIFY / COUNT / CLEAR), through the CLI RAM:amnotify, or
+through the script S/safe-off (Reboot DRYRUN, then amnotify). NOTES on WINNER answers `notes=N shown=N last=<title>`.
 Steps: baseline 0 -> NOTIFY verb +1 -> amnotify (Unix and AmigaDOS forms) +2 -> bad args rc 10 -> safe-off +1 and
 last=Safe to switch off -> QUIT removes the port and amnotify answers rc 5. Needs the rig up (rig.py start --max) and
-build/amiga/{Patina,amnotify,Reboot}. UPTERM_RIG=<n>."""
+build/amiga/{Winner,amnotify,Reboot}. UPTERM_RIG=<n>."""
 import os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths, ami, condev_rig as c
@@ -27,18 +27,18 @@ def check(ok, what, seen=''):
 
 
 def notify(cmd):
-    """(rc, result) from the port PATINA.NOTIFY; (-1, '') when it is gone."""
+    """(rc, result) from the port WINNER.NOTIFY; (-1, '') when it is gone."""
     m = ami._m()
     try:
         with ami._conn() as conn:
-            r = m.arexx(conn, 'PATINA.NOTIFY', cmd)
+            r = m.arexx(conn, 'WINNER.NOTIFY', cmd)
         return r[0], r[2].strip()
     except m.WasabiError:
         return -1, ''
 
 
 def notes_of():
-    """The NOTES verb on PATINA as a dict."""
+    """The NOTES verb on WINNER as a dict."""
     d = {}
     s = ar.arexx('NOTES')
     for k in ('notes', 'shown'):
@@ -55,7 +55,7 @@ def status_notes():
 
 
 def main():
-    for n in ('Patina', 'amnotify', 'Reboot'):
+    for n in ('Winner', 'amnotify', 'Reboot'):
         ami.put(os.path.join(BUILD, n), 'RAM:' + n)
     # the script names UP-Term:bin/amnotify in full (a menu Execute has no bin on its path); the rig keeps it in RAM:
     src = open(SAFEOFF).read()
@@ -66,19 +66,19 @@ def main():
     ami.put(t.name, 'RAM:safe-off')
     os.unlink(t.name)
     # R4.13: the built commodity carries the menu row and the System menu key in its compiled-in keymap
-    blob = open(os.path.join(BUILD, 'Patina'), 'rb').read()
+    blob = open(os.path.join(BUILD, 'Winner'), 'rb').read()
     check(b'Safe to switch off' in blob and b'Execute UP-Term:S/safe-off' in blob, 'Patina binary embeds the safeoff row')
     check(b'menu:system' in blob, 'Patina binary embeds the super+escape menu:system row')
-    c.run('Protect RAM:Patina RWED')
+    c.run('Protect RAM:Winner RWED')
     if ar.port_up():
         ar.arexx('QUIT')
         time.sleep(2)
     c.run('Path RAM: ADD')
-    c.run('Run >NIL: RAM:Patina')
+    c.run('Run >NIL: RAM:Winner')
     time.sleep(3)
-    check(ar.port_up(), 'Patina up')
+    check(ar.port_up(), 'Winner up')
     rc, n = notify('COUNT')
-    check(rc == 0 and n == '0', 'PATINA.NOTIFY answers COUNT 0 at start', (rc, n))
+    check(rc == 0 and n == '0', 'WINNER.NOTIFY answers COUNT 0 at start', (rc, n))
     st, v = status_notes()
     check(v == 0 and st.endswith(' notes=0') and ' shots=' in st, 'STATUS ends with notes=0', st[-40:])
     print('INFO STATUS length %d bytes (REXX_HOST_OUT 160 including the NUL)' % len(st))
@@ -128,7 +128,7 @@ def main():
     # quit
     ar.arexx('QUIT')
     time.sleep(2.5)
-    check(notify('COUNT')[0] == -1, 'port PATINA.NOTIFY is gone after QUIT')
+    check(notify('COUNT')[0] == -1, 'port WINNER.NOTIFY is gone after QUIT')
     rc, out = c.run('RAM:amnotify Late body')
     check(rc == 5 and 'not running' in out, 'amnotify after QUIT: rc 5 with a message, no hang', (rc, out[:80]))
     print('PASS' if not bad else 'FAIL (%d)' % bad)

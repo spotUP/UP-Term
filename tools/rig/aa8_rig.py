@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AA-8 (plan 2026-11-08-ui-text-aa) on a rig (UPTERM_RIG=<n>, `rig.py start --max`, `rig.py install`, `make patina-flat
-patina-gui build/amiga/Patina`): does ui-antialias reach the product? Two passes, ui-antialias on (the default) and off,
-each: prefs written, Patina commodity (re)started, patina-flat started. Then a ROM CON: shell window (not Workbench) is
+patina-gui build/amiga/Winner`): does ui-antialias reach the product? Two passes, ui-antialias on (the default) and off,
+each: prefs written, Winner commodity (re)started, patina-flat started. Then a ROM CON: shell window (not Workbench) is
 opened and STATUS labels= read before/after, and the drawn menu is opened with a bitmap font (patina-menu-font = topaz:8)
 and ENV:PATINA_AA_GLYPHS read. Never Breaks patina-flat: the switch moves through the prefs and Patina's RELOAD."""
 import os, re, sys, time
@@ -81,7 +81,7 @@ def main():
     c.run('Protect RAM:patina-flat +e')
     c.run('Path SYS:Rexxc ADD')
     if not patina_rig.port_up():
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
         time.sleep(4)
     b, m, a, gl = one('on')
     verdict(a - b > 0, 'on: shell window blends text: labels %d -> %d -> %d' % (b, m, a))

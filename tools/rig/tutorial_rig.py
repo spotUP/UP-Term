@@ -85,11 +85,11 @@ def close_vsh():
 
 
 def patina_port():
-    """True when the PATINA ARexx port is open on the rig"""
+    """True when the WINNER ARexx port is open on the rig"""
     m = ami._m()
     try:
         with ami._conn() as conn:
-            m.arexx(conn, 'PATINA', 'STATUS')
+            m.arexx(conn, 'WINNER', 'STATUS')
         return True
     except m.WasabiError:
         return False
@@ -107,7 +107,7 @@ def case_selftest(n):
     # SYS:Rexxc in it) and the commodity is not started by the boot, so the rig gives both
     pre = "Path SYS:Rexxc ADD\n" if n == "14" else ""
     if n == "14" and patina_port() is False:
-        c.run("Run >NIL: UP-Term:bin/Patina", 30)
+        c.run("Run >NIL: UP-Term:bin/Winner", 30)
         time.sleep(4)
     rc, out = c.run(pre + "UP-Term:bin/vsh -c \"UPTERM_STATE='UP-Term:bin/vsh RAM:fake-upterm-state' "
                     "UPTERM_FAKE_DIR=RAM:fakestate %s --selftest UP-Term:share/tutorial/%s\""

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""patina_window_rig.py -- the win: verbs of the Patina commodity (plan 2026-10-25-patina-window-groups.md,
+"""patina_window_rig.py -- the win: verbs of the Winner commodity (plan 2026-10-25-patina-window-groups.md,
 Phase R, rows K5-K12; reachability section 7). Resumable like patina_rig.py: a verdict file per step in
 <RIG>/patina-window/<step>.verdict; --only <step>, --failed, --fresh.
 
@@ -26,16 +26,16 @@ TARGET = 'patina-target'
 SPEC = 'CON:40/40/320/120/' + TARGET
 STEP = 32                      # win_core.h WIN_STEP
 RAW_RIGHT, LAMIGA, LSHIFT = 0x4E, 0x40, 0x01
-SPACE, MENU_TITLE = 0x40, 'Patina'
+SPACE, MENU_TITLE = 0x40, 'Winner'
 ENTER = b'\r'
 
 
 def port(cmd, timeout=30):
-    """(rc, result) of one command to port PATINA; (None, '') when there is no port"""
+    """(rc, result) of one command to port WINNER; (None, '') when there is no port"""
     m = ami._m()
     try:
         with ami._conn() as conn:
-            rc, _, res = m.arexx(conn, 'PATINA', cmd, timeout=timeout)
+            rc, _, res = m.arexx(conn, 'WINNER', cmd, timeout=timeout)
             return rc, res.strip()
     except m.WasabiError:
         return None, ''
@@ -79,7 +79,7 @@ STATE = {}
 def s_start():
     port('QUIT')
     time.sleep(1.5)
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     time.sleep(2.5)
     s = status()
     return 'wins' in s and s['wins'] == 0, 'STATUS %r' % s
@@ -107,7 +107,8 @@ def s_hotkey_move_right():
     return ok, '%s: box %r -> %r, wins %d -> %d' % (how, b0, b1, n0, n1)
 
 
-PREFS = ('ENV:Patina/prefs', 'ENVARC:Patina/prefs')
+PREFS = ('ENV:Patina/prefs', 'ENVARC:Patina/prefs')      # the look's keys and the shared ones
+WM_PREFS = ('ENV:Winner/prefs', 'ENVARC:Winner/prefs')   # the window manager's own keys (AM_OWN_WM: tile-*)
 
 
 def put_text(path, lines):
@@ -120,7 +121,7 @@ def put_text(path, lines):
 
 def drawn_menu_prefs():
     """Super+Space over a terminal (the target is a console) opens patina-menu in an untitled UP-Term window while
-    menu-in-terminal = text (the default); the drawn menu, titled Patina, needs graphical. Same store and key as
+    menu-in-terminal = text (the default); the drawn menu, titled Winner, needs graphical. Same store and key as
     patina_prefs_rig.set_graphical. Returns the saved files for restore_prefs."""
     saved = {p: ami.read_file(p) for p in PREFS}
     for p, old in saved.items():
@@ -436,10 +437,10 @@ def target_box():
 
 
 def s_bar_strut():
-    """P3-B1: with the bar open (title 'Patina bar') fullscreen ends where the bar begins"""
-    bar = ami.window('Patina bar')
+    """P3-B1: with the bar open (title 'Winner bar') fullscreen ends where the bar begins"""
+    bar = ami.window('Winner bar')
     if not bar or target_box() is None:
-        return False, 'no Patina bar window or no target (run open_target in the same run): bar %r' % (bar,)
+        return False, 'no Winner bar window or no target (run open_target in the same run): bar %r' % (bar,)
     rc, _ = port('WIN fullscreen')
     time.sleep(1)
     b = box()
@@ -463,8 +464,9 @@ def s_snap_status():
 
 
 def with_gap(gap):
-    """tile-gap = gap in both prefs files; returns the saved files for restore_prefs"""
-    saved = {p: ami.read_file(p) for p in PREFS}
+    """tile-gap = gap in both of Winner's prefs files; returns the saved files for restore_prefs"""
+    c.run('MakeDir >NIL: ENV:Winner ENVARC:Winner')
+    saved = {p: ami.read_file(p) for p in WM_PREFS}
     for p, old in saved.items():
         keep = [l for l in (old or b'').decode('latin-1').splitlines() if not re.match(r'\s*tile-gap\s*=', l)]
         put_text(p, keep + ['tile-gap = %d' % gap])
@@ -523,7 +525,7 @@ def main():
     a = ap.parse_args()
     a.only = verdicts.parse_only(a.only, [n for n, _ in ROWS])
     OUT.mkdir(parents=True, exist_ok=True)
-    stage_rig.report(stage_rig.stage_build(names=('Patina', 'patina-gui'), build=not a.no_build))
+    stage_rig.report(stage_rig.stage_build(names=('Winner', 'patina-gui'), build=not a.no_build))
     passed = total = 0
     for name, fn in ROWS:
         f = OUT / (name + '.verdict')

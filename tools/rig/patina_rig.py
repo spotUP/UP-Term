@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""patina_rig.py -- the Patina commodity (plan 2026-10-22-patina-commodity.md, Phase C, rows C6 and C7).
+"""patina_rig.py -- the Winner commodity (plan 2026-10-22-patina-commodity.md, Phase C, rows C6 and C7).
 
 Table driven and resumable. Rows run in table order; later rows depend on the state earlier ones leave
 (the commodity running, the sentinel keymap row loaded), so --only runs one row against whatever state
@@ -32,7 +32,7 @@ def arexx(cmd):
     m = ami._m()
     try:
         with ami._conn() as conn:
-            return m.arexx(conn, 'PATINA', cmd)[2].strip()
+            return m.arexx(conn, 'WINNER', cmd)[2].strip()
     except m.WasabiError:
         return ''             # no such port: the commodity is not running
 
@@ -56,7 +56,7 @@ def port_up():
 
 
 def start():
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     time.sleep(2)
     for _ in range(30):      # a loaded host boots Patina slowly: wait for the ARexx port, not a fixed 2 s
         if port_up():
@@ -83,7 +83,7 @@ def r_start():
 
 def r_exchange():
     ok = port_up()
-    return ok, 'ARexx port PATINA answers: %s (Exchange listing is a screen check, see R-visual)' % ok
+    return ok, 'ARexx port WINNER answers: %s (Exchange listing is a screen check, see R-visual)' % ok
 
 
 def r_reload():
@@ -142,7 +142,7 @@ def main():
     a = ap.parse_args()
     a.only = verdicts.parse_only(a.only, [n for n, _ in ROWS])
     OUT.mkdir(parents=True, exist_ok=True)
-    # the rows start VTC:Apps/bin/Patina: that file must be this build (a stale hand-copied one ran before)
+    # the rows start VTC:Apps/bin/Winner: that file must be this build (a stale hand-copied one ran before)
     stage_rig.report(stage_rig.stage_build(build=not a.no_build))
     passed = total = 0
     for name, fn in ROWS:

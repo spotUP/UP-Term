@@ -19,8 +19,8 @@ class StaleGuard(unittest.TestCase):
         self.assertEqual(staged, [1])
 
     def test_drift_names_files_and_fix(self):
-        err = m.stale_guard(lambda: None, drift=lambda vtc: ["Apps/bin/Patina", "ixemul.library"])
-        self.assertIn("Apps/bin/Patina", err)
+        err = m.stale_guard(lambda: None, drift=lambda vtc: ["Apps/bin/Winner", "ixemul.library"])
+        self.assertIn("Apps/bin/Winner", err)
         self.assertIn("ixemul.library", err)
         self.assertIn("rig.py install", err)
 

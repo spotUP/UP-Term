@@ -22,7 +22,7 @@ Process  9: Loaded as command: Empty-12MB-FFS:UP-Term/bin/patina-gui
 Process 11: Loaded as command: Empty-12MB-FFS:UP-Term/bin/patina-menu
 Process 12: Loaded as command: Workbench
 Process 13: Loaded as command: RAM:patina-flat
-Process 14: Loaded as command: VTCX:Apps/bin/Patina
+Process 14: Loaded as command: VTCX:Apps/bin/Winner
 """
 
 got = g.setup_break_targets(STATUS)

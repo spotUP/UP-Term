@@ -3,7 +3,7 @@
 Since 5270f4ba Patina reads ENV:Patina/prefs before ENV:up-term/up-term, so a case that Echoes one of the
 product table's keys (am_keys[] in config/amconf_keys.c) into the up-term file is ignored and the menu stays text.
 Static guard: no line of the rig that names X9_CONF names an am_keys key. Behaviour: x9_conf() sends Patina keys to
-ENV:Patina/prefs and the rest to ENV:up-term/up-term. Usage: test_rig_patina_conf.py [rig-source-to-scan]
+ENV:Patina/prefs, the window manager's own (AM_OWN_WM) to ENV:Winner/prefs and the rest to ENV:up-term/up-term. Usage: test_rig_patina_conf.py [rig-source-to-scan]
 """
 import pathlib
 import re
@@ -41,4 +41,9 @@ up = [x for x in calls if r.X9_CONF in x]
 assert any('menu-style = text' in x for x in am) and any('patina-gui-theme = nord' in x for x in am), calls
 assert not any('fg = ' in x for x in am) and any('fg = E0E0A0' in x for x in up), calls
 assert not any('menu-style' in x or 'gui-theme' in x for x in up), calls
+calls.clear()
+r.x9_conf('tile-gap = 4', 'menu-style = text')
+assert any('tile-gap = 4' in x and r.X9_WMCONF in x for x in calls), calls
+assert not any('tile-gap' in x and (r.X9_AMCONF in x or r.X9_CONF in x) for x in calls), calls
+assert not any('menu-style' in x and r.X9_WMCONF in x for x in calls), calls
 print('rig patina conf: ok')

@@ -31,7 +31,7 @@ P3 key step (commit 772d70fc, dist/keymap window rows; run after the layout step
   p3_keys        real keyboard input: Super+Right changes the active window (master -> stack),
                  Super+Ctrl+Shift+Down snaps the active window to the bottom half (box + floats +1), Super+Ctrl+Shift+T flips float (floats -1), Super+Ctrl+Shift+L
                  raises the SWAP counter (master-stack, master active). Never a Super+Alt chord (mouse emulation).
-The Winner and AmTile under test come from the window manager's own checkout: PATINA_BUILD=<checkout>/build/amiga.
+The Winner and AmTile under test come from the window manager's own checkout: WINNER_BUILD=<checkout>/build/amiga.
 Resumable like the other rigs: --only <step> reruns one step against the state the earlier steps left (the windows
 this script opened are remembered in <RIG>/patina-tile/state.json).
   python3 tools/rig/patina_tile_rig.py [--only STEP] [--screen WxH] [--title N] [--gap N] [--ratio N] [--no-build]
@@ -155,7 +155,7 @@ def screen_geom():
 def helper():
     if not HELPER:
         out = pathlib.Path(tempfile.mkdtemp(prefix='patina_tile_boxes')) / 'tile_boxes'
-        src = paths.PATINA_BUILD.parents[1]     # the source tree of the programs under test
+        src = paths.WINNER_BUILD.parents[1]     # the source tree of the programs under test
         r = subprocess.run(['cc', '-std=c99', '-o', str(out), '-I', str(src), '-I', str(src / 'upcore'),
                             'tools/rig/patina_tile_boxes.c', str(src / 'winner/tile_core.c'), str(src / 'upcore/config/win_core.c')], cwd=REPO, capture_output=True, text=True)
         if r.returncode:

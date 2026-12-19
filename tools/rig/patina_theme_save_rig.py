@@ -14,7 +14,7 @@ Per select: theme line of both prefs files before/after, both must name the pick
 other than the menu and the host terminal that appears is a failure (its text quoted). Stages UP-Term:Patina/Themes
 from dist/patina-themes when the rig has fewer than 6 themes there.
 
-Rig up (UPTERM_RIG=<n> tools/rig/rig.py start --max), handler + Patina commodity running with the binaries under
+Rig up (UPTERM_RIG=<n> tools/rig/rig.py start --max), handler + Winner commodity running with the binaries under
 test. Run: UPTERM_RIG=7 python3 tools/rig/patina_theme_save_rig.py [--selects 1-5] [--preview <downs>] [--no-build]
 --preview walks the theme list without picking (one_preview) instead of the selects.
 Exit status 1 on any [FAIL]."""
@@ -520,7 +520,7 @@ def main():
         return 1
     print('[INFO] %d shipped themes' % len(have))
     if not g.patina_up():
-        print('[FAIL] the Patina commodity is not running')
+        print('[FAIL] the Winner commodity is not running')
         return 1
     g.close_menu()
     allowed = {w['title'] or '' for s in g.screens() for w in s['windows']}
