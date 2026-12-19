@@ -45,7 +45,7 @@ import colour_check
 SYSROOT_BIN = paths.ports() / "build/sysroot/UP-Term/bin"
 UPKG = SYSROOT_BIN / "upkg"
 PKG = 'up-vim'
-IPK = ir.ROOT / ('build/ipk/%s_1.0_m68k-amigaos.ipk' % PKG)
+IPK = ir.ROOT / ('build/ipk/%s_1.0_m68k.ipk' % PKG)
 SENTINEL = 'UP-Term:pkg/%s/Uninstall' % PKG
 DEFCONF = 'UP-Term:etc/upkg.conf'
 SAVED = 'T:upkg.conf.browse-save'
@@ -158,7 +158,7 @@ def main(argv):
     a = ap.parse_args(argv)
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for need in (UPKG, ir.ROOT / 'build/ipk/Packages', ir.ROOT / ('build/ipk/%s_1.0_m68k-amigaos.ipk' % PKG)):
+    for need in (UPKG, ir.ROOT / 'build/ipk/Packages', ir.ROOT / ('build/ipk/%s_1.0_m68k.ipk' % PKG)):
         if not need.exists():
             raise SystemExit('upkg_browse_rig: no %s (kit-stage build of upterm-ports / make dist-ipk first)' % need)
     ck = {}

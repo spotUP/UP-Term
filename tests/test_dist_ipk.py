@@ -66,9 +66,9 @@ class IpkTest(unittest.TestCase):
         return tarfile.open(fileobj=io.BytesIO(m['control.tar.gz'])).extractfile('./control').read().decode()
 
     def test_a_row_with_a_launch_value_carries_launch_in_control_and_packages_and_a_dash_row_does_not(self):
-        ctl = self._control('up-nvim_2.1_m68k-amigaos.ipk')
+        ctl = self._control('up-nvim_2.1_m68k.ipk')
         self.assertIn('Launch: UP-Term:nvim/bin/nvim\n', ctl)
-        self.assertNotIn('Launch', self._control('Claude_1.1_m68k-amigaos.ipk'))
+        self.assertNotIn('Launch', self._control('Claude_1.1_m68k.ipk'))
         stanzas = {s.split('\n')[0]: s for s in (self.build / 'ipk/Packages').read_text().split('\n\n')} \
             if (self.build / 'ipk/Packages').is_file() else {}
         self.assertTrue(stanzas, 'Packages index not written where expected')
@@ -89,14 +89,14 @@ class IpkTest(unittest.TestCase):
             pkgs.ipk(self.build, self.table)
             pkgs.write_feed(self.build, self.table)
         self.assertIn(('nvim', 'RUNTIME_DEPENDS'), seen)   # the sentinel: the recipe field was read
-        self.assertIn('Depends: up-git, up-perl\n', self._control('up-nvim_2.1_m68k-amigaos.ipk'))
-        self.assertNotIn('Depends', self._control('Claude_1.1_m68k-amigaos.ipk'))
+        self.assertIn('Depends: up-git, up-perl\n', self._control('up-nvim_2.1_m68k.ipk'))
+        self.assertNotIn('Depends', self._control('Claude_1.1_m68k.ipk'))
         stanzas = {s.split('\n')[0]: s for s in (self.build / 'ipk/Packages').read_text().split('\n\n')}
         self.assertIn('Depends: up-git, up-perl\n', stanzas['Package: up-nvim'])
         self.assertNotIn('Depends', stanzas['Package: Claude'])
 
     def test_ipk_is_an_ar_archive_with_control_and_data_at_the_right_paths(self):
-        f = self.out / 'up-nvim_2.1_m68k-amigaos.ipk'
+        f = self.out / 'up-nvim_2.1_m68k.ipk'
         names = subprocess.run(['ar', 't', str(f)], capture_output=True, text=True, check=True).stdout.split()
         names = [n.rstrip('/') for n in names]
         self.assertEqual(names, ['debian-binary', 'control.tar.gz', 'data.tar.gz'])
@@ -135,7 +135,7 @@ class IpkTest(unittest.TestCase):
         self.assertTrue(all(n in ('.', './T/upkg-stage') or n.startswith('./T/upkg-stage/') for n in data.getnames()))
         # ./T is the T: assign, which always exists: an entry for it makes opkg mkdir /T and warn errno 5.
         self.assertNotIn('./T', data.getnames())
-        no_need = tarfile.open(fileobj=io.BytesIO(dict(split_ar((self.out / 'Claude_1.1_m68k-amigaos.ipk').read_bytes()))['control.tar.gz']))
+        no_need = tarfile.open(fileobj=io.BytesIO(dict(split_ar((self.out / 'Claude_1.1_m68k.ipk').read_bytes()))['control.tar.gz']))
         self.assertNotIn('./preinst', no_need.getnames())
 
     def ctl_of(self, ipk):
@@ -148,7 +148,7 @@ class IpkTest(unittest.TestCase):
         (kit / 'install.dos').write_bytes(b'.KEY DIR/A,STEP/K,REMOTE/K\n; install\n')
         (kit / 'questions').write_bytes(b'# asked by upkg-ask\nREMOTE|string|Host and port|<ENVARC:Claude/remote|\n')
         pkgs.ipk(self.build, self.table)
-        ctl, data = self.ctl_of('Claude_1.1_m68k-amigaos.ipk')
+        ctl, data = self.ctl_of('Claude_1.1_m68k.ipk')
         post = ctl.extractfile('./postinst').read().decode()
         st = 'T:upkg-stage/Claude'
         self.assertIn('if [ -f UP-Term:bin/upkg-ask ] && vsh UP-Term:bin/upkg-ask %s/Files/questions %s/answers Claude; then\n'
@@ -156,11 +156,11 @@ class IpkTest(unittest.TestCase):
         self.assertIn('Execute %s/Files/install.dos %s/Files "$@"\nrc=$?\ncd T:\nDelete >NIL: %s ALL QUIET\n' % (st, st, st), post)
         self.assertIn('./T/upkg-stage/Claude/Files/questions', data.getnames())
         # an add-on with no questions keeps the plain Execute line
-        post = self.ctl_of('up-nvim_2.1_m68k-amigaos.ipk')[0].extractfile('./postinst').read().decode()
+        post = self.ctl_of('up-nvim_2.1_m68k.ipk')[0].extractfile('./postinst').read().decode()
         self.assertNotIn('upkg-ask', post)
         # the control says so, from the questions file alone: upkg browse runs this package in the plain window
         self.assertIn('UP-Term-Interactive: yes\n', ctl.extractfile('./control').read().decode())
-        self.assertNotIn('UP-Term-Interactive', self.ctl_of('up-nvim_2.1_m68k-amigaos.ipk')[0].extractfile('./control').read().decode())
+        self.assertNotIn('UP-Term-Interactive', self.ctl_of('up-nvim_2.1_m68k.ipk')[0].extractfile('./control').read().decode())
         pkgs.write_feed(self.build, self.table)
         feed = {x['Package']: x for x in stanzas(gzip.decompress((self.out / 'Packages.gz').read_bytes()).decode())}
         self.assertEqual(feed['Claude'].get('UP-Term-Interactive'), 'yes')
@@ -175,8 +175,8 @@ class IpkTest(unittest.TestCase):
     def test_prerm_warns_and_continues_when_the_uninstall_record_is_missing(self):
         # an add-on installed before the Uninstall copy was fixed has no record: the prerm must not fail the upgrade
         # a record below UP-Term: is read through UPTREAL: (the one real drawer of a multi-directory assign)
-        for ipk, rec in (('up-nvim_2.1_m68k-amigaos.ipk', 'UPTREAL:pkg/up-nvim/Uninstall'),
-                         ('Claude_1.1_m68k-amigaos.ipk', None)):
+        for ipk, rec in (('up-nvim_2.1_m68k.ipk', 'UPTREAL:pkg/up-nvim/Uninstall'),
+                         ('Claude_1.1_m68k.ipk', None)):
             m = dict(split_ar((self.out / ipk).read_bytes()))
             prerm = tarfile.open(fileobj=io.BytesIO(m['control.tar.gz'])).extractfile('./prerm').read().decode()
             lines = prerm.splitlines()
@@ -215,13 +215,13 @@ class IpkTest(unittest.TestCase):
         self.assertIn('rebuild', str(e.exception))
 
     def test_feed_fails_when_a_file_changes_after_the_feed(self):
-        with open(self.out / 'Claude_1.1_m68k-amigaos.ipk', 'ab') as f:
+        with open(self.out / 'Claude_1.1_m68k.ipk', 'ab') as f:
             f.write(b'x')
         with self.assertRaises(AssertionError):
             check_feed(self.build, self.table)
 
     def test_feed_of_an_unbuilt_ipk_is_refused(self):
-        (self.out / 'Claude_1.1_m68k-amigaos.ipk').unlink()
+        (self.out / 'Claude_1.1_m68k.ipk').unlink()
         with self.assertRaises(SystemExit):
             pkgs.feed(self.build, self.table)
 
@@ -313,7 +313,7 @@ class FpuVariants(unittest.TestCase):
         done = self.run_pkgs('ipk', str(build))
         self.run_pkgs('feed', str(build))
         out = build / 'ipk'
-        a, b = ('%s_%s_%s.ipk' % (both['archive'], both['version'], x) for x in ('m68k-amigaos', 'm68k-amigaos-fpu'))
+        a, b = ('%s_%s_%s.ipk' % (both['archive'], both['version'], x) for x in ('m68k', 'm68k-fpu'))
         self.assertEqual(sorted(p.name for p in out.glob('*.ipk')), sorted([a, b] + [pkgs.ipk_name(r) for r in rows[1:]]))
         self.assertEqual(len(done.stdout.split()), len(rows) + 1)
         self.assertEqual(done.stderr.count('[WARN]'), len(rows) - 1)
@@ -404,8 +404,8 @@ class Revision(unittest.TestCase):
 class VariantNames(unittest.TestCase):
     def test_names_and_stage_dirs(self):
         r = {'id': 'nvim', 'archive': 'up-nvim', 'version': '2.1'}
-        self.assertEqual(pkgs.ipk_name(r), 'up-nvim_2.1_m68k-amigaos.ipk')
-        self.assertEqual(pkgs.ipk_name(r, 'fpu'), 'up-nvim_2.1_m68k-amigaos-fpu.ipk')
+        self.assertEqual(pkgs.ipk_name(r), 'up-nvim_2.1_m68k.ipk')
+        self.assertEqual(pkgs.ipk_name(r, 'fpu'), 'up-nvim_2.1_m68k-fpu.ipk')
         self.assertEqual(pkgs.stage_dir('b', 'up-nvim'), pathlib.Path('b/dist/up-nvim'))
         self.assertEqual(pkgs.stage_dir('b', 'up-nvim', 'fpu'), pathlib.Path('b/dist/fpu/up-nvim'))
 
@@ -459,6 +459,7 @@ class ThirdPartyFeed(unittest.TestCase):
 
     def test_rule_breaks_are_refused(self):
         for bad in (self.CONTROL.replace('Package: foo', 'Package: up-foo'),
+                    self.CONTROL.replace('Package: foo', 'Package: upkg-foo'),
                     self.CONTROL.replace('1.2-r1', '1.2'),
                     self.CONTROL.replace('m68k-amigaos', 'i386'),
                     self.CONTROL + 'Section: x\n',
@@ -503,6 +504,14 @@ class ReleasedTest(unittest.TestCase):
         self.assertEqual(self.unbumped(), ['up-nvim 2.1-r1'])
         self.table.write_text(TABLE.replace('2.1', '2.2'))
         self.assertEqual(self.unbumped(), [])
+
+    def test_a_renamed_package_needs_a_higher_version_than_its_old_name(self):
+        # the old name's line must count: the new name is in no released.txt, and at the same version opkg keeps the old package
+        ren = self.tmp / 'renames.txt'
+        ren.write_text('up-old  up-nvim\n')
+        for old, want in (('2.1-r1', ['up-nvim 2.1-r1']), ('2.10-r1', ['up-nvim 2.1-r1']), ('2.0-r9', [])):
+            self.released.write_text('up-old m68k-amigaos %s 0\n' % old)
+            self.assertEqual(pkgs.unbumped(self.tmp / 'ipk', self.released, ren), want, old)
 
 
 if __name__ == '__main__':

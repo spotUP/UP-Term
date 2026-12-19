@@ -42,7 +42,7 @@ An .ipk is what `pkgs.py build-ipk` writes; the layout is opkg's:
 
 | Field | | Rule |
 |---|---|---|
-| Package | required | `[a-z0-9][a-z0-9+.-]*`, at most 20 characters, must not start with `up-` (reserved for the UP-Term feed) |
+| Package | required | `[a-z0-9][a-z0-9+.-]*`, at most 20 characters, must not start with `up-` or `upkg-` (reserved for the UP-Term feed) |
 | Version | required | `<upstream>-r<rev>`: upstream starts with a digit, `[0-9A-Za-z.+~]`; rev a whole number from 1. Bump rev for a package-only change at the same upstream version |
 | Architecture | required | `m68k-amigaos` (68020+), `m68k-amigaos-fpu` (68040/060 with FPU), or `all` |
 | Maintainer | required | `Name <url or mail>` |

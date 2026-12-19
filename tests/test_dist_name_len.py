@@ -37,7 +37,7 @@ class KitNameLength(unittest.TestCase):
         bad += too_long(ROOT, tree(ROOT / 'dist'))
         bad += too_long(ROOT, ('themes/' + p.name for p in (ROOT / 'themes').glob('*.conf')))
         for r in pkgs.rows():
-            bad += too_long(ROOT, ['feed/' + pkgs.ipk_name(r), 'feed/' + r['archive'] + '.lha'])
+            bad += too_long(ROOT, ['feed/' + pkgs.ipk_name(r, v) for v, _ in pkgs.VARIANTS] + ['feed/' + r['archive'] + '.lha'])
         extra = [ROOT / 'build/ipk'] + sorted((ROOT / 'build/dist').glob('*')) if (ROOT / 'build/dist').is_dir() else [ROOT / 'build/ipk']
         if os.environ.get('KIT'):
             extra.append(pathlib.Path(os.environ['KIT']))

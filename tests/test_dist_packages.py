@@ -150,6 +150,13 @@ class Renames(unittest.TestCase):
             self.assertEqual(new, r['record'].rstrip('/'))
             self.assertNotEqual(old, new)
 
+    def test_the_highest_old_version_counts_when_a_package_was_renamed_twice(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = pathlib.Path(d) / 'r.txt'
+            for lines in ('b c 1.10\na c 1.9\n', 'a c 1.9\nb c 1.10\n'):
+                f.write_text(lines)
+                self.assertEqual(pkgs.rename_old_versions(f), {'c': '1.10'})
+
     def test_a_malformed_line_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             f = pathlib.Path(d) / 'r.txt'

@@ -53,8 +53,19 @@ def renames(path=RENAMES):
 
 
 def rename_old_versions(path=RENAMES):
-    """{new: last version shipped under the old name} for the renames that record it (column 3)."""
-    return {n: v for _, n, v in _rename_rows(path) if v}
+    """{new: highest version shipped under an old name} for the renames that record it (column 3); a package renamed
+    twice has two lines, in any order."""
+    out = {}
+    for _, n, v in _rename_rows(path):
+        if v and (n not in out or version_key(v) > version_key(out[n])):
+            out[n] = v
+    return out
+
+
+def version_key(v):
+    """Sort key of "1.10" or "1.10-r2": the numbers of the upstream version, then the revision (as opkg orders them)."""
+    up, _, rev = v.partition('-r')
+    return [int(x) for x in re.findall(r'[0-9]+', up)], int(rev or 1)
 
 
 def _rename_rows(path):
@@ -388,8 +399,9 @@ def stage_dir(build, archive, variant='020'):
 
 
 def ipk_name(r, variant='020'):
-    """No revision in the file name: <archive>_<version>_<arch>.ipk is held to 30 characters (tests/test_dist_name_len.py); Packages carries the revision and the SHA256."""
-    return '%s_%s_%s.ipk' % (r['archive'], r['version'], variant_arch(variant))
+    """<archive>_<version>_m68k.ipk or _m68k-fpu.ipk, held to 30 characters (tests/test_dist_name_len.py). The full arch is the
+    control's Architecture, which opkg reads (never the file name); Packages carries the revision and the SHA256."""
+    return '%s_%s_%s.ipk' % (r['archive'], r['version'], variant_arch(variant).replace(ARCH, 'm68k'))
 
 
 def question_keys(kit):
@@ -549,8 +561,8 @@ def ext_control(text, where='control'):
     miss = [k for k in EXT_REQUIRED if not c.get(k)]
     if bad or miss:
         raise SystemExit('pkgs: %s: unknown fields %s, missing %s' % (where, bad, miss))
-    if not re.fullmatch(r'[a-z0-9][a-z0-9+.-]{0,19}', c['Package']) or c['Package'].startswith('up-'):
-        raise SystemExit('pkgs: %s: Package %r: want [a-z0-9][a-z0-9+.-]*, at most 20 characters, no up- prefix' % (where, c['Package']))
+    if not re.fullmatch(r'[a-z0-9][a-z0-9+.-]{0,19}', c['Package']) or c['Package'].startswith(('up-', 'upkg-')):
+        raise SystemExit('pkgs: %s: Package %r: want [a-z0-9][a-z0-9+.-]*, at most 20 characters, no up- or upkg- prefix' % (where, c['Package']))
     if not re.fullmatch(r'[0-9][0-9A-Za-z.+~]*-r[1-9][0-9]*', c['Version']):
         raise SystemExit('pkgs: %s: Version %r: want <upstream>-r<revision>, e.g. 1.2-r1' % (where, c['Version']))
     if c['Architecture'] not in EXT_ARCHES:
@@ -634,15 +646,17 @@ def released_text(d):
             + ''.join('%s %s %s %s\n' % (k + v) for k, v in sorted(contents(d).items())))
 
 
-def unbumped(d, released=RELEASED):
-    """The packages of <d>/*.ipk whose files differ from the release at the same version: upkg upgrade skips them."""
+def unbumped(d, released=RELEASED, renamed=RENAMES):
+    """The packages of <d>/*.ipk that upkg upgrade skips: the files differ from the release at the same version, or the
+    release has the package under an old name at this version or a higher one (opkg then keeps the old package)."""
     old = {}
     for line in pathlib.Path(released).read_text(encoding='utf-8').splitlines():
         if line and line[0] != '#':
             f = line.split()
             old[f[0], f[1]] = (f[2], f[3])
     return ['%s %s' % (k[0], v[0]) for k, v in sorted(contents(d).items())
-            if k in old and old[k][0] == v[0] and old[k][1] != v[1]]
+            if (k in old and old[k][0] == v[0] and old[k][1] != v[1])
+            or any(version_key(v[0]) <= version_key(old[o, k[1]][0]) for o in old_names(k[0], renamed) if (o, k[1]) in old)]
 
 
 def ext_feed(d):
@@ -684,7 +698,7 @@ def main(argv):
     elif argv[:1] == ['check-released'] and len(argv) == 2:
         bad = unbumped(argv[1])
         if bad:
-            sys.exit('pkgs: changed since the last release but the version is the same, so upkg upgrade never installs '
+            sys.exit('pkgs: changed or renamed since the last release but the version is not higher, so upkg upgrade never installs '
                      'them: %s. Raise the version in dist/packages.txt or <id>_REVISION in the recipe.' % ', '.join(bad))
     elif argv[:1] == ['build-ipk']:
         import argparse
