@@ -1,0 +1,12 @@
+--- a/dist/addons/patina/install.dos	2026-12-19 20:30:04
++++ b/dist/addons/patina/install.dos	2026-12-19 20:30:04
+@@ -113,6 +113,9 @@
+   If NOT EXISTS ENVARC:Patina/prefs
+     If NOT EXISTS ENVARC:Patina/bar.conf
+       If EXISTS UPTREAL:bin/sed
++        ; sed (ixemul) goes about 20000 bytes deep here: on the 16384-byte default it wrote below its stack,
++        ; into ixemul.library when that lay there (the reset loop after the old program quit)
++        Stack 262144
+         MakeDir >NIL: ENVARC:Patina ENV:Patina
+         Copy ENVARC:Amarchy ENVARC:Patina ALL CLONE QUIET
+         If WARN
