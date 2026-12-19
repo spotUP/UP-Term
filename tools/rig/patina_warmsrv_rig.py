@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """patina_warmsrv_rig.py -- the warm menu server picks up a replaced program (menusrv_core.c ms_binary_changed).
 
-Entry point: the Patina commodity's hotkey (Left Amiga + Space), typed as a user would; the drawn menu's warm
+Entry point: the Winner commodity's hotkey (Left Amiga + Space), typed as a user would; the drawn menu's warm
 server (patina-gui serve) is a process of its own. Proves, on the rig:
   * a first open starts the warm server; a second open with the file unchanged keeps the SAME server process
   * after the program file is replaced (ami.put gives it a new DateStamp, as upkg and `rig.py install` do), the next
     press opens the menu (cold, from the new file), the old server process is gone and a NEW server process runs
   * the open after that goes to the new server (ENV:PATINA_DRAWS rises) and the server process stays the same
-Self-checking. Rig up (UPTERM_RIG=<n> rig.py start --max), `make patina-gui patina-menu patina-index build/amiga/Patina`.
+Self-checking. Rig up (UPTERM_RIG=<n> rig.py start --max), `make patina-gui patina-menu patina-index build/amiga/Winner`.
 Run: UPTERM_RIG=<n> python3 tools/rig/patina_warmsrv_rig.py"""
 import os, re, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

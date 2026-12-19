@@ -6,7 +6,7 @@ palette` give the baseline; the OLD command sequence (set palette, set pens, ref
 palette is read (it must NOT move: the old build); then the real entry point, the theme pick (menu Style > Patina theme ->
 desk_dos_apply / gt_dos_apply_saved -> dopus_theme_send), runs with the fixed build and the live palette must carry the theme.
 A new lister is opened and patina-flat STATUS is read for the bevel half (measure only).
-Usage: UPTERM_RIG=94 python3 tools/rig/patina_dopus_rig.py   (needs build/amiga/Patina, patina-flat)"""
+Usage: UPTERM_RIG=94 python3 tools/rig/patina_dopus_rig.py   (needs build/amiga/Winner, patina-flat)"""
 import os, re, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ami, condev_rig as c
@@ -42,11 +42,11 @@ def main():
         ami.put(os.path.join(B, n), 'RAM:' + n)
         c.run('Protect RAM:%s +e' % n)
     c.run('MakeDir >NIL: ENV:Patina')
-    for m in re.finditer(r'Process\s+(\d+):.*RAM:Patina\b', c.run('Status')[1]):
+    for m in re.finditer(r'Process\s+(\d+):.*RAM:Winner\b', c.run('Status')[1]):
         c.run('Break %s C' % m.group(1))     # a leftover RAM: copy has no sibling menu programs
         time.sleep(3)
     if not g.patina_up():
-        c.run('Run >NIL: VTC:Patina')        # the kit drawer: Patina starts its menu/gui siblings from there
+        c.run('Run >NIL: VTC:Winner')        # the kit drawer: Winner starts its menu/gui siblings from there
         time.sleep(8)
     print('process Patina running:', g.patina_up())
     d.flat_stop()

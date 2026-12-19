@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""patina_osd_rig.py -- the Patina quick menu as an on-screen display (AM-OSD O6, one reachability test).
+"""patina_osd_rig.py -- the Winner quick menu as an on-screen display (AM-OSD O6, one reachability test).
 
-Entry point: the Patina commodity's hotkey (Left Amiga + Space), typed as a user would. The menu
+Entry point: the Winner commodity's hotkey (Left Amiga + Space), typed as a user would. The menu
 window it opens must be the OSD the plan states (thoughts/shared/plans/2026-10-23-patina-osd.md):
-  * titled "Patina", no gadgets at all (NOBORDER: no close, depth, drag or size gadget, no scroll bar)
+  * titled "Winner", no gadgets at all (NOBORDER: no close, depth, drag or size gadget, no scroll bar)
   * sized to the menu, mn_osd_size: root 24x7 cells (patina/menu_core.c, pinned by its host test); the width is
     cols * cell width, the height rows * cell height
   * centred on the front screen (centre within 1 cell)
@@ -23,7 +23,7 @@ LAMIGA, SPACE, ESC = 0x40, 0x40, 0x45
 BS = 0x41
 ROOT = ['Apps', 'Style', 'Window']   # the root level's labels: the groups of dist/keymap [menu] (menu_tree.c capitalises the id's first segment)
 COLS, ROWS = 24, 7          # mn_osd_size for the root node (menu_core.c; the host test pins the number)
-TITLE = 'Patina'
+TITLE = 'Winner'
 bad = 0
 
 
@@ -66,8 +66,8 @@ def menu_running():
 
 
 def commodity_running():
-    # the Patina commodity itself (not patina-menu): its command name ends in /Patina or is Patina
-    return any(l.rstrip().split('/')[-1].split(':')[-1] == 'Patina' for l in c.run('Status')[1].splitlines())
+    # the Winner commodity itself (not patina-menu): its command name ends in /Patina or is Patina
+    return any(l.rstrip().split('/')[-1].split(':')[-1] == 'Winner' for l in c.run('Status')[1].splitlines())
 
 
 def osd_text():
@@ -107,7 +107,7 @@ def open_menu():
 def main():
     # the commodity and patina-menu on the rig must be this build (stage_rig compares SHA-256 and puts them)
     stage_rig.report(stage_rig.stage_build(build='--no-build' not in sys.argv))
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     time.sleep(3)
     try:
         return run()
@@ -176,7 +176,7 @@ def run():
         check(wait_window(False, 30), 'a window taking the focus closed the menu (CLOSEINACTIVE)')
         time.sleep(2)
         check(not menu_running(), 'patina-menu exited after the focus loss')
-        check(commodity_running(), 'the Patina commodity is still running after the focus loss')
+        check(commodity_running(), 'the Winner commodity is still running after the focus loss')
     c.run('Delete >NIL: RAM:osd.#? QUIET')
     print('FAIL' if bad else 'PASS')
     return 1 if bad else 0

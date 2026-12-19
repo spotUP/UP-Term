@@ -51,7 +51,8 @@ int win_strut(const win_box *b, const win_screen *s);
  * window may use without covering the title bar or the Patina bar). Fills b's left, top, width and height only. */
 void win_usable(const win_screen *s, win_box *b);
 
-/* 1 when the title is one of Patina's own windows ("Patina": menu, viewer, panel; "Patina bar": the bar): never a
+/* 1 when the title is one of Winner's own windows ("Winner": menu, viewer, panel; "Winner bar": the bar) or the same two
+ * names with APP_NAME ("Patina" by default, the titles of up-patina 1.6 and older): never a
  * target of the win verbs, never tiled. */
 int win_is_patina(const char *title);
 

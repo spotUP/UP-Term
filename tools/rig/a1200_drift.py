@@ -149,8 +149,8 @@ def media_entries(dist=None):
 def main(argv):
     bdir = pathlib.Path(argv[argv.index("--build") + 1]) if "--build" in argv else ROOT / "build/amiga"
     files = {f.name: f for f in bdir.iterdir() if f.is_file()}
-    if "--build" not in argv:   # the Patina programs the kit ships come from the pinned Patina build (patina split S8-c)
-        files.update({n: paths.PATINA_BUILD / n for n in paths.PATINA_PROGRAMS if (paths.PATINA_BUILD / n).is_file()})
+    if "--build" not in argv:   # the Patina and Winner programs come from the pins' builds (patina split S8-c)
+        files.update({n: p for n, p in paths.PIN_PROGRAMS.items() if p.is_file()})
     names = list(files)
     install = (ROOT / "dist/install.dos").read_text(errors="replace")
     entries = install_map(install, names + list(DIST_SOURCES))

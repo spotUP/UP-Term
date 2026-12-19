@@ -36,7 +36,7 @@ USERMAP = 'ENV:up-term/keymap.user'
 SHIPPED = 'ENV:up-term/keymap'
 PROBE_LOG = 'RAM:lcmdprobe.log'
 BIN = paths.UPTERM_BIN
-NAMES = ('Patina', 'patina-menu', 'lcmdprobe')
+NAMES = ('Winner', 'patina-menu', 'lcmdprobe')
 
 # Raw key codes by key NAME on the Swedish keymap (letters and digits sit at the same place as on the USA map;
 # the row names minus, plus, comma and period are the keys that PRINT them (config/keymap.c keymap_set_layout): on the
@@ -156,7 +156,7 @@ def r_setup():
     c.run('Echo >%s "[bind]"' % USERMAP)
     for i, (chord, _, raw) in enumerate(table()):
         c.run('Echo >>%s "%s = run:C:Echo >T:amcl.%d hit"' % (USERMAP, chord, i))
-    c.run('Run >NIL: %s/Patina' % BIN)
+    c.run('Run >NIL: %s/Winner' % BIN)
     time.sleep(2)
     s = status()
     c.run('Run >NIL: %s/lcmdprobe' % BIN)
@@ -244,7 +244,7 @@ def r_window_drag():
     arexx('QUIT')
     time.sleep(2)
     control = _drag_delta(120, 40)
-    c.run('Run >NIL: %s/Patina' % BIN)      # back for the rows after this one
+    c.run('Run >NIL: %s/Winner' % BIN)      # back for the rows after this one
     time.sleep(3)
     return (with_cx is not None and with_cx == control and title not in (None, (0, 0)) and hits == 0,
             'body drag with Patina %r, without it %r; title-bar drag with Patina %r; commodity hits %+d'
@@ -327,7 +327,7 @@ def main():
     a = ap.parse_args()
     a.only = verdicts.parse_only(a.only, [n for n, _ in ROWS])
     OUT.mkdir(parents=True, exist_ok=True)
-    # the rows start VTC:Apps/bin/Patina and lcmdprobe: those files must be this build
+    # the rows start VTC:Apps/bin/Winner and lcmdprobe: those files must be this build
     stage_rig.report(stage_rig.stage_build(NAMES, build=not a.no_build))
     passed = total = 0
     for name, fn in ROWS:

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""patina_bar_rig.py -- the Patina bar and its agents panel (roadmap 2026-10-26-patina-roadmap.md phase 2, R2.4;
+"""patina_bar_rig.py -- the Winner bar and its agents panel (roadmap 2026-10-26-patina-roadmap.md phase 2, R2.4;
 OMARCHY-AI F2). Table driven and resumable like patina_rig.py: a verdict per row in <RIG>/patina/bar_<row>.verdict,
 --only <row>, --failed, --fresh.
 
 Sentinels: the commodity's STATUS reply carries bar (1 when the window is up), draws, panels and launches (raises counts the re-raises over foreign windows). A left
 click on the agents segment must raise panels by 1; a right click must raise launches by 1 and open a tab that
 runs the agent (a new `ps` task or a new UP-Term tab). The segment sits at the bottom right of the front screen.
-Rig window purpose text to pass: "Patina session: bar check".
+Rig window purpose text to pass: "Winner session: bar check".
 Needs the rig up (rig.py start --max --purpose ...), Patina and patina-gui in UP-Term:bin, an UP-Term window open.
 behind opens a CON: window over the bottom row: the bar stays behind it (BAR STATUS raises unchanged, the window's layer in front). two_rows: the bar window has no border.
 right_launch holds with another window active (the bar is not the active window); cold_panel restarts Patina.
@@ -132,12 +132,12 @@ def r_cold_panel():
     ar.start()
     seen = {t for t, _, _ in windows()}
     click(0)
-    cold = [b for t, b, _ in windows() if t == 'Patina' and t not in seen] or \
-           [b for t, b, _ in windows() if t == 'Patina']
+    cold = [b for t, b, _ in windows() if t == 'Winner' and t not in seen] or \
+           [b for t, b, _ in windows() if t == 'Winner']
     ami.key(0x45, 0)
     time.sleep(1)
     click(0)
-    warm = [b for t, b, _ in windows() if t == 'Patina']
+    warm = [b for t, b, _ in windows() if t == 'Winner']
     ami.key(0x45, 0)
     time.sleep(1)
     return bool(cold) and bool(warm) and cold[-1] == warm[-1], 'cold %r warm %r' % (cold, warm)
@@ -181,7 +181,7 @@ def r_behind():
     time.sleep(5)
     after = bar_status()
     order = front_order()
-    bar_i = [i for i, (t, _) in enumerate(order) if t == 'Patina bar']
+    bar_i = [i for i, (t, _) in enumerate(order) if t == 'Winner bar']
     win_i = [i for i, (t, _) in enumerate(order) if t == 'barcover' and i < (bar_i[0] if bar_i else 0)]
     ok = bool(bar_i) and bool(win_i) and before.get('raises') == after.get('raises')
     return ok, 'raises %r -> %r, bar at %r, window in front of it at %r of %r' % (
@@ -193,7 +193,7 @@ def r_two_rows():
     # title bar, a second row above the one painted), and its height is the screen font height + 2.
     with ami._conn() as conn:
         scr = ami._m().list_windows(conn)[0][0]
-    bar = [w for w in scr['windows'] if w['title'] == 'Patina bar']
+    bar = [w for w in scr['windows'] if w['title'] == 'Winner bar']
     if not bar:
         return False, 'no bar window'
     w = bar[0]
@@ -210,7 +210,7 @@ def sent(name):
 def bar_top():
     with ami._conn() as conn:
         scr = ami._m().list_windows(conn)[0][0]
-    bar = [w for w in scr['windows'] if w['title'] == 'Patina bar']
+    bar = [w for w in scr['windows'] if w['title'] == 'Winner bar']
     sc = scr.get('row_scale', 1)     # the listing is in screen-bitmap rows: Intuition's coordinates are scale times smaller
     if not bar:
         return None, 0
@@ -272,7 +272,7 @@ def root_ends():
         scr = ami._m().list_windows(conn)[0][0]
     sc = scr.get('row_scale', 1)
     return [(w['title'], (int(w['top']) + int(w['height'])) // sc) for w in scr['windows']
-            if w['title'] != 'Patina bar' and int(w['left']) == 0 and int(w['width']) >= int(scr['width'])]
+            if w['title'] != 'Winner bar' and int(w['left']) == 0 and int(w['width']) >= int(scr['width'])]
 
 
 def r_strut_desk():

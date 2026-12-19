@@ -85,14 +85,20 @@ def option_files(files, name):
     return out
 
 
-# Patina split (S9): up-patina's and Flat's (PFP-4) drawers live in the pinned Patina source tools/patina.rev names (make patina-src)
-PATINA_SRC = ROOT / 'build/patina' / dict(l.split(None, 1) for l in (ROOT / 'tools/patina.rev').read_text().splitlines()
-                                          if l.strip() and not l.startswith('#'))['commit'].strip() / 'src'
-PATINA_IDS = ('patina', 'flat')
+def pin_src(name):
+    """the source tree of the commit tools/<name>.rev names (make patina-src winner-src)"""
+    rev = dict(l.split(None, 1) for l in (ROOT / 'tools' / (name + '.rev')).read_text().splitlines()
+               if l.strip() and not l.startswith('#'))
+    return ROOT / 'build' / name / rev['commit'].strip() / 'src'
+
+
+# packages whose drawer and readme live in another repository: Flat's in Patina, up-winner's in Winner
+PATINA_SRC, WINNER_SRC = pin_src('patina'), pin_src('winner')
+PIN_SRC = {'flat': PATINA_SRC, 'winner': WINNER_SRC}
 
 
 def addon_dir(pkg_id):
-    return PATINA_SRC / 'dist/addons' / pkg_id if pkg_id in PATINA_IDS else ROOT / 'dist/addons' / pkg_id
+    return PIN_SRC.get(pkg_id, ROOT) / 'dist/addons' / pkg_id
 
 
 def source(rel):

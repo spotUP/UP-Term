@@ -1074,7 +1074,7 @@ ROOM_CASES = ()   # the default drawer is on the biggest disk (VTCX: on the rig)
 
 
 def patina_window():
-    return any(t == 'Patina' for t, _ in windows(ami.req(0x0D).decode('latin-1')))
+    return any(t == 'Winner' for t, _ in windows(ami.req(0x0D).decode('latin-1')))
 
 
 class DrawerAsks:
@@ -1093,28 +1093,28 @@ class DrawerAsks:
 
 def reboot_patina_check(ck, log, patina=True):
     """F1: after the install the rig is rebooted (once the Installer's writes are quiet); the startup block must
-    have started Patina: its ARexx port answers STATUS, and Left Amiga + Space opens its menu (an XCON: window
-    titled Patina)."""
+    have started Winner: its ARexx port answers STATUS, and Left Amiga + Space opens its menu (an XCON: window
+    titled Winner)."""
     import tabstate
     time.sleep(10)   # the Installer's last writes and the volume's flush, never a reset mid-write
     rig_reboot()    # DH0: kept: a stop + start clones it anew from the master and the install is gone
     ir._shown = None
     time.sleep(5)
-    if not patina:   # the pure base kit has no Patina (up-patina add-on since a60c6561): reboot only, no Patina checks
-        print('[SKIP] reboot Patina checks: up-patina is not staged in this case')
+    if not patina:   # the pure base kit has no Winner (the up-winner add-on): reboot only, no Winner checks
+        print('[SKIP] reboot Winner checks: up-winner is not staged in this case')
         ir.stock_libs()
         return
     m = ami._m()
     try:
         with ami._conn() as conn:
-            st = m.arexx(conn, 'PATINA', 'STATUS')[2].strip()
+            st = m.arexx(conn, 'WINNER', 'STATUS')[2].strip()
     except m.WasabiError:
         st = ''
-    ck(bool(st), 'after the reboot: the PATINA ARexx port answers STATUS', st or 'no port')
+    ck(bool(st), 'after the reboot: the WINNER ARexx port answers STATUS', st or 'no port')
     print('patina STATUS after reboot: %s' % st)
     tabstate.open_host('f1host')
     # over the f1host terminal Left Amiga + Space opens patina-menu in the terminal while menu-in-terminal = text
-    # (the default); the drawn menu, titled Patina, needs graphical (FRESH-ALL-AFTER-END 32, as patina_window_rig)
+    # (the default); the drawn menu, titled Winner, needs graphical (FRESH-ALL-AFTER-END 32, as patina_window_rig)
     saved = amw.drawn_menu_prefs()
     try:
         ami.key(0x40, 0x40)   # Left Amiga + Space
@@ -1122,7 +1122,7 @@ def reboot_patina_check(ck, log, patina=True):
         while time.time() - t0 < 20 and not patina_window():
             time.sleep(0.5)
         up = patina_window()
-        ck(up, 'after the reboot: Left Amiga + Space opens the Patina menu window', 'no window titled Patina in 20 s')
+        ck(up, 'after the reboot: Left Amiga + Space opens the Winner menu window', 'no window titled Winner in 20 s')
         print('menu window after reboot: %s' % up)
         if not up:   # patina_window reads the front screen only: say where every window is
             with ami._conn() as conn:
@@ -1318,7 +1318,7 @@ def run_base_case(case):
         # AmiSSL: drawer (assigned by it when none existed) must hold the libraries it copied
         for f in ('AmiSSL:Libs/amisslmaster.library', 'AmiSSL:Libs/AmiSSL/amissl_v362.library', 'AmiSSL:Certs'):
             ck(ir.run('List >NIL: %s' % f)[0] == 0, 'install-amissl.dos put %s there' % f)
-        reboot_patina_check(ck, log, 'patina' in case_packages(case)[0])
+        reboot_patina_check(ck, log, 'winner' in case_packages(case)[0])
         if KEEP_INSTALLED:
             ir.require_upterm_assign(ir.run, 'at the end of fresh-all (kit kept)')
             print('installer_rig fresh-all: INSTALLER_KEEP set, the kit stays installed (no Uninstall, no fixture restore)')

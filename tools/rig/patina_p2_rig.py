@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """patina_p2_rig.py -- reachability of Patina P2 (plan 2026-10-29-patina-p2-status-bar.md, R2.16). Rig purpose text:
 "Patina s24: P2 tick and BAR STATUS rig check". Needs the rig up (UPTERM_RIG=<n> rig.py start --max --purpose ...);
-this script never starts or stops a rig. Entry point: the ARexx port PATINA of the running commodity (the same
+this script never starts or stops a rig. Entry point: the ARexx port WINNER of the running commodity (the same
 rexx_cmd dispatch a script or menu row reaches). Helpers are patina_tile_rig's (send, wait_for, bar_box, stage).
 
 Steps, in order (each prints "[OK] <step>: ..." or "[FAIL] <step>: <detail>"); later P2 rows add steps here:
   start        Patina restarted; STATUS answers, ends with ticks=N, fits the 160 byte reply (no cut key)
   tick_rises   R2.3a/R2.9: ticks= rises by 2 to 4 in 3 s (the 1 s commodity tick runs)
-  bar_status   BAR STATUS answers "bar=1 draws=N panels=N launches=N raises=N ticks=N", draws >= 1, a window "Patina bar"
-  bar_off      BAR OFF: bar=0, no window "Patina bar", ticks still rising (the tick outlives the bar)
+  bar_status   BAR STATUS answers "bar=1 draws=N panels=N launches=N raises=N ticks=N", draws >= 1, a window "Winner bar"
+  bar_off      BAR OFF: bar=0, no window "Winner bar", ticks still rising (the tick outlives the bar)
   bar_on       BAR ON: bar=1, the window is back, ticks still rising
   status_keys  STATUS no longer carries draws= panels= launches= raises= (they moved to BAR STATUS)
   clock        R2.6: BAR TEXT segment 2 reads like "Wed 15:25"; a real left click flips it to "Wed 29 Oct 2026", another back
@@ -20,7 +20,7 @@ Steps, in order (each prints "[OK] <step>: ..." or "[FAIL] <step>: <detail>"); l
                left click on it keeps the bar alive and the entry listed
   system       R2.12a: a real left click on segment 4 raises BAR STATUS panels= by 1; Escape closes the menu
   bar_hold     W43: BAR OFF then BAR ON during the 30 s Workbench-mode hold open no window; the bar opens when the hold ends
-  bar_conf     R2.13a/R2.13c: ENV:Patina/bar.conf with "start off" and Patina restarted gives BAR STATUS bar=0 and no window;
+  bar_conf     R2.13a/R2.13c: ENV:Winner/bar.conf with "start off" and Patina restarted gives BAR STATUS bar=0 and no window;
                a real Super+B (ami.key, LAmiga + B) makes bar=1 and opens the window; the test file is removed and Patina restarted
   tray         R2.12: bar.conf `segment ram off`, `right system tray cpu` and `run Mark <cmd>`: segment 3 gone, x order 4 < 300 < 5,
                segment 300 reads Mark, a real left click on it runs the command (sentinel file made only after the click)
@@ -47,7 +47,7 @@ def kv(text):
 
 
 def status():
-    rc, res = t.send('PATINA', 'STATUS', timeout=5)
+    rc, res = t.send('WINNER', 'STATUS', timeout=5)
     return rc, res
 
 
@@ -65,10 +65,10 @@ def rises(secs=3):
 
 def s_start():
     t.send('AMTILE', 'QUIT')
-    t.send('PATINA', 'QUIT')
+    t.send('WINNER', 'QUIT')
     time.sleep(1.5)
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-    ok = t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+    ok = t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
     rc, res = status()
     return bool(ok) and rc == 0 and res.endswith(tuple('0123456789')) and 'ticks=' in res, 'len %d: %r' % (len(res), res)
 
@@ -79,14 +79,14 @@ def s_tick_rises():
 
 
 def s_bar_status():
-    rc, res = t.send('PATINA', 'BAR STATUS', timeout=5)
+    rc, res = t.send('WINNER', 'BAR STATUS', timeout=5)
     d = kv(res)
     ok = rc == 0 and list(d) == KEYS_BAR and d['bar'] == 1 and d['draws'] >= 1 and t.bar_box() is not None
     return ok, 'rc %r len %d: %r, bar window %r' % (rc, len(res), res, t.bar_box())
 
 
 def s_bar_off():
-    rc, res = t.send('PATINA', 'BAR OFF', timeout=5)
+    rc, res = t.send('WINNER', 'BAR OFF', timeout=5)
     d = kv(res)
     _, srs = status()
     t0, t1, rising = rises()
@@ -96,7 +96,7 @@ def s_bar_off():
 
 
 def s_bar_on():
-    rc, res = t.send('PATINA', 'BAR ON', timeout=5)
+    rc, res = t.send('WINNER', 'BAR ON', timeout=5)
     d = kv(res)
     t0, t1, rising = rises()
     back = t.wait_for(lambda: t.bar_box() is not None, 3)
@@ -113,7 +113,7 @@ def s_status_keys():
 
 def segs():
     """BAR TEXT -> {id: (x, w, accent, text)}."""
-    rc, res = t.send('PATINA', 'BAR TEXT', timeout=5)
+    rc, res = t.send('WINNER', 'BAR TEXT', timeout=5)
     out = {}
     for m in re.finditer(r'(\d+)@(\d+)\+(\d+)(\*?)=([^|]*)', res if rc == 0 else ''):
         out[int(m.group(1))] = (int(m.group(2)), int(m.group(3)), bool(m.group(4)), m.group(5))
@@ -207,7 +207,7 @@ def s_network():
     a = seg_text(6)
     time.sleep(6)
     b = seg_text(6)
-    net = kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('net')
+    net = kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('net')
     return a == b == 'Network emulated' and net == 1, 'network %r then %r, BAR STATUS net=%r (1 = emulated)' % (a, b, net)
 
 
@@ -217,14 +217,14 @@ def s_screens():
     ok = bool(sc) and len(marks) == 1
     if ok:
         click_seg(min(sc))
-        ok = bool(t.send('PATINA', 'BAR STATUS', timeout=5)[0] == 0) and any(200 <= i < 210 for i in segs())
+        ok = bool(t.send('WINNER', 'BAR STATUS', timeout=5)[0] == 0) and any(200 <= i < 210 for i in segs())
     return ok, 'entries %r, marked %r' % ({i: v[3] for i, v in sc.items()}, marks)
 
 
 def s_system():
-    before = kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('panels', 0)
+    before = kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('panels', 0)
     click_seg(4)
-    after = kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('panels', 0)
+    after = kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('panels', 0)
     import ami
     ami.key(0x45, 0)
     time.sleep(1)
@@ -239,20 +239,20 @@ def s_bar_hold():
     w, _ = b.screen_size()
     other = 'rtg' if w <= 640 else 'aga16'
     t.send('AMTILE', 'QUIT')
-    t.send('PATINA', 'QUIT')
+    t.send('WINNER', 'QUIT')
     time.sleep(1.5)
     c.run('Copy ENV:Sys/screenmode.prefs RAM:smsave.prefs')
     c.run('Copy VTC:screenmode.%s.prefs ENV:Sys/screenmode.prefs' % other)
     try:
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-        up = t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+        up = t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
         t0 = time.time()
     finally:
         c.run('Copy RAM:smsave.prefs ENV:Sys/screenmode.prefs')
-    rc1, r1 = t.send('PATINA', 'BAR OFF', timeout=5)
+    rc1, r1 = t.send('WINNER', 'BAR OFF', timeout=5)
     time.sleep(3)
     held1 = t.bar_box() is None
-    rc2, r2 = t.send('PATINA', 'BAR ON', timeout=5)
+    rc2, r2 = t.send('WINNER', 'BAR ON', timeout=5)
     time.sleep(3)
     held2 = t.bar_box() is None
     opened = t.wait_for(lambda: t.bar_box() is not None, 40)
@@ -270,34 +270,34 @@ def s_bar_conf():
     """bar.conf `start off` is read at start (R2.13a); Super+B (keymap row bar:toggle, R2.13c) flips the bar through the real keyboard path"""
     import ami
     t.send('AMTILE', 'QUIT')
-    t.send('PATINA', 'QUIT')
+    t.send('WINNER', 'QUIT')
     time.sleep(1.5)
-    c.run('MakeDir >NIL: ENV:Patina')
-    c.run('Echo "start off" >ENV:Patina/bar.conf')
+    c.run('MakeDir >NIL: ENV:Winner')
+    c.run('Echo "start off" >ENV:Winner/bar.conf')
     try:
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-        up = t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+        up = t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
         time.sleep(3)
-        d0 = kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1])
+        d0 = kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1])
         none0 = t.bar_box() is None
         ami.key(RAW_B, SUPER)
-        on = t.wait_for(lambda: kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('bar') == 1, 5)
+        on = t.wait_for(lambda: kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('bar') == 1, 5)
         win = t.wait_for(lambda: t.bar_box() is not None, 5)
         ami.key(RAW_B, SUPER)
-        off = t.wait_for(lambda: kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('bar') == 0, 5)
+        off = t.wait_for(lambda: kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('bar') == 0, 5)
     finally:
-        c.run('Delete >NIL: ENV:Patina/bar.conf')
-        t.send('PATINA', 'QUIT')
+        c.run('Delete >NIL: ENV:Winner/bar.conf')
+        t.send('WINNER', 'QUIT')
         time.sleep(1.5)
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-        t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+        t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
     ok = bool(up) and d0.get('bar') == 0 and none0 and bool(on) and bool(win) and bool(off)
     return ok, 'start off: bar=%r no window %s; Super+B -> bar=1 %s window %s; Super+B -> bar=0 %s' % (
         d0.get('bar'), none0, bool(on), bool(win), bool(off))
 
 
 def pens():
-    rc, res = t.send('PATINA', 'BAR PENS', timeout=5)
+    rc, res = t.send('WINNER', 'BAR PENS', timeout=5)
     d = dict(re.findall(r'(\w+)=(\S+)', res))
     return rc, res, d
 
@@ -317,16 +317,16 @@ def s_recolour():
             c.run('Echo "background = *"#%s*"" >%s/%s.theme' % (bg, drawer, n))
             c.run('Echo "foreground = *"#%s*"" >>%s/%s.theme' % (fg, drawer, n))
         if t.bar_box() is None:
-            t.send('PATINA', 'BAR ON', timeout=5)
+            t.send('WINNER', 'BAR ON', timeout=5)
         rc0, r0, d0 = pens()
-        draws0 = kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('draws', 0)
+        draws0 = kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('draws', 0)
         n0 = int(d0.get('recolours', -1))
         for i, (n, bg, fg) in enumerate(names):
             c.run('MakeDir >NIL: ENV:Patina')
             c.run('Echo "patina-gui-theme = %s" >%s' % (n, prefs))
             got = t.wait_for(lambda: pens()[2].get('theme') == n, 6)
             rc, r, d = pens()
-            draws = kv(t.send('PATINA', 'BAR STATUS', timeout=5)[1]).get('draws', 0)
+            draws = kv(t.send('WINNER', 'BAR STATUS', timeout=5)[1]).get('draws', 0)
             seen.append((n, bool(got), d.get('bg'), bg, d.get('text'), fg, d.get('recolours'), draws))
             if not (got and d.get('bg') == bg and d.get('text') == fg and int(d.get('recolours', -1)) == n0 + i + 1 and draws > draws0):
                 return False, 'switch to %s: %r (before %r, draws0 %r)' % (n, r, r0, draws0)
@@ -345,16 +345,16 @@ def s_tray():
     `run Mark ...` makes tray segment 300 labelled Mark, and a real left click on it runs the row's command line through proclaunch (the
     command copies bar.conf to RAM:p2tray.flag: the sentinel exists only after the click)"""
     t.send('AMTILE', 'QUIT')
-    t.send('PATINA', 'QUIT')
+    t.send('WINNER', 'QUIT')
     time.sleep(1.5)
     c.run('MakeDir >NIL: ENV:Patina')
     c.run('Delete >NIL: RAM:p2tray.flag')
-    c.run('Echo "segment ram off" >ENV:Patina/bar.conf')
-    c.run('Echo "right system tray cpu" >>ENV:Patina/bar.conf')
-    c.run('Echo "run Mark C:Copy ENV:Patina/bar.conf RAM:p2tray.flag" >>ENV:Patina/bar.conf')
+    c.run('Echo "segment ram off" >ENV:Winner/bar.conf')
+    c.run('Echo "right system tray cpu" >>ENV:Winner/bar.conf')
+    c.run('Echo "run Mark C:Copy ENV:Winner/bar.conf RAM:p2tray.flag" >>ENV:Winner/bar.conf')
     try:
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-        t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+        t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
         t.wait_for(lambda: 4 in segs(), 8)
         sg = segs()
         before = c.run('Type RAM:p2tray.flag')[0] == 0
@@ -365,12 +365,12 @@ def s_tray():
             click_seg(300)
         made = t.wait_for(lambda: c.run('Type RAM:p2tray.flag')[0] == 0, 8)
     finally:
-        c.run('Delete >NIL: ENV:Patina/bar.conf')
+        c.run('Delete >NIL: ENV:Winner/bar.conf')
         c.run('Delete >NIL: RAM:p2tray.flag')
-        t.send('PATINA', 'QUIT')
+        t.send('WINNER', 'QUIT')
         time.sleep(1.5)
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-        t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+        t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
     ok = order and hidden and label == 'Mark' and not before and bool(made)
     return ok, 'x4<x300<x5 %s (%r); ram segment gone %s; label %r; sentinel before click %s, after click %s' % (
         order, {k: v[0] for k, v in sg.items() if k in (4, 300, 5)}, hidden, label, before, bool(made))
@@ -416,18 +416,18 @@ def s_agenttab():
         c.run('Echo "[bind]" >ENV:up-term/keymap.user')
         for k, (n, _, _) in zip(('f9', 'f10'), themes):
             c.run('Echo "super+shift+%s = gtheme:%s" >>ENV:up-term/keymap.user' % (k, n))
-        t.send('PATINA', 'RELOAD', timeout=5)
-        rows1 = kv(t.send('PATINA', 'STATUS', timeout=5)[1]).get('rows', 0)
+        t.send('WINNER', 'RELOAD', timeout=5)
+        rows1 = kv(t.send('WINNER', 'STATUS', timeout=5)[1]).get('rows', 0)
         rows0 = rows1 - 2     # the two overlay rows are the last two installed rows
         c.run('Delete >NIL: ENV:up-term/keymap.user')
-        t.send('PATINA', 'RELOAD', timeout=5)
-        base = kv(t.send('PATINA', 'STATUS', timeout=5)[1]).get('rows', 0)
+        t.send('WINNER', 'RELOAD', timeout=5)
+        base = kv(t.send('WINNER', 'STATUS', timeout=5)[1]).get('rows', 0)
         if base != rows0:
             return False, 'keymap.user rows not loaded: rows with overlay %r, without %r' % (rows1, base)
         c.run('Echo "[bind]" >ENV:up-term/keymap.user')
         for k, (n, _, _) in zip(('f9', 'f10'), themes):
             c.run('Echo "super+shift+%s = gtheme:%s" >>ENV:up-term/keymap.user' % (k, n))
-        t.send('PATINA', 'RELOAD', timeout=5)
+        t.send('WINNER', 'RELOAD', timeout=5)
         win = t.open_win()
         if not win:
             return False, 'no UP-Term window opened'
@@ -440,7 +440,7 @@ def s_agenttab():
         old = None
         for i, (n, bg, fg) in enumerate(themes):
             c.run('Delete >NIL: ENV:up-term/theme-active')
-            rc = t.send('PATINA', 'RUN %d' % (rows0 + i), timeout=10)[0]
+            rc = t.send('WINNER', 'RUN %d' % (rows0 + i), timeout=10)[0]
             made = t.wait_for(lambda: 'profile %s' % n in c.run('Type ENV:up-term/theme-active')[1], 8)
             time.sleep(4)
             hc = tabpix()
@@ -488,7 +488,7 @@ def s_agenttab():
         c.run('Delete >NIL: ENV:up-term/keymap.user')
         if had_user:
             c.run('Copy >NIL: T:p2user.bak ENV:up-term/keymap.user')
-        t.send('PATINA', 'RELOAD', timeout=5)
+        t.send('WINNER', 'RELOAD', timeout=5)
     return True, 'rows %d->%d; ' % (rows0, rows1) + '; '.join(
         ('%s: rc %s sentinel %s claude-bg %s shell-bg %s claude-old %s shell-old %s' % x if len(x) > 2 else 'new window dominant %s' % x[1]) for x in seen)
 
@@ -554,7 +554,7 @@ def s_themeboot():
     title = 'p2boot'
     try:
         t.send('AMTILE', 'QUIT')
-        t.send('PATINA', 'QUIT')
+        t.send('WINNER', 'QUIT')
         time.sleep(1.5)
         c.run('Delete >NIL: ENV:up-term/theme-active')
         gone = c.run('Type ENV:up-term/theme-active')[0] != 0
@@ -564,8 +564,8 @@ def s_themeboot():
         if not ctl or ctl[0][0] == nearest_pen(bg):
             return False, 'control window without the boot file already has the expected colour %s: pick another theme (%r)' % (nearest_pen(bg), ctl)
         c.run('Echo "patina-gui-theme = %s" >%s' % (name, prefs))
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-        t.wait_for(lambda: t.send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+        t.wait_for(lambda: t.send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
         made = t.wait_for(lambda: 'profile %s' % name in c.run('Type ENV:up-term/theme-active')[1], 8)
         if not (gone and made):
             return False, 'file deleted before start %s, holds [profile %s] after start %s' % (gone, name, bool(made))
@@ -678,7 +678,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     verdict = OUT / 'verdict.json'
     done = json.loads(verdict.read_text()) if a.only and verdict.exists() else {}
-    stage_rig.report(stage_rig.stage_build(names=('Patina', 'patina-gui'), build=not a.no_build))
+    stage_rig.report(stage_rig.stage_build(names=('Winner', 'patina-gui'), build=not a.no_build))
     fails = 0
     for name, fn in STEPS:
         if a.only and name not in a.only:

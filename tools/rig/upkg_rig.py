@@ -539,7 +539,7 @@ def free_check(vol, need_bytes, what, note=print):
 
 def base_processes(status):
     """Process numbers in `Status` output whose program is loaded from a UP-Term drawer's bin (the image's User-Startup runs
-    UP-Term:bin/Patina, which starts patina-gui and patina-menu). A running program holds a lock on the bin drawer:
+    UP-Term:bin/Winner, which starts patina-gui and patina-menu). A running program holds a lock on the bin drawer:
     "bin Not Deleted: object is in use" on the base's Delete (2026-10-29)."""
     found = []
     for l in status.splitlines():

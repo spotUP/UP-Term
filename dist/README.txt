@@ -739,22 +739,23 @@ VIEWING FILES (hl, mdv)
   when TERM does not (a ROM CON: window: Latin-1, lines and boxes drawn
   with + - |). hl --help and mdv --help list the options; Ctrl-C stops hl.
 
-PATINA
-  Patina is the optional up-patina add-on: the base Install offers it (default
-  yes), Uninstall removes it, and it needs base 1.2. Without it the Patina
+WINNER
+  Winner, the window manager, is the optional up-winner add-on (up to 1.6 it was
+  called Patina, up-patina): the base Install offers it (default yes),
+  Uninstall removes it, and it needs up-flat and base 1.2. Without it the Winner
   programs and keys below are absent.
-  Patina is a small commodity that gives the whole machine Super-key
+  Winner is a small commodity that gives the whole machine Super-key
   shortcuts, the way a tiling desktop does. Super is the Left Amiga key. It
-  runs from boot (an icon in SYS:WBStartup starts UP-Term:bin/Patina), so
+  runs from boot (an icon in SYS:WBStartup starts UP-Term:bin/Winner), so
   the keys work with no UP-Term window open: Left Amiga + T opens a window,
   Left Amiga + Space shows the quick menu, Left Amiga + K lists every key.
   Inside an UP-Term window the window itself answers first (Left Amiga + T is
-  a new tab there); everywhere else Patina does. Only the keys listed below
+  a new tab there); everywhere else Winner does. Only the keys listed below
   are taken; every other Left Amiga key reaches the program as before, and
   Left Amiga + M, Left Amiga + N, Left Amiga + the mouse and the two-Amiga
   reset keys are never touched.
   Notices: amnotify TITLE [BODY] [SECONDS n] [BODYFILE file] (also amnotify
-  -t 3 Done "build ok") shows a short message from Patina, SECONDS 0 keeps it
+  -t 3 Done "build ok") shows a short message from Winner, SECONDS 0 keeps it
   until dismissed. Left Amiga + Esc opens the System menu; Safe to switch off
   there runs UP-Term:S/safe-off, which flushes every disk (Reboot DRYRUN) and
   then says "Safe to switch off" or "Not all disks answered".
@@ -765,8 +766,8 @@ PATINA
   Left Amiga + K                     Key bindings
   Left Amiga + H                     Help
   Left Amiga + Shift + H             Tutorial
-  Left Amiga + Shift + /             Patina Help
-  Left Amiga + Ctrl + Shift + Q      Quit Patina
+  Left Amiga + Shift + /             Winner Help
+  Left Amiga + Ctrl + Shift + Q      Quit Winner
   Left Amiga + T                     New tab
   Left Amiga + W                     Close tab
   Left Amiga + Backspace             Close tab
@@ -863,7 +864,7 @@ PATINA
   Left Amiga + B                     Status bar
   [end keys]
   The quick menu (Left Amiga + Space) is a short list you filter by typing;
-  (Patina menus and the key viewer need the up-patina add-on.)
+  (Winner menus and the key viewer need the up-winner add-on.)
   Left Amiga + K is the key viewer. Two programs draw them. patina-gui is
   the drawn menu: its own borderless window with an icon in front of each row.
   patina-menu is the text menu in a console window. The setting
@@ -893,26 +894,26 @@ PATINA
   every Install: an older copy that differs is first saved as keymap.bak, so
   edits there do not survive an upgrade) or put your own rows in ENVARC:up-term/keymap.user: a row there
   replaces the row for the same key, and  super+t = none  unbinds one.
-  Patina watches the ENV: copies, not the ENVARC: ones, so an edit in
-  ENVARC: applies after you copy it to ENV: (Patina picks that up at once):
+  Winner watches the ENV: copies, not the ENVARC: ones, so an edit in
+  ENVARC: applies after you copy it to ENV: (Winner picks that up at once):
     Copy ENVARC:up-term/keymap.user ENV:up-term/keymap.user
-  or after a reboot. To make Patina and every window read the files again
+  or after a reboot. To make Winner and every window read the files again
   without a copy, send it the command:
-    rx "address PATINA RELOAD"
-  ARexx port PATINA: STATUS (hits, rows, enabled, active), RELOAD, RUN n
+    rx "address WINNER RELOAD"
+  ARexx port WINNER: STATUS (hits, rows, enabled, active), RELOAD, RUN n
   (do row n of the table), SHOW (the key viewer) and QUIT.
-  Switch it off for a while in Exchange (the commodity PATINA, Disable), or
-  stop it with  rx "address PATINA QUIT" . Uninstall takes the startup block
-  out. man patina has the file format.
+  Switch it off for a while in Exchange (the commodity WINNER, Disable), or
+  stop it with  rx "address WINNER QUIT" . Uninstall takes the startup block
+  out. man winner has the file format.
 
   Status bar: a thin bar along the top of the front screen (Left Amiga + B
-  switches it on and off; ARexx  address PATINA BAR ON|OFF|TOGGLE|STATUS ).
+  switches it on and off; ARexx  address WINNER BAR ON|OFF|TOGGLE|STATUS ).
   It shows the screens, the clock, CPU, RAM, the network, Agents, System
-  and your own tray entries. Its settings are in ENVARC:Patina/bar.conf
-  (ENV:Patina/bar.conf is read first): start on|off, clock, clockalt, the
+  and your own tray entries. Its settings are in ENVARC:Winner/bar.conf
+  (ENV:Winner/bar.conf is read first): start on|off, clock, clockalt, the
   order of each group, segment NAME on|off and run LABEL COMMAND rows. Install
   lays down a commented default only when you have no bar.conf, and Uninstall
-  keeps yours. man patina lists every key and what the bar drops on a narrow
+  keeps yours. man winner lists every key and what the bar drops on a narrow
   screen.
 
   Job view (the Install group): a keymap row can start with  job:  instead
@@ -938,7 +939,7 @@ PATINA
   answers". A last output line that has not ended with a newline shows once
   it ends. A job: row bound to a hotkey runs like a run: row.
 
-  Packages (a top-level group of the menu): every add-on Patina can install,
+  Packages (a top-level group of the menu): every add-on Winner can install,
   from upkg and from upkg's UHC repo together, in one list. Rows:
     Browse        every package, one sub-group per section, sorted by name
     Search        type a word; lists the packages whose name or description
@@ -955,13 +956,13 @@ PATINA
   installed one. Remove asks first: "Remove <name>", No then Yes. Install,
   Remove, Upgrade and Upgrade all run in the job view, so no terminal or
   console window opens for package work. upkg is the only back end: a UHC
-  package installs as  upkg install uhc:<name> , and Patina has no UHC
+  package installs as  upkg install uhc:<name> , and Winner has no UHC
   code of its own. The list loads once per boot, on the first open of
   Packages, then again after each install, remove, upgrade or Refresh. When
   upkg is missing or fails, the group shows one row with the reason.
 
   Directory Opus (the DOpus group of the menu): if Directory Opus 5 is
-  running, Patina drives it. Left Amiga + Shift + D opens a lister, Left
+  running, Winner drives it. Left Amiga + Shift + D opens a lister, Left
   Amiga + Shift + O opens a lister at the current folder, and Left Amiga + D
   brings Directory Opus to the front. The DOpus group also sends it to the
   back, goes to the parent folder, refreshes the lister, shows the devices,
@@ -994,7 +995,7 @@ PATINA
   Window, Screens and Workbench groups: rows of the form  win:<verb>  act on
   windows of any program. Verbs: cycle, front, back, zip, fullwidth,
   fullscreen, save, restore, move, size, focus, closedrawers, screen, title.
-  When you open the menu, Patina records a target ticket: the window under
+  When you open the menu, Winner records a target ticket: the window under
   the pointer and its box. A win: row run from the menu uses the ticket only
   if that window is still listed and its box is unchanged; otherwise the verb
   fails with a screen flash (DisplayBeep). A win: hotkey reads the active
@@ -1010,9 +1011,9 @@ PATINA
   Tool with a program beside it makes an app; a project icon whose default
   tool is WHDLoad makes a game, listed under Games. The system
   drawers Devs, Libs, L, Fonts, Locale, Env, T and Trashcan are skipped, and
-  so is Prefs/Env-Archive. The result is the cache ENVARC:Patina/apps,
+  so is Prefs/Env-Archive. The result is the cache ENVARC:Winner/apps,
   written to a temporary file and renamed, so a scan cut short never leaves
-  a broken cache. Patina only reads the cache; it never scans itself.
+  a broken cache. Winner only reads the cache; it never scans itself.
   The scan runs in the background at every boot (the icon
   SYS:WBStartup/patina-index, taken out by Uninstall) and on demand with the Rescan apps row. The
   scan runs in the background and the menu stays open: its first row shows
@@ -1023,7 +1024,7 @@ PATINA
   both. When a menu row has the same label as an indexed app, the menu row
   wins and the index row is left out. An indexed row starts like a
   double-click in Workbench (OpenWorkbenchObject); if Workbench cannot
-  start it, Patina starts it through WBStartup itself, never through a
+  start it, Winner starts it through WBStartup itself, never through a
   shell. To keep drawers out of the scan, list path prefixes, comma
   separated, in ENVARC:up-term/up-term (before the first section):
     patina-index-skip = Work:Old,DH1:Backup
@@ -1293,8 +1294,8 @@ ADD-ONS
                     installed first, a network connection and LhA.
     up-flat.lha     Flat: the flat Workbench look (window frames, gadgets,
                     icon sets and colour themes). Stands alone. Offered by
-                    Install (default yes), before up-patina, which needs it.
-    up-patina.lha   Patina: the Left Amiga menu and keys, the app index,
+                    Install (default yes), before up-winner, which needs it.
+    up-winner.lha   Winner: the Left Amiga menu and keys, the app index,
                     the notifier and AmTile. Offered by Install (default
                     yes); needs this one and up-flat installed first.
   Git, Perl and Vim are packages for upkg, not archives: they were in this

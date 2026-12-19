@@ -239,6 +239,8 @@ static void strut_and_ours(void)
     }
     CHECK(win_is_patina("Patina"));
     CHECK(win_is_patina("Patina bar"));
+    CHECK(win_is_patina("Winner"));
+    CHECK(win_is_patina("Winner bar"));
     CHECK(!win_is_patina("Patina bar2"));
     CHECK(!win_is_patina("Shell"));
     CHECK(!win_is_patina(0));

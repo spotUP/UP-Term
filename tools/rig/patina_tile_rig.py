@@ -3,24 +3,24 @@
 Phase 4). Rig purpose text: "Patina s17: autotile reachability". Needs the rig up (UPTERM_RIG=<n> rig.py start --max
 --purpose ...); this script never starts or stops a rig.
 
-Entry point: the Patina menu row "Tile windows" (keymap row whose action runs `UP-Term:bin/AmTile TOGGLE`), fired
-through port PATINA as `RUN <row index>` (the same dispatch a menu pick or hotkey reaches: patina.c rexx_cmd ->
+Entry point: the Winner menu row "Tile windows" (keymap row whose action runs `UP-Term:bin/AmTile TOGGLE`), fired
+through port WINNER as `RUN <row index>` (the same dispatch a menu pick or hotkey reaches: winner.c rexx_cmd ->
 do_row). Sentinel: AMTILE STATUS "on|off <tiled> <retiles>"; the retile count rises each time boxes are applied.
-Expected boxes: tools/rig/patina_tile_boxes.c, built for the host from patina/tile_core.c + win_core.c (the same
+Expected boxes: tools/rig/patina_tile_boxes.c, built for the host from winner/tile_core.c + win_core.c (the same
 code the commodity runs); the formula is not repeated here.
 
 Steps, in order (each prints "[OK] <step>: ..." or "[FAIL] <step>: <expected> vs <got>"):
-  start          Patina running, AmTile stopped, ENV:Patina/tile "off", two UP-Term windows open
+  start          Winner running, AmTile stopped, ENV:Winner/tile "off", two UP-Term windows open
   row_on         the "Tile windows" row turns tiling on (STATUS "on 2 n", n >= 1)
   boxes2         the two windows sit on the n = 2 tile_core boxes
   second_on      `AmTile ON` while running forwards, rc 0, still one instance
-  env_on         ENV:Patina/tile reads "on"
+  env_on         ENV:Winner/tile reads "on"
   third          a third window opens: within 1 s it is the master, the others stack; retile count grows
   close_one      one window closed: the remaining two sit on the n = 2 boxes
   midapply       a window closed right after it opened: AmTile still answers STATUS
-  off            the row (TOGGLE) turns tiling off, ENV:Patina/tile reads "off"
+  off            the row (TOGGLE) turns tiling off, ENV:Winner/tile reads "off"
   fourth_free    a fourth window opened while off is not moved
-  restart        ENV "on", Patina restarted: port AMTILE is there again
+  restart        ENV "on", Winner restarted: port AMTILE is there again
 Layout steps (plan 2026-10-28-amtile-layout.md, Phase 5; STATUS "<on|off> <tiled> <retiles> <layout> <nmaster> <ratio>"):
   layout_default no tile-* prefs keys: STATUS dwindle 1 55
   layout_row     the dist/keymap row `AmTile LAYOUT NEXT` via RUN <n> (THE reachability test: layout changes, retiles up, boxes)
@@ -31,6 +31,7 @@ P3 key step (commit 772d70fc, dist/keymap window rows; run after the layout step
   p3_keys        real keyboard input: Super+Right changes the active window (master -> stack),
                  Super+Ctrl+Shift+Down snaps the active window to the bottom half (box + floats +1), Super+Ctrl+Shift+T flips float (floats -1), Super+Ctrl+Shift+L
                  raises the SWAP counter (master-stack, master active). Never a Super+Alt chord (mouse emulation).
+The Winner and AmTile under test come from the window manager's own checkout: WINNER_BUILD=<checkout>/build/amiga.
 Resumable like the other rigs: --only <step> reruns one step against the state the earlier steps left (the windows
 this script opened are remembered in <RIG>/patina-tile/state.json).
   python3 tools/rig/patina_tile_rig.py [--only STEP] [--screen WxH] [--title N] [--gap N] [--ratio N] [--no-build]
@@ -45,7 +46,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 OUT = pathlib.Path(paths.REPORTS) / 'patina-tile'
 KEYMAP = REPO / 'dist' / 'keymap'
 ROW_MARK = 'AmTile TOGGLE'      # the Phase 3 row "Tile windows" runs UP-Term:bin/AmTile TOGGLE
-ENV_FILE = 'ENV:Patina/tile'
+ENV_FILE = 'ENV:Winner/tile'
 WATCH = 0.25                    # AmTile's poll period (tile.c); a retile is expected within 1 s
 TITLE_DEFAULT = 14             # rig evidence (rig 7); wasabi exposes no screen BarHeight
 OPT = {'gap': 4, 'ratio': 55, 'layout': 'dwindle', 'nmaster': 1, 'title': None, 'screen': None}   # layout/nmaster/ratio: boot defaults (L1)
@@ -88,12 +89,12 @@ def wait_for(pred, secs, step=0.2):
         time.sleep(step)
 
 
-# ---- the Patina row ----------------------------------------------------------------------------------------
+# ---- the Winner row ----------------------------------------------------------------------------------------
 
 def row_index(mark=None):
-    """index of the keymap row whose line holds `mark` (default ROW_MARK, AmTile TOGGLE), counted the way Patina indexes `RUN <n>`: patina.c reload()
+    """index of the keymap row whose line holds `mark` (default ROW_MARK, AmTile TOGGLE), counted the way Winner indexes `RUN <n>`: winner.c reload()
     loads the table with keymap_reload_compact(cx_row_installed), which DROPS the terminal-scope rows (tab:, menuid:,
-    slash: = KS_TERMINAL in keymap_action_scope), so cx_row(n) and STATUS rows= count only the installed rows;
+    slash: = KS_TERMINAL in keymap_action_scope) except tab:new, MENU_AGENT and MENU_PREFS (config/cxdesc.c), so cx_row(n) and STATUS rows= count only the installed rows;
     "super+1..9" is nine rows. None when dist/keymap has no such row (Phase 3 not built)"""
     n, sect = 0, ''
     for l in KEYMAP.read_text(encoding='latin-1').splitlines():
@@ -102,7 +103,7 @@ def row_index(mark=None):
             sect = l
         elif sect == '[bind]' and l and not l.startswith(';') and '=' in l:
             action = l.split('=', 1)[1].strip()
-            if re.match(r'(tab|menuid|slash):', action):
+            if re.match(r'(tab|menuid|slash):', action) and not re.match(r'(tab:new|menuid:MENU_(AGENT|PREFS))(\s|$)', action):
                 continue
             if (mark or ROW_MARK) in l:
                 return n
@@ -115,7 +116,7 @@ def fire_row(mark=None):
     i = row_index(mark)
     if i is None:
         return None, 'no keymap row runs "%s" (dist/keymap)' % (mark or ROW_MARK)
-    return send('PATINA', 'RUN %d' % i)[0], 'RUN %d' % i
+    return send('WINNER', 'RUN %d' % i)[0], 'RUN %d' % i
 
 
 # ---- windows ------------------------------------------------------------------------------------------------
@@ -154,8 +155,9 @@ def screen_geom():
 def helper():
     if not HELPER:
         out = pathlib.Path(tempfile.mkdtemp(prefix='patina_tile_boxes')) / 'tile_boxes'
-        r = subprocess.run(['cc', '-std=c99', '-o', str(out), '-I', '.', '-I', str(paths.PATINA_PIN / 'src'), '-I', str(paths.PATINA_PIN / 'src/patina'),
-                            'tools/rig/patina_tile_boxes.c', str(paths.PATINA_PIN / 'src/patina/tile_core.c'), 'config/win_core.c'], cwd=REPO, capture_output=True, text=True)
+        src = paths.WINNER_BUILD.parents[1]     # the source tree of the programs under test
+        r = subprocess.run(['cc', '-std=c99', '-o', str(out), '-I', str(src), '-I', str(src / 'upcore'),
+                            'tools/rig/patina_tile_boxes.c', str(src / 'winner/tile_core.c'), str(src / 'upcore/config/win_core.c')], cwd=REPO, capture_output=True, text=True)
         if r.returncode:
             raise SystemExit('patina_tile_boxes did not build:\n' + r.stderr[-600:])
         HELPER.append(str(out))
@@ -165,7 +167,7 @@ def helper():
 def expected(n, layout=None, nmaster=None, ratio=None):
     """the boxes of the n-window layout, newest (master) first; layout/nmaster/ratio default to OPT"""
     w, h, t = screen_geom()
-    bar = bar_box()   # the Patina bar, when up, reserves the bottom of the work area (P3-C1)
+    bar = bar_box()   # the Winner bar, when up, reserves the bottom of the work area (P3-C1)
     bottom = OPT.get('bottom') or (bar[3] if bar else 0)
     r = subprocess.run([helper(), str(w), str(h), str(t), str(OPT['gap']), str(ratio or OPT['ratio']), str(n),
                         layout or OPT['layout'], str(nmaster or OPT['nmaster'])] + (['50', '30', '0', '0', str(bottom)] if bottom else []),
@@ -333,7 +335,7 @@ def layout_boxes_ok(n, layout, **kw):
 # ---- steps --------------------------------------------------------------------------------------------------
 
 def set_env(text):
-    c.run('MakeDir ENV:Patina')
+    c.run('MakeDir ENV:Winner')
     c.run('Echo "%s" >%s' % (text, ENV_FILE))
 
 
@@ -345,7 +347,7 @@ def strip_tile_prefs():
     """no tile-layout/ratio/nmaster keys in the prefs: AmTile starts at its boot default (an earlier run's persisted layout
     otherwise changes the cells every later step expects)"""
     for d in ('ENV:', 'ENVARC:'):
-        f = d + 'Patina/prefs'
+        f = d + 'Winner/prefs'
         raw = ami.read_file(f)
         if raw is not None:
             keep = [l for l in raw.decode('latin-1').splitlines()
@@ -357,17 +359,17 @@ def strip_tile_prefs():
 
 def s_start():
     send('AMTILE', 'QUIT')
-    send('PATINA', 'QUIT')
+    send('WINNER', 'QUIT')
     time.sleep(1.5)
     strip_tile_prefs()
     set_env('off')
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
-    ok = wait_for(lambda: send('PATINA', 'STATUS', timeout=5)[0] == 0, 10)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
+    ok = wait_for(lambda: send('WINNER', 'STATUS', timeout=5)[0] == 0, 10)
     STATE['wins'] = []
     a, b = open_win(), open_win()
     time.sleep(1)
     return bool(ok and a and b and len(mine()) == 2 and tile_status() is None), \
-        'Patina up %s, windows %r %r, AMTILE port %s' % (bool(ok), a, b, 'absent' if tile_status() is None else 'PRESENT')
+        'Winner up %s, windows %r %r, AMTILE port %s' % (bool(ok), a, b, 'absent' if tile_status() is None else 'PRESENT')
 
 
 def s_row_on():
@@ -446,7 +448,7 @@ def s_layout_default():
 
 
 def s_layout_row():
-    """THE reachability test: the dist/keymap row `LAYOUT NEXT` fired through port PATINA changes the layout"""
+    """THE reachability test: the dist/keymap row `LAYOUT NEXT` fired through port WINNER changes the layout"""
     ensure_windows(2)
     cmd('LAYOUT dwindle')
     before = status_is(layout='dwindle', tiled=2)
@@ -558,10 +560,15 @@ def s_monocle_raise():
     ensure_windows(3)
     cmd('LAYOUT monocle')
     status_is(layout='monocle', tiled=3)
+    subprocess.run(['make', 'build/amiga/winactivate'], cwd=REPO, check=True, stdout=subprocess.DEVNULL)
+    ami.put(str(REPO / 'build' / 'amiga' / 'winactivate'), 'RAM:winactivate')
+    c.run('Protect RAM:winactivate +e')
     res = []
     for w in (STATE['wins'][0], STATE['wins'][1]):       # window A, then window B
-        activate(w)
-        res.append(bool(wait_for(lambda: topmost() == w, 1.5)))
+        # not activate(): ui_front raises the window itself, so the step would pass with a tiler that never raises
+        rc = c.run('RAM:winactivate ' + hexid(w))[0]
+        time.sleep(1)       # topmost() clicks: asked before the raise it would activate the old front window instead
+        res.append(rc == 0 and topmost() == w)
     return all(res), 'expected the activated window front-most within 1 s each time (A then B) vs %r' % (res,)
 
 
@@ -572,11 +579,11 @@ def s_persist():
     gone = wait_for(lambda: tile_status() is None, 5)
     c.run('Run >NIL: <NIL: %s/AmTile ON' % paths.UPTERM_BIN)
     st = wait_for(tile_status, 10)
-    txt = (ami.read_file('ENV:Patina/prefs') or b'').decode('latin-1')
+    txt = (ami.read_file('ENV:Winner/prefs') or b'').decode('latin-1')
     keys = all(re.search(r'^%s\s*=?\s*%s\s*$' % (k, v), txt, re.M)
                for k, v in (('tile-layout', 'grid'), ('tile-ratio', '60'), ('tile-nmaster', '2')))
     return all(r == 0 for r in rcs) and gone and bool(st) and st[3:] == ('grid', 2, 60) and keys, (
-        'expected STATUS "grid 2 60" after QUIT + fresh AmTile ON and the three keys in ENV:Patina/prefs vs rcs %r gone %s STATUS %r keys %s' % (
+        'expected STATUS "grid 2 60" after QUIT + fresh AmTile ON and the three keys in ENV:Winner/prefs vs rcs %r gone %s STATUS %r keys %s' % (
             rcs, bool(gone), st, keys))
 
 
@@ -609,11 +616,11 @@ def s_restart():
     set_env('on')
     send('AMTILE', 'QUIT')
     wait_for(lambda: tile_status() is None, 5)
-    send('PATINA', 'QUIT')
+    send('WINNER', 'QUIT')
     time.sleep(1.5)
-    c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
     st = wait_for(tile_status, 10)
-    return st is not None and st[0], 'expected port AMTILE present, on, after Patina restart with %s "on" vs STATUS %r' % (
+    return st is not None and st[0], 'expected port AMTILE present, on, after Winner restart with %s "on" vs STATUS %r' % (
         ENV_FILE, st)
 
 
@@ -691,7 +698,7 @@ def s_swap_right():
     return ok, 'SWAP RIGHT rc %r swapped %s swaps %r -> %r, LEFT rc %r back %s, UP rc %r (5)' % (rc_r, swapped, s0, s1, rc_l, back, rc_u)
 
 
-CONF = 'ENV:Patina/tile.conf'
+CONF = 'ENV:Winner/tile.conf'
 
 
 def s_optout():
@@ -699,7 +706,7 @@ def s_optout():
     rig windows' title "UP-Term" so none tile after RETILE; removing the file and RETILE tiles them again"""
     if not ensure_windows(3) or not status_is(on=True):
         return False, 'needs AmTile on with 3 windows of mine'
-    c.run('MakeDir ENV:Patina')
+    c.run('MakeDir ENV:Winner')
     c.run('Echo "; rig\nNoSuchWindow#?" >' + CONF)
     rc1 = cmd('RETILE')
     keep = status_is(tiled=3)
@@ -715,15 +722,15 @@ def s_optout():
 
 
 def bar_box():
-    return next((b for b in boxes().values() if b[4] == 'Patina bar'), None)
+    return next((b for b in boxes().values() if b[4] == 'Winner bar'), None)
 
 
 def s_tile_bar():
-    """P3-C1: with the Patina bar on the screen the tiled boxes equal the helper's boxes with the bottom reserve (the
-    bar's height). FAILs when no window titled "Patina bar" is on the front screen"""
+    """P3-C1: with the Winner bar on the screen the tiled boxes equal the helper's boxes with the bottom reserve (the
+    bar's height). FAILs when no window titled "Winner bar" is on the front screen"""
     bar = bar_box()
     if bar is None:
-        return False, 'needs the Patina bar window on the front screen (none listed)'
+        return False, 'needs the Winner bar window on the front screen (none listed)'
     if not ensure_windows(3) or not status_is(on=True):
         return False, 'needs AmTile on with 3 windows of mine'
     OPT['bottom'] = bar[3]
@@ -735,14 +742,14 @@ def s_tile_bar():
 
 
 def s_snap_floats():
-    """P3-B4: three tiled windows, PATINA WIN snap left on one: AmTile floats +1 (the other two re-tile) and the
+    """P3-B4: three tiled windows, WINNER WIN snap left on one: AmTile floats +1 (the other two re-tile) and the
     snapped box stays after 1 s. Needs AmTile's FLOAT command (P3-C2); without it the floats field is absent: FAIL."""
     if not ensure_windows(3) or not status_is(on=True)[:1]:
         return False, 'needs AmTile on with 3 windows of mine'
     f0 = tile_floats()
     addr = STATE['wins'][-1]
     activate(addr)
-    rc, _ = send('PATINA', 'WIN snap left')
+    rc, _ = send('WINNER', 'WIN snap left')
     time.sleep(1)
     b0 = boxes().get(addr)
     time.sleep(1)
@@ -819,7 +826,7 @@ def main():
     ap.add_argument('--title', type=int, help='screen title bar height (win_screen.title = BarHeight + 1), default %d' % TITLE_DEFAULT)
     ap.add_argument('--gap', type=int, default=4, help='tile_gap (default 4)')
     ap.add_argument('--ratio', type=int, default=55, help='master width percent (default 55)')
-    ap.add_argument('--no-build', action='store_true', help='do not rebuild/stage Patina and AmTile')
+    ap.add_argument('--no-build', action='store_true', help='do not rebuild/stage Winner and AmTile')
     a = ap.parse_args()
     OPT.update(gap=a.gap, ratio=a.ratio, title=a.title,
                screen=tuple(int(x) for x in a.screen.lower().split('x')) if a.screen else None)
@@ -827,7 +834,7 @@ def main():
     state = OUT / 'state.json'
     if a.only and state.exists():
         STATE.update(json.loads(state.read_text()))
-    stage_rig.report(stage_rig.stage_build(names=('Patina', 'AmTile'), build=not a.no_build))
+    stage_rig.report(stage_rig.stage_build(names=('Winner', 'AmTile'), build=not a.no_build))
     fails = 0
     for name, fn in STEPS:
         if a.only and a.only != name:

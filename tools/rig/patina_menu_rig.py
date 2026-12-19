@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""patina_menu_rig.py -- the Patina quick menu and the handler request port
+"""patina_menu_rig.py -- the Winner quick menu and the handler request port
 (plan 2026-10-22-patina-commodity.md, Phase D; request port: handler/upreq.h, keymap_act.h upreq_*).
 
 Table driven and resumable, like patina_rig.py: a verdict per row in <RIG>/patina/menu_<row>.verdict,
@@ -62,9 +62,9 @@ def ensure_terminal():
     # the cases that open the menu with a chord type into the UP-Term window under it; --only
     # on a fresh rig skips rows_over_terminal, which opened it, so these cases open it themselves (once)
     import wbrun_rig
-    # the Super+Space hotkey belongs to the Patina commodity, which only the r_start row launches: --only on a
+    # the Super+Space hotkey belongs to the Winner commodity, which only the r_start row launches: --only on a
     # fresh rig never ran it, so the chord opened nothing and every text-menu row said "text menu did not open"
-    if not any(l.rstrip().endswith('/Patina') for l in c.run('Status')[1].splitlines()):
+    if not any(l.rstrip().endswith('/Winner') for l in c.run('Status')[1].splitlines()):
         r_start()
         time.sleep(3)
     if not any('menuhost' in (w.get('title') or '') for w in wbrun_rig.windows()):
@@ -74,12 +74,12 @@ def ensure_terminal():
 def r_start():
     # the rig's shell path is C: only; a real Workbench has SYS:Rexxc in it, and the commodity's rexx: rows run `RX`
     # with the path it inherits, so the rig gives it the same
-    c.run('Path SYS:Rexxc ADD\nRun >NIL: %s/Patina' % paths.UPTERM_BIN)
+    c.run('Path SYS:Rexxc ADD\nRun >NIL: %s/Winner' % paths.UPTERM_BIN)
     return True, 'commodity started'
 
 
 def root_menu_rows():
-    # open the quick menu with Super+Space. The default menu is the drawn one (patina-gui, window "Patina"):
+    # open the quick menu with Super+Space. The default menu is the drawn one (patina-gui, window "Winner"):
     # its text is pixels, so the rows come from the sentinel ENV:PATINA_ROWS (gui.c sentinel_rows: the labels
     # of the rows of each list draw, joined by '|'). Deleted first, read once the window is up, Esc leaves.
     import patina_gui_rig as g
@@ -112,9 +112,9 @@ def r_rows_over_terminal():
     # by default (menu-in-terminal = text), so the row sets the drawn one for its read and puts both stores back.
     import patina_rig
     open_terminal()
-    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF)}
+    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF, X9_WMCONF)}
     try:
-        c.run('MakeDir >NIL: ENV:up-term ENV:Patina')
+        c.run('MakeDir >NIL: ENV:up-term ENV:Patina ENV:Winner')
         x9_drawn()
         patina_rig.arexx('RELOAD')
         up, rows = root_menu_rows()
@@ -363,12 +363,13 @@ def r_lamiga_minus_sv():
 # Apps level to them: a rig holds many apps and the 24x7 menu shows a level's first rows only), tests/amiga/wbfake (writes RAM:x9.<file>.started, waits 2 s, writes
 # .ended), icons made by tools/mkicon.py. patina-index scans, the text menu (othermenu:root, no shipped chord) lists them,
 # Enter launches through lf_open_index. On a rig Directory Opus replaces Workbench, so OpenWorkbenchObject fails
-# and every launch here takes the PATINA.launch port fallback; the OpenWorkbenchObject path needs the A1200.
+# and every launch here takes the WINNER.launch port fallback; the OpenWorkbenchObject path needs the A1200.
 X9_DIR, X9_SKIP = 'SYS:X9Test', 'SYS:X9Skip'      # x9_begin respells X9_SKIP with the boot volume's name, see there
 X9_CONF = 'ENV:up-term/up-term'
 X9_AMCONF = 'ENV:Patina/prefs'     # Patina's own store since 5270f4ba; it is read before the up-term file
 AM_KEYS_C = pathlib.Path(__file__).resolve().parents[2] / 'prefs' / 'settings_def.c'
-X9_CACHE = 'ENVARC:Patina/apps'
+X9_WMCONF = 'ENV:Winner/prefs'     # the window manager's own keys (AM_OWN_WM)
+X9_CACHE = 'ENVARC:Winner/apps'
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
@@ -438,7 +439,7 @@ def x9_rescan_level():
     """From the root, into Settings > Patina, the page that holds Rescan apps (dist/keymap settings.patina.rescan;
     b3c5a115 moved it there from apps.rescan, so typing rescan at Apps matched no row)."""
     x9_level('Settings')
-    return x9_level('Patina')
+    return x9_level('Winner')
 
 
 def x9_leave():
@@ -465,11 +466,11 @@ def x9_begin():
     # (System: on one rig, Empty-12MB-FFS: on the 3.2 rig), so the skip entry spells the volume, not SYS:
     m = re.search(r'^SYS\s+(\S.*:)\s*$', c.run('Assign LIST')[1], re.M)
     X9_SKIP = (m.group(1) if m else 'SYS:') + 'X9Skip'
-    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF, 'ENV:up-term/keymap.user', X9_CACHE)}
+    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF, X9_WMCONF, 'ENV:up-term/keymap.user', X9_CACHE)}
     ir.drop_upterm_assign(c.run)   # records the target found (the kit's), x9_end puts it back (RIG96-ASSIGN-LOST)
     c.run('Assign UP-Term: VTC:%s' % paths.UPTERM_DRAWER)
     c.run('Delete >NIL: RAM:x9.#? QUIET')
-    c.run('MakeDir >NIL: ENV:up-term ENV:Patina')
+    c.run('MakeDir >NIL: ENV:up-term ENV:Patina ENV:Winner')
     return saved
 
 
@@ -479,15 +480,23 @@ def am_key_names():
     return set(re.findall(r'\{\s*[-\w]+,\s*"([a-z-]+)",(?:(?!\n\s*\{).)*?SD_PATINA', AM_KEYS_C.read_text(), re.S))
 
 
+def wm_key_names():
+    """The keys of am_key_names() whose row is AM_OWN_WM: they live in ENV:Winner/prefs."""
+    return set(re.findall(r'\{\s*[-\w]+,\s*"([a-z-]+)",(?:(?!\n\s*\{).)*?AM_OWN_WM', AM_KEYS_C.read_text(), re.S))
+
+
 def x9_conf(*lines):
-    """Write a case's settings, each 'key = value' line to the store that owns the key: Patina keys to
-    ENV:Patina/prefs, every other key to ENV:up-term/up-term. Both files are rewritten, so a case starts from
+    """Write a case's settings, each 'key = value' line to the store that owns the key: Winner's own keys to
+    ENV:Winner/prefs, the look's and the shared keys to ENV:Patina/prefs, every other key to ENV:up-term/up-term.
+    The files are rewritten, so a case starts from
     defaults; Patina reloads on the notify of ENV:Patina/prefs (the RELOAD the cases send follows)."""
     import patina_rig
     owned = am_key_names()
-    am = [l for l in lines if l.split('=')[0].strip() in owned]
-    up = [l for l in lines if l not in am]
-    for path, rows in ((X9_AMCONF, am), (X9_CONF, up)):
+    winner = wm_key_names()
+    wm = [l for l in lines if l.split('=')[0].strip() in winner]
+    am = [l for l in lines if l.split('=')[0].strip() in owned - winner]
+    up = [l for l in lines if l not in am + wm]
+    for path, rows in ((X9_AMCONF, am), (X9_WMCONF, wm), (X9_CONF, up)):
         c.run('Echo >%s "[profile default]"' % path)
         for l in rows:
             c.run('Echo >>%s "%s"' % (path, l))
@@ -871,7 +880,7 @@ def r_app_index():
             time.sleep(1)
         x9_conf('patina-index-skip = %s' % X9_SKIP, TEXT)    # back to the text menu x9_open_menu waits for
         patina_rig.arexx('RELOAD')
-        # step 8: Apps > Clock (index row of the copy in X9_DIR), through the PATINA.launch fallback
+        # step 8: Apps > Clock (index row of the copy in X9_DIR), through the WINNER.launch fallback
         ck('8 Clock is indexed', re.search(r'^app\tClock\t[^\t]*:X9Test/Clock$', cache2, re.M) is not None)
         x9_open_menu()
         x9_level('Apps')
@@ -880,7 +889,7 @@ def r_app_index():
         w0 = wbrun_rig.window_ids()
         ami.key(RAW['return'])
         w = wbrun_rig.wait_window(w0, lambda w: w.get('task') == 'Clock', 20)
-        ck('8 Apps > Clock opens the Clock window (PATINA.launch fallback; OpenWorkbenchObject fails under Directory Opus)', w is not None)
+        ck('8 Apps > Clock opens the Clock window (WINNER.launch fallback; OpenWorkbenchObject fails under Directory Opus)', w is not None)
         if not w:
             # failure output: what was open and running when no Clock window showed up
             print('  [INFO] rows under the filter before Return: %s' % picked)
@@ -1122,14 +1131,14 @@ def r_dopus_absent():
     res.append(sorted(after) == sorted(before))
     print('  %s windows before %d, after %d' % ('[OK]' if res[-1] else '[FAIL]', len(before), len(after)), flush=True)
     c.run('Delete >NIL: RAM:x9.dopus-#? QUIET')
-    # ensure_terminal, not open_terminal: --only on a fresh rig never ran r_start, so without the Patina commodity
+    # ensure_terminal, not open_terminal: --only on a fresh rig never ran r_start, so without the Winner commodity
     # Super+Space opened nothing. The drawn menu is forced as dopus_present does: over the UP-Term window the default
-    # menu-in-terminal = text opens patina-menu, so no "Patina" window came and the check failed (rig 5, 2026-10-31)
+    # menu-in-terminal = text opens patina-menu, so no "Winner" window came and the check failed (rig 5, 2026-10-31)
     ensure_terminal()
     import patina_rig
-    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF)}
+    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF, X9_WMCONF)}
     try:
-        c.run('MakeDir >NIL: ENV:up-term ENV:Patina')
+        c.run('MakeDir >NIL: ENV:up-term ENV:Patina ENV:Winner')
         x9_drawn()
         patina_rig.arexx('RELOAD')
         up, rows = root_menu_rows()
@@ -1156,13 +1165,13 @@ def r_dopus_present():
 
 def with_drawn_menu(fn):
     """fn() with the drawn Patina menu forced: over an UP-Term window Super+Space opens the text menu
-    (menu-in-terminal = text, the default); the drawn one ("Patina" window, sentinel rows) needs graphical. The conf
+    (menu-in-terminal = text, the default); the drawn one ("Winner" window, sentinel rows) needs graphical. The conf
     files are restored and the commodity reloaded afterwards."""
     ensure_terminal()
     import patina_rig
-    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF)}
+    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF, X9_WMCONF)}
     try:
-        c.run('MakeDir >NIL: ENV:up-term ENV:Patina')
+        c.run('MakeDir >NIL: ENV:up-term ENV:Patina ENV:Winner')
         x9_drawn()
         patina_rig.arexx('RELOAD')
         return fn()
@@ -1261,7 +1270,7 @@ def _dopus_present_checks(res):
         ami.key(RAW['return'])
         time.sleep(1)
     time.sleep(3)
-    new = [t for t in new_by_addr(before) if t != 'Patina']
+    new = [t for t in new_by_addr(before) if t != 'Winner']
     # screen titles follow the active window, so they name no screen; the window title UP-Term is the proof
     res.append(new == ['UP-Term'])
     print('  %s Open UP-Term here: new windows (title) %s' % ('[OK]' if res[-1] else '[FAIL]', new), flush=True)
@@ -1270,7 +1279,7 @@ def _dopus_present_checks(res):
     if dopus_rexx('dopus screen').split()[:1] and dopus_rexx('dopus screen').split()[0].startswith('DOPUS.'):
         res.append(on_dopus_screen(__import__('patina_gui_rig').screens(), 'UP-Term'))
         print('  %s Open UP-Term here: the window is on the DOpus screen' % ('[OK]' if res[-1] else '[FAIL]'), flush=True)
-        res.append(on_dopus_screen([menu_screen], 'Patina'))
+        res.append(on_dopus_screen([menu_screen], 'Winner'))
         print('  %s the drawn Patina menu opened on the DOpus screen' % ('[OK]' if res[-1] else '[FAIL]'), flush=True)
     # close the Device List lister Super+Shift+D opened: it would otherwise stay for the next row (dopus_listers lists it)
     for h in set(dopus_rexx('lister query all').split()) - handles_before:
@@ -1317,10 +1326,10 @@ def r_dopus_listers():
     ensure_terminal()
     import patina_rig
     import patina_gui_rig as g
-    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF)}
+    saved = {p: ami.read_file(p) for p in (X9_CONF, X9_AMCONF, X9_WMCONF)}
     made = []
     try:
-        c.run('MakeDir >NIL: ENV:up-term ENV:Patina')
+        c.run('MakeDir >NIL: ENV:up-term ENV:Patina ENV:Winner')
         x9_drawn()
         patina_rig.arexx('RELOAD')
         before_h = set(dopus_rexx('lister query all').split())
@@ -2069,7 +2078,7 @@ def r_cold_launch():
     hotkey opens the menu again. The cold menu (`patina-menu menu`, what ms_open runs when no warm server answers)
     draws in a CLOSEINACTIVE console; the leaf's UP-Term window closes that console, ixemul raises SIGHUP, and with
     the default action the process died inside the launch's DOS call: an AN_AsyncPkt requester, and the dead menu
-    kept PATINA.MENU, so the next hotkey only signalled it (patina.c mo_close_open) and no menu opened. A new
+    kept WINNER.MENU, so the next hotkey only signalled it (patina.c mo_close_open) and no menu opened. A new
     stamp on patina-menu makes ms_open take the cold path (menusrv_core.c: a new binary replaces the server)."""
     import patina_gui_rig as g
     ensure_terminal()
@@ -2170,7 +2179,7 @@ def r_bar_agents_no_terminal():
     opened = False
     for _ in range(40):
         time.sleep(0.5)
-        if any(t not in before and t != 'Patina' and 'Agents' not in t for t in titles() - before):
+        if any(t not in before and t != 'Winner' and 'Agents' not in t for t in titles() - before):
             opened = True
             break
     ok = len(listed) >= 5 and bool(pick) and opened
@@ -2453,7 +2462,7 @@ def main():
         if err:
             print('FAIL app_icons: ' + err)
             return 1
-    # the rows run VTC:Apps/bin/Patina and patina-menu: those files must be this build
+    # the rows run VTC:Apps/bin/Winner and patina-menu: those files must be this build
     err = stale_guard(lambda: stage_rig.report(stage_rig.stage_build(build=not a.no_build)))
     if err:
         print(err)

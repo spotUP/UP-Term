@@ -31,8 +31,8 @@ One case per package on the base, and the combinations (K2-10, plan 2026-10-13-k
               amiagent is removed and our wasabid 0.2 replaced; Uninstall takes it away (WM6)
   net-upgrade Install SSH over a 1.45 libcryptossh.library: with our marker it is replaced by 1.46, without it (the user's own) it is kept
               with a note and the replace command; Uninstall removes only ours (K6 fix)
-  legw        Leg W W8: Install, the Patina-Flat block in S:Startup-Sequence and the WBStartup icons, a reboot, Status lists
-              patina-flat, Patina, patina-index in that order, Uninstall gives S:Startup-Sequence back
+  legw        Leg W W8: Install, the Flat block in S:Startup-Sequence and the WBStartup icons, a reboot, Status lists
+              patina-flat, Winner, patina-index in that order, Uninstall gives S:Startup-Sequence back
   nobase      an add-on that needs the base (nvim): install.dos with no UP-Term: returns 20, ENV:UPTCHECK names up-term.lha
 
 Resumable (RULES section 6a): the verdict of each case goes to build/<rig>/install/<case>.json when the case
@@ -1157,7 +1157,7 @@ ADDON_OPTIONS = {'claude': 'REMOTE="127.0.0.1 2399"'}
 # what each add-on's Install puts down: the files its Uninstall must take away again
 ADDON_FILES = {'claude': ('C:Claude',), 'pi': ('C:amiga-pi',), 'nvim': ('UP-Term:nvim/bin/nvim',),
                'python': ('SYS:Python3/bin/python3',), 'uhc': ('SYS:UHC/C/aget',),
-               'dopus': ('DOpus5:DirectoryOpus',), 'patina': ('UP-Term:bin/Patina',),
+               'dopus': ('DOpus5:DirectoryOpus',), 'winner': ('UP-Term:bin/Winner',),
                'flat': ('SYS:Flat/patina-flat',)}
 
 # add-ons whose Uninstall leaves their files on purpose
@@ -1568,7 +1568,7 @@ def addon_install(ck, pkg, with_base=True):
     addon_verify(ck, pkg, with_base=with_base)
 
 
-ADDON_NEEDS = {'patina': ['flat']}   # up-patina refuses without Flat ("needs Flat: install up-flat.lha first")
+ADDON_NEEDS = {'winner': ['flat']}   # up-winner refuses without Flat ("needs Flat: install up-flat.lha first")
 
 
 def case_addon(ck, pkg):
@@ -2040,63 +2040,65 @@ def status_processes():
 
 
 def case_legw(ck):
-    """Leg W W8: where the install starts Patina. Install on a clean image, the blocks and icons, a reboot, the start
+    """Leg W W8: where the install starts Winner. Install on a clean image, the blocks and icons, a reboot, the start
     order, Uninstall. The one reachability test of plan 2026-11-08-legw-startup-move.md (D1, D4, D6)."""
-    prepare(None, ['patina'])   # Patina is the up-patina add-on since a60c6561: the Patina-Flat block and the WBStartup icons come from it
+    prepare(None, ['flat', 'winner'])   # the add-ons own them: up-flat the Flat block, up-winner the WBStartup icons
     before = Before()
-    plant('patina')
+    plant('flat')
+    plant('winner')
     base_install(ck)
-    addon_install(ck, 'patina')
+    addon_install(ck, 'flat')
+    addon_install(ck, 'winner')
     dest = run('Type ENVARC:up-term/Dir')[1].strip()
     sseq = run('Type S:Startup-Sequence')[1]
     lines = sseq.splitlines()
     at = {n: [i for i, l in enumerate(lines) if re.sub(r'^c:', '', l.strip().lower()).startswith(n)] for n in ('adddatatypes', 'iprefs')}
-    begin = [i for i, l in enumerate(lines) if l.startswith(';BEGIN UP-Term Patina-Flat')]
-    end = [i for i, l in enumerate(lines) if l.startswith(';END UP-Term Patina-Flat')]
+    begin = [i for i, l in enumerate(lines) if l.strip() == ';BEGIN UP-Term Flat']
+    end = [i for i, l in enumerate(lines) if l.strip() == ';END UP-Term Flat']
     block = lines[begin[0]:end[0] + 1] if begin and end else []
-    ck(len(begin) == 1 and len(end) == 1, 'legw (a): one ";BEGIN UP-Term Patina-Flat" block in S:Startup-Sequence', sseq[-300:])
+    ck(len(begin) == 1 and len(end) == 1, 'legw (a): one ";BEGIN UP-Term Flat" block in S:Startup-Sequence', sseq[-300:])
     ck(bool(begin and at['iprefs']) and begin[0] < at['iprefs'][0] and end[0] < at['iprefs'][0],
        'legw (a): the block ends before IPrefs', 'block %s, IPrefs %s' % (begin, at['iprefs']))
     ck(bool(begin and at['adddatatypes']) and at['adddatatypes'][0] < begin[0],
        'legw (a): the block sits after AddDataTypes', 'block %s, AddDataTypes %s' % (begin, at['adddatatypes']))
     run_lines = [l for l in block if 'patina-flat BOOT' in l]
-    ck(bool(dest) and dest.endswith('UP-Term') and any(l.strip() == 'Run >NIL: %s/bin/patina-flat BOOT' % dest for l in run_lines)
-       and any(l.strip() == 'If EXISTS %s/bin/patina-flat' % dest for l in block),
-       'legw (a): the block names the absolute drawer path, no stray character (ENVARC:up-term/Dir: %r)' % dest, repr(block))
-    for icon, tts in (('Patina', ('DONOTWAIT', 'STARTPRI=10')), ('patina-index', ('DONOTWAIT', 'STARTPRI=-10', 'TOOLPRI=-5'))):
+    ck(bool(dest) and dest.endswith('UP-Term') and any(l.strip() == 'Run >NIL: Flat:patina-flat BOOT' for l in run_lines)
+       and any(l.strip() == 'If EXISTS %s' % ADDON_FILES['flat'][0] for l in block),
+       'legw (a): the block names the absolute Flat drawer, no stray character (ENVARC:up-term/Dir: %r)' % dest, repr(block))
+    for icon, tts in (('Winner', ('DONOTWAIT', 'STARTPRI=10')), ('patina-index', ('DONOTWAIT', 'STARTPRI=-10', 'TOOLPRI=-5'))):
         path = 'SYS:WBStartup/%s.info' % icon
         ck(run('List >NIL: %s' % path)[0] == 0, 'legw (b): %s exists' % path)
         # Search reads the binary icon (Type would stop at its NUL bytes): every tooltype and the default tool is in the file
         found = [t for t in tts + ('UP-Term:bin/%s' % icon,) if run('Search >NIL: %s "%s"' % (path, t))[0] == 0]
         ck(len(found) == len(tts) + 1, 'legw (b): %s carries %s and the tool UP-Term:bin/%s' % (path, ' '.join(tts), icon),
            'found only %s' % found)
-    run('Delete >NIL: ENV:Patina/prefs ENVARC:Patina/apps QUIET')   # no prefs: both flat keys default on, BOOT stays resident; no index yet
+    run('Delete >NIL: ENV:Patina/prefs ENVARC:Winner/apps QUIET')   # no prefs: both flat keys default on, BOOT stays resident; no index yet
     import ami
     ami.reboot()
     stock_libs()
     # Workbench starts the WBStartup programs after S:User-Startup, and they are not CLI processes (Status does not list
-    # them): Patina shows by its ARexx port PATINA, the index scan by the file ENVARC:Patina/apps it writes.
+    # them): Winner shows by its ARexx port WINNER, the index scan by the file ENVARC:Winner/apps it writes.
     procs, port, apps, perr = {}, None, False, ''
     for _ in range(40):   # up to 2 minutes
         procs = status_processes()
         try:
             with ami._conn() as conn:
-                port = ami._m().arexx(conn, 'PATINA', 'STATUS', timeout=5)[2].strip()
+                port = ami._m().arexx(conn, 'WINNER', 'STATUS', timeout=5)[2].strip()
         except Exception as e:
             port, perr = None, repr(e)
-        apps = run('List >NIL: ENVARC:Patina/apps')[0] == 0
+        apps = run('List >NIL: ENVARC:Winner/apps')[0] == 0
         if port and apps:
             break
         time.sleep(3)
     ck('patina-flat' in procs, 'legw (c): after the reboot Status lists patina-flat (S:Startup-Sequence block ran)', ' '.join(sorted(procs)))
-    ck(bool(port), 'legw (c): Patina (WBStartup icon) runs: port PATINA answers STATUS, so Workbench did not hang on it (D6)', '%r %s Status: %s' % (port, perr, ' '.join(sorted(procs))))
-    ck(apps, 'legw (c): patina-index (WBStartup icon) ran: ENVARC:Patina/apps written (D6)')
+    ck(bool(port), 'legw (c): Winner (WBStartup icon) runs: port WINNER answers STATUS, so Workbench did not hang on it (D6)', '%r %s Status: %s' % (port, perr, ' '.join(sorted(procs))))
+    ck(apps, 'legw (c): patina-index (WBStartup icon) ran: ENVARC:Winner/apps written (D6)')
     flat = procs.get('patina-flat', 0)
     later = [procs[n] for n in ('solidwin', 'do_launcher') if n in procs]
     ck(0 < flat and bool(later) and all(flat < n for n in later),
        'legw (d): patina-flat is process %d, below %s started in S:User-Startup (after IPrefs); the textual order is (a)' % (flat, later))
     for _ in range(20):   # the record appears when the prefs are read; the process is listed before that (flat=absent for a while on KS 3.1)
-        st = run('%s/bin/patina-flat STATUS' % dest)[1]
+        st = run('%s STATUS' % ADDON_FILES['flat'][0])[1]
         if 'flat=absent' not in st:
             break
         time.sleep(3)
@@ -2107,7 +2109,7 @@ def case_legw(ck):
     base_uninstall(ck, before,
                    keep_assign=('VTCX:Apps',) + tuple(t for t in upterm_targets(run('Assign UP-Term: EXISTS')[1]) if 'SYS:UP-Term' not in t),
                    reboot_ok=True)
-    for icon in ('Patina', 'patina-index'):
+    for icon in ('Winner', 'patina-index'):
         ck(run('List >NIL: SYS:WBStartup/%s.info' % icon)[0] != 0, 'legw (e): Uninstall removed SYS:WBStartup/%s.info' % icon)
     ck(run('Type S:Startup-Sequence')[1] == before.sseq, 'legw (e): S:Startup-Sequence is byte for byte the original')
     time.sleep(5)   # a task that opens an UP-Term: path after the assign is gone raises a System Request

@@ -7,8 +7,6 @@ stops the install, the record part is last, each Uninstall and parts.txt hold to
 import os, pathlib, re, sys, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-# Patina's sources (patina split S9): the pinned Patina source the patina-src target extracts
-PATINA_SRC = ROOT / "build/patina" / dict(l.split(None, 1) for l in (ROOT / "tools/patina.rev").read_text().splitlines() if l.strip() and not l.startswith("#"))["commit"].strip() / "src"
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests"))
 import mkinstaller as mi
@@ -16,14 +14,15 @@ import mkmanifest as mm
 import pkgs
 import slim
 import test_dist_installer as ti
+from kitsize import PATINA_SRC
 
 ADDONS = [r for r in pkgs.rows() if r['id'] != 'base']
-# up-patina's drawer and its script assembler live in Patina (patina split S9): its scripts are Patina's to check
-DRAWERS = [r for r in ADDONS if r['id'] not in ('patina', 'flat')]   # Flat's too (PFP-4)
+# up-winner's and up-flat's drawers and their script assemblers live in the Winner and Patina repos: theirs to check
+DRAWERS = [r for r in ADDONS if r['id'] not in ('winner', 'flat')]
 
 
 def scripts(pkg_id):
-    a = ti.addon_dir(pkg_id)   # Flat's (PFP-4) and up-patina's from the Patina pin
+    a = ti.addon_dir(pkg_id)   # up-flat's from the Patina pin, up-winner's from the Winner pin
     return {'installer': mi.build(a / 'Install.installer', pkg_id),
             'dos': mi.build(a / 'install.dos', pkg_id),
             'uninstall': mi.build(ROOT / 'dist/common/uninstall-addon.dos', pkg_id)}
@@ -40,7 +39,7 @@ class EveryAddOn(unittest.TestCase):
 
     def test_every_add_on_row_has_its_drawer_and_every_slim_package_is_one(self):
         """One loop over the whole table: the add-ons are the hand-written six plus every slim package."""
-        hand = ['claude', 'dopus', 'flat', 'nvim', 'patina', 'pi', 'python', 'uhc']
+        hand = ['claude', 'dopus', 'flat', 'nvim', 'pi', 'python', 'uhc', 'winner']
         self.assertEqual(sorted(r['id'] for r in ADDONS), sorted(hand + slim.ids()))
 
     def test_a_failed_write_ends_the_install_with_rc_20_before_the_success_line(self):

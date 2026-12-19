@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""patina_demo_rig.py -- the Patina demo tour (`Patina demo`, the DEMO verb, patina/demo.c). Rows run in order and
+"""patina_demo_rig.py -- the Winner demo tour (`Winner demo`, the DEMO verb, patina/demo.c). Rows run in order and
 share state (the pre-demo window boxes), like the sibling patina_bar_rig.py. A verdict per row in
 <RIG>/patina/demo_<row>.verdict; --only <row>, --fresh.
 
-The rows drive the CLI form (`Patina demo` through wasabi run), the same port verb as the menu row:
+The rows drive the CLI form (`Winner demo` through wasabi run), the same port verb as the menu row:
   start        Patina up, the window boxes before the demo are recorded
-  tour         `Patina demo` returns running=1; PATINA_DEMO_SCENE (GetEnv) reaches scene 3 within 60 s, polled every 5 s
-  status       `Patina demo status` shows running=1
+  tour         `Winner demo` returns running=1; PATINA_DEMO_SCENE (GetEnv) reaches scene 3 within 60 s, polled every 5 s
+  status       `Winner demo status` shows running=1
   key_stops    one key through wasabi `key`; within 3 s PATINA_DEMO_DONE exists and status shows running=0
   boxes        every window box equals the pre-demo box
-Rig window purpose text to pass: "up-term-49: B4 Patina demo rig test".
+Rig window purpose text to pass: "up-term-49: B4 Winner demo rig test".
 Needs the rig up (rig.py start --max --purpose ...), Patina in UP-Term:bin (stage_rig puts it there)."""
 import argparse, pathlib, sys, time
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
@@ -25,8 +25,8 @@ BEFORE = []
 
 
 def cli(arg=''):
-    """`Patina demo [arg]` as a user types it; returns (rc, text)."""
-    return c.run(('%s/Patina demo %s' % (paths.UPTERM_BIN, arg)).strip())
+    """`Winner demo [arg]` as a user types it; returns (rc, text)."""
+    return c.run(('%s/Winner demo %s' % (paths.UPTERM_BIN, arg)).strip())
 
 
 def env(name):
@@ -36,7 +36,7 @@ def env(name):
 
 def user_boxes():
     # boxes only: a title can change (the RAM Disk window shows its free space)
-    return sorted(b for t, b, _ in windows() if not t.startswith(('Patina', 'Welcome to Patina')))
+    return sorted(b for t, b, _ in windows() if not t.startswith(('Winner', 'Welcome to Winner')))
 
 
 def settled():

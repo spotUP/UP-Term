@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """patina_gui_rig.py -- the Patina drawn menu (patina-gui), one reachability test (AM-GUI G7).
 
-Entry point: the Patina commodity's hotkey (Left Amiga + Space), typed as a user would; the default
+Entry point: the Winner commodity's hotkey (Left Amiga + Space), typed as a user would; the default
 menu style (G6) routes it to patina-gui. Plan: thoughts/shared/plans/2026-10-23-patina-drawn-menu.md.
 Proves, on the rig:
   * the menu is drawn offscreen and blitted (no flicker when the bar moves): ENV:PATINA_BLITS is above 0 once
     the menu is open and rises with a level change
   * the new code RAN: ENV:PATINA_DRAWS (gui.c draws_publish, bumped on every full draw) is deleted before the
     run, is above 0 once the menu is open and rises when a level change redraws; patina-gui is a running process
-  * the window is titled "Patina", borderless, and has the size and place that patina/menu_geom.c gives for
+  * the window is titled "Winner", borderless, and has the size and place that patina/menu_geom.c gives for
     this screen and font: tools/rig/patina_geom.c is built for the host from the same sources and fed the rig's
     screen size, font and TextLength values (tests/amiga/scrprobe); root level and "apps" level, no numbers
     hardcoded here
@@ -44,11 +44,11 @@ import paths, ami, condev_rig as c, stage_rig, patina_window_rig, upkg_rig
 from patina_geom_src import GEOM_SRC, PATINA_SRC, PATINA_MOVED
 
 LAMIGA, SPACE, ESC, RETURN, DOWN, UP = 0x40, 0x40, 0x45, 0x44, 0x4D, 0x4C
-TITLE = 'Patina'
+TITLE = 'Winner'
 PROBE_TITLE = 'G7 screen'      # tests/amiga/scrprobe.c
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-NAMES = ('Patina', 'patina-menu', 'patina-gui', 'scrprobe')
+NAMES = ('Winner', 'patina-menu', 'patina-gui', 'scrprobe')
 bad = 0
 FONTS_OPENED = {}            # screen name -> (font name, ysize) the menu's font code opened (scrprobe)
 FONT_DRAWER = 'patina-fonts'
@@ -57,7 +57,7 @@ JBMONO = os.path.join(REPO, 'build/jbmono/out')
 # The kit's S:Startup-Sequence starts it since Leg W (install.dos ";BEGIN UP-Term Patina-Flat", absolute path; older
 # kits: S:User-Startup ";BEGIN Patina-Flat"): Run >NIL: UP-Term:bin/patina-flat BOOT);
 # Patina itself loads it only when a flat switch flips on while none is resident (desk_dos dk_flat_sync_with).
-SETUP_NAMES = ('Patina', 'patina-menu', 'patina-gui', 'patina-flat')
+SETUP_NAMES = ('Winner', 'patina-menu', 'patina-gui', 'patina-flat')
 SETUP_BIN = 'VTCX:Apps/bin'
 
 
@@ -196,12 +196,12 @@ def box_of(s, w):
 
 
 def menu_port_up():
-    """True while a menu owns the MENU-TOGGLE port PATINA.MENU (menu_open.h), with or without a window."""
-    return c.run("""SYS:Rexxc/rx "SAY SHOW(P,'PATINA.MENU')" """)[1].strip() == '1'
+    """True while a menu owns the MENU-TOGGLE port WINNER.MENU (menu_open.h), with or without a window."""
+    return c.run("""SYS:Rexxc/rx "SAY SHOW(P,'WINNER.MENU')" """)[1].strip() == '1'
 
 
 def clear_zombie_menu():
-    """After a theme pick's apply the menu owner can stay alive with no window (port PATINA.MENU up): the next hotkey then
+    """After a theme pick's apply the menu owner can stay alive with no window (port WINNER.MENU up): the next hotkey then
     CLOSES it instead of opening a menu ("open menu: no stable state"). The hotkey once ends it; True when the port is gone.
     The owner can also be a live window the hotkey replaces by the menu (MENU-TOGGLE, patina.c act_menu_kind): the welcome
     window a fresh boot shows on the Workbench screen, behind DOpus. That press already opened the menu (also True):
@@ -245,7 +245,7 @@ def process_running(name):
 
 
 def patina_up():
-    # The commodity's process name in Status is not 'Patina' on every boot: probe its ARexx port (the same probe patina_rig uses)
+    # The commodity's process name in Status is not 'Winner' on every boot: probe its ARexx port (the same probe patina_rig uses)
     import patina_rig
     return patina_rig.port_up()
 
@@ -371,7 +371,7 @@ def case_default(geom):
     check(not w, 'Esc at the top level closed the window')
     time.sleep(2)
     check(not process_running('patina-gui'), 'patina-gui exited after Esc')
-    check(patina_up(), 'the Patina commodity is still running')
+    check(patina_up(), 'the Winner commodity is still running')
 
 
 def case_groups(geom):
@@ -541,7 +541,7 @@ def case_welcome():
     upper one. Pixels: the box interior is background when empty and carries the accent colour when ticked."""
     c.run('Delete >NIL: ENV:Patina/prefs ENVARC:Patina/prefs')
     c.run('Run >NIL: %s/patina-gui welcome' % paths.UPTERM_BIN)
-    s, w = wait_where('Welcome to Patina')
+    s, w = wait_where('Welcome to Winner')
     check(w is not None, 'welcome: the window opened')
     if not w:
         return
@@ -557,7 +557,7 @@ def case_welcome():
     time.sleep(1)
     after = ami.grab((cx - 4, cy - 4, 9, 9))[2]
     check(before != after, 'welcome: one click on the checkbox changes its pixels (reads ticked)')
-    close_window('Welcome to Patina')
+    close_window('Welcome to Winner')
 
 
 def case_run_tmux():
@@ -1236,14 +1236,15 @@ def case_pkg_notfound():
 
 
 def setup_break_targets(status):
-    """The process numbers --setup Breaks: every running copy of a SETUP_NAMES program, from ANY path. Matching only
+    """The process numbers --setup Breaks: every running copy of a SETUP_NAMES program and of Patina
+    (the window manager's old name, on an image with an older kit), from ANY path. Matching only
     UP-Term:bin/ and SETUP_BIN missed RAM:patina-flat, the resident patina_btnbg_rig.py leaves (S57 A7, rig 124): it
     stayed, setup failed "the earlier patina-flat resident unloaded on Break", and the kit Patina was already
-    broken, so the next helper said "the Patina commodity is not running"."""
+    broken, so the next helper said "the Winner commodity is not running"."""
     out = []
     for l in status.splitlines():
         m = re.match(r'\s*Process\s+(\d+):\s+Loaded as command:\s+(\S+)', l)
-        if m and re.split(r'[:/]', m.group(2))[-1].lower() in [n.lower() for n in SETUP_NAMES]:
+        if m and re.split(r'[:/]', m.group(2))[-1].lower() in [n.lower() for n in SETUP_NAMES + ('Patina',)]:
             out.append(m.group(1))
     return out
 
@@ -1358,12 +1359,12 @@ def start_patina(tag):
     """Run the build's Patina from SETUP_BIN and wait for its port. --setup ends with it; a rig script that reboots a
     host-directory system (--os 32: the clean image has no kit WBStartup icons, so no boot starts Patina) calls it
     after the reboot, with UP-Term: as BOOTX:go assigns it (VTCX:Apps)."""
-    c.run('Run >NIL: %s/Patina' % SETUP_BIN, 20)
+    c.run('Run >NIL: %s/Winner' % SETUP_BIN, 20)
     for _ in range(20):
         if patina_window_rig.port('STATUS', 5)[0] is not None:
-            return check(True, '%s: Patina runs from %s, port PATINA answers' % (tag, SETUP_BIN))
+            return check(True, '%s: Patina runs from %s, port WINNER answers' % (tag, SETUP_BIN))
         time.sleep(1)
-    return check(False, '%s: port PATINA did not appear in 20 s' % tag)
+    return check(False, '%s: port WINNER did not appear in 20 s' % tag)
 
 
 PKG_CASES = (('install', case_pkg_install), ('upgrades', case_pkg_upgrades), ('fail', case_pkg_fail),
@@ -1429,7 +1430,7 @@ def main():
     geom = build_geom()
     stage_fonts()
     if '--setup' not in sys.argv:      # --setup already started the Patina it set up
-        c.run('Run >NIL: %s/Patina' % paths.UPTERM_BIN)
+        c.run('Run >NIL: %s/Winner' % paths.UPTERM_BIN)
         time.sleep(3)
     try:
         if '--groups' in sys.argv:      # on an OS 3.2 rig (the WORKBENCH port exists): only the group icons

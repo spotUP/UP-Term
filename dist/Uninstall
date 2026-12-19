@@ -4,7 +4,7 @@
 ; AmiSSL (LIBS:amisslmaster.library, the AmiSSL: assign and its drawer) stays: other programs use it, and Install-AmiSSL put it there.
 ; AmiNetXDuo (the TCP/IP stack, installed only when none was found) stays too: its own Uninstall-AmiNetXDuo, in its drawer, removes it.
 ; The add-on archive up-nvim and the upkg packages up-git, up-perl and up-vim are removed first, by its own Uninstall; Claude, amiga-pi and Python3 stand alone and stay.
-; Patina's own settings (ENVARC:Patina/bar.conf, your GUI themes in ENVARC:Patina/themes, ENVARC:up-term/keymap.user) are yours and stay.
+; Winner's and Flat's settings (ENVARC:Winner, ENVARC:Patina/prefs, your GUI themes in ENVARC:Patina/themes, ENVARC:up-term/keymap.user) are yours and stay.
 ; Run from anywhere:  Execute Uninstall
 FailAt 21
 ; CON:/RAW: back to the system's (new windows; open ones keep UP-Term)
@@ -212,15 +212,26 @@ If EXISTS ENVARC:up-term/amiagent
   UnSet >NIL: upw
   Delete >NIL: ENV:upw QUIET
 EndIf
-; Patina (the Super-key commodity), when it runs: stopped first with Ctrl-C (its Wait loop ends on it, the same
+; Winner (the Super-key commodity; Patina in an install from before its rename), when it runs: stopped first with Ctrl-C (its Wait loop ends on it, the same
 ; way as its ARexx QUIT, and it needs no RexxMast), because a running program's file cannot be deleted with the
 ; drawer; its S:User-Startup block went with the other UP-Term blocks above
 ; Started from its SYS:WBStartup icon (Leg W) it is no CLI process: Status does not list it and Break cannot reach it,
 ; and until it ends Workbench holds UP-Term/bin, and so do patina-gui and patina-menu (they ignore Ctrl-C and end
 ; only with Patina's shutdown): `Patina QUIT` sends it the ARexx QUIT through its port and waits for the port to go
 ; (W8b, KS 3.1 rig, empty UP-Term/bin after a reboot). The assign is gone already, so by the drawer path.
+If EXISTS "$updest/bin/Winner"
+  "$updest/bin/Winner" >NIL: QUIT
+EndIf
 If EXISTS "$updest/bin/Patina"
   "$updest/bin/Patina" >NIL: QUIT
+EndIf
+Status >ENV:upw COM UP-Term:bin/Winner
+If NOT WARN
+  Break $upw C
+EndIf
+Status >ENV:upw COM Winner
+If NOT WARN
+  Break $upw C
 EndIf
 Status >ENV:upw COM UP-Term:bin/Patina
 If NOT WARN
@@ -239,6 +250,14 @@ Delete >NIL: ENV:upw QUIET
 Set upwait ""
 Lab patinagone
 Set uprun ""
+Status >NIL: COM UP-Term:bin/Winner
+If NOT WARN
+  Set uprun 1
+EndIf
+Status >NIL: COM Winner
+If NOT WARN
+  Set uprun 1
+EndIf
 Status >NIL: COM UP-Term:bin/Patina
 If NOT WARN
   Set uprun 1
@@ -418,8 +437,8 @@ If EXISTS ENVARC:up-term/wasabikey
   Delete >NIL: ENVARC:wasabi.key ENV:wasabi.key QUIET
 EndIf
 Delete >NIL: SYS:System/UP-Term SYS:System/UP-Term.info SYS:Prefs/UP-Term-Prefs SYS:Prefs/UP-Term-Prefs.info QUIET
-; Leg W: the WBStartup icons that start Patina and the app index at boot (Install's desktop part)
-Delete >NIL: SYS:WBStartup/Patina.info SYS:WBStartup/patina-index.info QUIET
+; Leg W: the WBStartup icons that start Winner (Patina before its rename) and the app index at boot (Install's desktop part)
+Delete >NIL: SYS:WBStartup/Winner.info SYS:WBStartup/Patina.info SYS:WBStartup/patina-index.info QUIET
 Delete >NIL: SYS:Utilities/UP-Term SYS:Utilities/UP-Term.info SYS:Utilities/UP-Term-Prefs SYS:Utilities/UP-Term-Prefs.info QUIET
 If EXISTS ENVARC:up-term/ixpipe
   Delete >NIL: DEVS:DOSDrivers/IXPIPE DEVS:DOSDrivers/IXPIPE.info L:ixpipe-handler QUIET
