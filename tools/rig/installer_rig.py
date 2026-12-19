@@ -101,7 +101,7 @@ CASES["anx"] = ("AVERAGE", None)
 # the rig: DH0 System 106 MB (SYS:, 217222 blocks), DH1 Rushhours 519 MB, VTCX and BOOTX (uaefs directories) 2 GB
 ROOMDEST = "DH1:KitTest-default"   # the default case's answer to the room page: Rushhours, about 1 GB free
 UPDATED = "Files/unifont/SOURCE.txt"   # the update case changes this file of a copy part (copy-unifont)
-KITWINDOW = re.compile(r'VTC:(distkit|kit-\w+|legacykit)/Install')   # the Installer window's title: the kit it runs
+KITWINDOW = re.compile(r'(VTC:(distkit|kit-\w+|legacykit)|[^:]+:(.*/)?up-term)/Install(?!-)')   # the Installer window's title: the kit it runs, or an unpacked up-term drawer (the A1200)
 RAMIGA = 0x0080
 # INSTALLER_KEEP=1 with `ONLY fresh-all`: stop after the reboot check, leaving the fully ticked kit installed on the rig
 # (for timing work on a kit-installed machine); Uninstall and the fixture restore are skipped.
@@ -391,8 +391,9 @@ def layout_judged(tree, why):
 
 
 def installer_name(title):
-    """An Installer window's title without its progress: "Install-AmiSSL (100% done)" is "Install-AmiSSL"."""
-    return re.sub(r' \(\d+% done\)$', '', title or '')
+    """An Installer window's title without its progress: "Install-AmiSSL (100% done)" is "Install-AmiSSL".
+    The A1200's Installer writes " - Press 'Esc' to Abort" after the progress."""
+    return re.sub(r' \(\d+% done\).*$', '', title or '')
 
 
 def reboot_later(gads, text):
@@ -666,8 +667,10 @@ def drive_pages(log, case, inst, dest, baseline_titles, timeout=5400, stall=60, 
                 continue
         if ask is not None:
             if not clicked_at or time.time() - clicked_at > 15:   # a click made while the page redraws is lost
-                # the last page asks to reboot (P_END): Later (id 1, the right button), or the rig's Amiga restarts
-                if 'Reboot' in window_ocr(tree, case + '-ask'):
+                # the last page asks to reboot (P_END): Later (id 1, the right button), or the Amiga restarts. It is
+                # the kit Install's only question of this kind, so there the title decides and the text need not be
+                # read: an unread page was answered Reboot and restarted the A1200 (2026-12-19)
+                if installer_name(title) == outer or 'Reboot' in window_ocr(tree, case + '-ask'):
                     ask = 1
                     log.append('reboot offered: answered Later (id 1)')
                 click(gads[ask][0])

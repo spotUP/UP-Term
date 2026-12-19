@@ -254,6 +254,20 @@ class NestedFinishPage(unittest.TestCase):
                                   'VTC:distkit/Install (100% done)', 'VTC:distkit/Install (100% done)'])
         self.assertTrue(any('answered Later (id 1)' in l for l in log), log)
 
+    def test_a_reboot_question_whose_text_is_not_read_is_answered_later(self):
+        # A1200 2026-12-19: the window's title was not known, its text came back empty and Reboot was pressed
+        import installer_rig as irg
+        title = "Rushhours:uptkit1219/up-term/Install (%d%% done) - Press 'Esc' to Abort"
+        finished, log, clicks = self.run_pages([
+            (title % 40, (90, 91), ''),
+            (title % 99, (2, 1, 91, 100), ''),   # 2 is the left button, as on the real page
+        ])
+        self.assertTrue(finished, log)
+        self.assertTrue(any('answered Later (id 1)' in l for l in log), log)
+        self.assertTrue(irg.KITWINDOW.match(title % 99))
+        self.assertTrue(irg.KITWINDOW.match('VTC:distkit/Install (40% done)'))
+        self.assertFalse(irg.KITWINDOW.match('Install-AmiSSL (100% done)'))
+
 
 class RoomText(unittest.TestCase):
     def test_the_two_line_refusal_text_is_read(self):
