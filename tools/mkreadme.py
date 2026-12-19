@@ -13,6 +13,7 @@ import pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+import kitsize
 import pkgs
 
 FIELDS = ('Short', 'Author', 'Uploader', 'Type', 'Version', 'Architecture', 'Requires', 'Distribution')
@@ -34,9 +35,8 @@ def build(pkg_id, root=ROOT, table=None):
     values = {'VERSION': r['version'], 'ARCHIVE': r['archive'], 'NEEDSBASE': r['needs-base'],
               'BASEREQ': '' if r['needs-base'] == '-' else 'comm/term/up-term.lha >= %s' % r['needs-base']}
     src = pathlib.Path(root) / 'dist/aminet' / (pkg_id + '.readme.in')
-    if not src.exists():   # the Patina readme is Patina's since the split (S9): the pinned source tools/patina.rev names
-        pin = dict(l.split(None, 1) for l in (ROOT / 'tools/patina.rev').read_text().splitlines() if l.strip() and not l.startswith('#'))['commit'].strip()
-        src = ROOT / 'build/patina' / pin / 'src/dist/aminet' / (pkg_id + '.readme.in')
+    if not src.exists():   # Flat's and Winner's readme live in their own repository: the pinned source
+        src = kitsize.PIN_SRC.get(pkg_id, ROOT) / 'dist/aminet' / (pkg_id + '.readme.in')
     text = src.read_text(encoding='latin-1')
     for k, v in values.items():
         text = text.replace('@%s@' % k, v)

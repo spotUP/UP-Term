@@ -1,4 +1,4 @@
-# Shared UP-Term sources Patina builds against (UPCORE). vtcon keeps its copies;
+# Shared UP-Term sources Patina and Winner build against (UPCORE); each carries the ones it compiles. vtcon keeps its copies;
 # amconf is copied, not moved (owner decision N1).
 claude/util.c
 claude/util.h
@@ -7,6 +7,7 @@ config/amconf_core.h
 config/amconf_dos.c
 config/amconf_dos.h
 config/amconf_keys.c
+config/app_names.h
 config/cmdpath.h
 config/keymap_load.c
 config/keymap_load.h

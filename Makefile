@@ -13,7 +13,7 @@ PATINA_MOVED  := $(PATINA_PIN)/moved
 PATINA_GIT    ?= $(BUILD)/patina/repo
 PATINA_URL    ?= https://github.com/spotUP/patina.git
 PATINA_MOVED_FILES := $(addprefix $(PATINA_MOVED)/,$(shell grep -v '^\#' tools/patina-move-set.txt))
-.PHONY: patina-src patina-assets
+.PHONY: patina-src patina-assets winner-src winner-assets
 patina-src: $(PATINA_PIN)/src/.stamp
 $(PATINA_PIN)/src/.stamp: tools/patina.rev tools/patina-move-set.txt
 	rm -rf $(PATINA_PIN)
@@ -25,8 +25,23 @@ $(PATINA_PIN)/src/.stamp: tools/patina.rev tools/patina-move-set.txt
 	touch $@
 $(PATINA_MOVED_FILES): $(PATINA_PIN)/src/.stamp ;
 # the release lha and ipk named by tools/patina.rev, fetched by tag and checked by sha256 (S10 publishes the first tag)
-patina-assets:
-	python3 tools/patina_assets.py $(BUILD)/patina/assets
+patina-assets winner-assets: %-assets:
+	python3 tools/patina_assets.py $* $(BUILD)/$*/assets
+# Winner pin: tools/winner.rev names the commit of the window manager's own repository (the programs Winner, patina-menu,
+# patina-index, amnotify and AmTile, the package up-winner). Same route as the Patina pin: `make winner-src` archives it
+# into build/winner/<commit>/src. WINNER_GIT=<winner checkout> skips the clone.
+WINNER_COMMIT := $(strip $(shell awk '$$1=="commit"{print $$2}' tools/winner.rev))
+WINNER_PIN    := $(BUILD)/winner/$(WINNER_COMMIT)
+WINNER_GIT    ?= $(BUILD)/winner/repo
+WINNER_URL    ?= https://github.com/spotUP/winner.git
+winner-src: $(WINNER_PIN)/src/.stamp
+$(WINNER_PIN)/src/.stamp: tools/winner.rev
+	rm -rf $(WINNER_PIN)
+	mkdir -p $(WINNER_PIN)/src
+	[ -d $(WINNER_GIT)/.git ] || git clone -q --no-checkout $(WINNER_URL) $(WINNER_GIT)
+	git -C $(WINNER_GIT) cat-file -e $(WINNER_COMMIT) 2>/dev/null || git -C $(WINNER_GIT) fetch -q origin
+	git -C $(WINNER_GIT) archive $(WINNER_COMMIT) | tar -x -C $(WINNER_PIN)/src
+	touch $@
 LHA     := $(CURDIR)/$(BUILD)/host/lha
 export LHA
 # the toolchain, sibling paths, generated headers and the vtcon files Patina links: shared with Patina's build
@@ -888,9 +903,9 @@ $(BUILD)/amiga/top: proc/top_amiga.c proc/tasks_amiga.c proc/tasks_amiga.h proc/
 	@mkdir -p $(BUILD)/amiga/obj
 	vasmm68k_mot -quiet -Fhunk -o $(BUILD)/amiga/obj/vbsample.o proc/vbsample.s
 	$(VC) -Dmain=up_main -dontwarn=153,65 -o $@ $(NOBREAK) proc/top_amiga.c proc/tasks_amiga.c $(PROC_CORE) $(BUILD)/amiga/obj/vbsample.o $(BUILD)/amiga/obj/cpuchk-top.o
-$(BUILD)/amiga/shotprobe: tests/amiga/shotprobe.c $(PATINA_PIN)/src/.stamp
+$(BUILD)/amiga/shotprobe: tests/amiga/shotprobe.c $(WINNER_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(PATINA_PIN)/src -o $@ tests/amiga/shotprobe.c $(PATINA_PIN)/src/patina/shot_core.c
+	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(WINNER_PIN)/src -o $@ tests/amiga/shotprobe.c $(WINNER_PIN)/src/winner/shot_core.c
 $(BUILD)/amiga/shotscreen: tests/amiga/shotscreen.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -dontwarn=153,65 -o $@ tests/amiga/shotscreen.c
@@ -1855,7 +1870,7 @@ KIT_nvim := $(BUILD)/dist/up-nvim
 KIT_python := $(BUILD)/dist/up-python
 KIT_dopus := $(BUILD)/dist/up-dopus
 KIT_uhc := $(BUILD)/dist/up-uhc
-KIT_patina := $(BUILD)/dist/up-patina
+KIT_winner := $(BUILD)/dist/up-winner
 KIT_flat := $(BUILD)/dist/up-flat
 # the upkg-only packages: every id of dist/slim.txt (git, perl, vim, bitchx, vbcc and the application ports); one stage
 # drawer and one dist-<id> target each, from the table, no target per package
@@ -1917,7 +1932,7 @@ AMIGA_PI_SKILLS := $(AMIGA_PI)/skills
 .PHONY: amiga-pi-bin
 amiga-pi-bin:
 	$(MAKE) -C $(AMIGA_PI) UPTERM_ROOT=$(UPTERM_ROOT) amiga
-dist: dist-base dist-flat dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST) dist-src dist-index dist-ipk
+dist: dist-base dist-flat dist-winner dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST) dist-src dist-index dist-ipk
 
 # every archive of dist/packages.txt, and the source archive
 # the base archive build/up-term.lha: the terminal, vsh, the Unix userland, the network tools. Neovim,
@@ -2017,7 +2032,7 @@ pkg = $(shell python3 tools/pkgs.py get $(1) $(2))
 LAUNCHER = mkdir -p "$(1)/Files/launch" && cp "$(2)" "$(1)/Files/launch/$(3)" \
 	&& python3 tools/mkicon.py "$(1)/Files/launch/$(3).info" --tool C:IconX \
 	  --tooltype "WINDOW=XCON:0/12/$(4)/$(3)/CLOSE"
-.PHONY: dist-flat dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
+.PHONY: dist-flat dist-winner dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
 dist-claude: $(BUILD)/amiga/Claude $(BUILD)/amiga/uptelnet $(BUILD)/amiga/upupdate $(BUILD)/wasabi/.stamp-$(WASABI_REV) $(LHA)
 	$(call ADDON_STAGE,claude)
 	cp $(BUILD)/amiga/Claude $(BUILD)/amiga/uptelnet $(KIT_claude)/Files/
@@ -2078,33 +2093,33 @@ dist-dopus: $(BUILD)/amiga/upupdate $(LHA)
 	$(MAKE) $(DOPUS_TOOLBAR_DIR)/Buttons/Patina-toolbar-filled-24
 	mkdir -p $(KIT_dopus)/Files/toolbar && cp -R $(DOPUS_TOOLBAR_DIR)/Images $(DOPUS_TOOLBAR_DIR)/Buttons $(KIT_dopus)/Files/toolbar/
 	python3 tools/mkkit.py dopus
-# up-patina (patina split S8-c, owner 2026-12-01 "dist-patina from pin"): Patina's own dist-patina, run in the pinned
-# source build/patina/<commit>/src (tools/patina.rev) with vtcon's NDK, upupdate, patched lha and
-# font venv, so no Patina tag is needed. libupkgui: Patina builds it from its own tools/upkgui.rev, one sysroot per
-# rev in the main checkout (UPKGUI_HOME). Its staged tree and lha are copied to where dist-index and dist-ipk read them.
-# The Patina programs land in $(PATINA_PIN)/src/build/amiga (PATINA_BUILD of tools/rig/paths.py). S10 swaps this for
-# the release assets (make patina-assets).
+# up-winner and up-flat: each repository's own dist target, run in its pinned source (build/winner/<commit>/src from
+# tools/winner.rev, build/patina/<commit>/src from tools/patina.rev) with vtcon's NDK, upupdate, patched lha and font
+# venv, so no release tag is needed. libupkgui: Winner builds it from its own tools/upkgui.rev, one sysroot per rev in
+# the main checkout (UPKGUI_HOME). The staged tree and lha are copied to where dist-index and dist-ipk read them. The
+# programs land in src/build/amiga of their pin (WINNER_BUILD and PATINA_BUILD of tools/rig/paths.py). The release
+# assets replace this once both tags are there (make winner-assets patina-assets).
 PATINA_SRC_BUILD := $(PATINA_PIN)/src/build
-PATINA_MAKE = $(MAKE) -C $(PATINA_PIN)/src NDK=$(abspath $(VTCON_NDK)) UPKGUI_HOME=$(abspath $(MAIN_CHECKOUT))/$(BUILD)/upkgui/$$(cat $(PATINA_PIN)/src/tools/upkgui.rev) \
-	UPTERM_ROOT=$(UPTERM_ROOT) UPTERM_PORTS=$(abspath $(UPTERM_PORTS))
-dist-patina: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
-	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
-		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-patina
-	rm -rf $(KIT_patina) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-patina $(KIT_patina)
-	cp $(PATINA_SRC_BUILD)/up-patina.lha $(PATINA_SRC_BUILD)/up-patina.readme $(BUILD)/
-# Flat (PFP-4): the flat look as its own stand-alone package, split out of up-patina, which needs it (dist/package-depends.txt).
-# Same route as dist-patina: Patina's own dist-flat in the pin (needs a pin at or after Patina 4bd6750).
-# After dist-patina, never beside it: both run a make in the same pinned build directory, and under -j one deleted the
-# lha source that the other was configuring.
-dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS) | dist-patina
-	$(PATINA_MAKE) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) \
-		VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS) dist-flat
+WINNER_SRC_BUILD := $(WINNER_PIN)/src/build
+PIN_MAKE_VARS = NDK=$(abspath $(VTCON_NDK)) UPTERM_ROOT=$(UPTERM_ROOT) UPTERM_PORTS=$(abspath $(UPTERM_PORTS))
+PATINA_MAKE = $(MAKE) -C $(PATINA_PIN)/src $(PIN_MAKE_VARS)
+WINNER_MAKE = $(MAKE) -C $(WINNER_PIN)/src $(PIN_MAKE_VARS) UPKGUI_HOME=$(abspath $(MAIN_CHECKOUT))/$(BUILD)/upkgui/$$(cat $(WINNER_PIN)/src/tools/upkgui.rev)
+PIN_KIT_VARS = UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS)
+dist-winner: $(WINNER_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
+	$(WINNER_MAKE) $(PIN_KIT_VARS) dist-winner
+	rm -rf $(KIT_winner) && mkdir -p $(BUILD)/dist && cp -R $(WINNER_SRC_BUILD)/dist/up-winner $(KIT_winner)
+	cp $(WINNER_SRC_BUILD)/up-winner.lha $(WINNER_SRC_BUILD)/up-winner.readme $(BUILD)/
+# Flat (PFP-4): the flat look as its own stand-alone package; up-winner needs it (dist/package-depends.txt)
+dist-flat: $(PATINA_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
+	$(PATINA_MAKE) $(PIN_KIT_VARS) dist-flat
 	rm -rf $(KIT_flat) && mkdir -p $(BUILD)/dist && cp -R $(PATINA_SRC_BUILD)/dist/up-flat $(KIT_flat)
 	cp $(PATINA_SRC_BUILD)/up-flat.lha $(PATINA_SRC_BUILD)/up-flat.readme $(BUILD)/
-# one Patina program from the pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
+# one program from its pin, as the rig tools stage it (tools/rig/paths.py amiga_program): the pin source never
 # changes under its commit, so the program is current once built
 $(PATINA_SRC_BUILD)/amiga/%: $(PATINA_PIN)/src/.stamp
 	$(PATINA_MAKE) build/amiga/$*
+$(WINNER_SRC_BUILD)/amiga/%: $(WINNER_PIN)/src/.stamp
+	$(WINNER_MAKE) build/amiga/$*
 # up-uhc: no UHC files (owner decision 2026-10-27): install.dos downloads the author's installer uhcinstall on the
 # user's machine and runs it. The kit holds only unstartup-uhc.sh (dist/unstartup.sh, copied), which takes the legacy
 # ";BEGIN uhc" block of up-uhc 1.0 to 1.3 out of S:User-Startup.
@@ -2208,7 +2223,7 @@ dist-boot: $(LHA)
 # complete source of GNU coreutils (GPL v2 section 3: the same place as the binaries)
 .PHONY: dist-base dist-src dist-index dist-ipk
 # upkg's index (upkg plan D1): released next to the archives it names
-dist-index: dist-base dist-flat dist-patina dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
+dist-index: dist-base dist-flat dist-winner dist-claude dist-pi dist-nvim dist-python dist-dopus dist-uhc $(SLIM_DIST)
 	python3 tools/pkgs.py prune $(BUILD)
 	python3 tools/pkgs.py index $(BUILD) > $(BUILD)/upkg-index.txt
 # the .ipk feed for the opkg-based upkg (P10.4): build/ipk/*.ipk, Packages, Packages.gz from the staged trees.

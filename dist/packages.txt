@@ -53,4 +53,4 @@ dopus   up-dopus   1.1      -           -       ENVARC:upkg/up-dopus   Files/os3
 uhc     up-uhc     1.6      1.0         -       UP-Term:pkg/up-uhc     Files/unstartup-uhc.sh                                                          vtcon  -
 sqlite  up-sqlite  1.2      1.0         80      UP-Term:pkg/up-sqlite  Files/userland/bin/sqlite3                            upterm-ports,ixemul-vtcon  UP-Term:bin/sqlite3
 flat    up-flat    1.2  -    -  ENVARC:upkg/up-flat    -  patina  -
-patina  up-patina  1.6  1.2  -  UP-Term:pkg/up-patina  Files/Patina,Files/patina-menu,Files/patina-index,Files/amnotify,Files/AmTile,Files/wbstartup,Files/bar.conf  patina  UP-Term:bin/Patina
+winner  up-winner  1.7  1.2  -  UP-Term:pkg/up-winner  Files/Winner,Files/patina-menu,Files/patina-index,Files/amnotify,Files/AmTile,Files/wbstartup,Files/bar.conf  winner  UP-Term:bin/Winner
