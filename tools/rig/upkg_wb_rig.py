@@ -8,8 +8,8 @@ window. Steps, each verdict printed as [OK] / [FAIL] and appended to <out>/repor
   2  upkg is started from an icon through RAM:wbrun (build/amiga/wbrun): the sentinel line
      "window opened, N rows" with N > 0 must appear in UP-Term:log/upkg-wb.log (patches 0030/0031).
   3  the first row is clicked, then Install (gadget id 2 of the window "UP-Term Add-ons"); the package must
-     appear in UP-Term:pkg/upkg/status. KNOWN OPEN BUG: Install hangs (vfork() of the ixemul build deadlocks in
-     the Workbench-started process). The wait is bounded (--install-secs): a hang ends as a [FAIL] naming it.
+     appear in UP-Term:pkg/upkg/status. An older ixemul build hung here (vfork() deadlocked in the
+     Workbench-started process). The wait is bounded (--install-secs): a hang ends as a [FAIL] naming it.
   4  stock `upkg list` from a Shell still returns 0 with at least one line.
   5  stack: the host binary's `$STACK: N` cookie and the stack of the icon used (do_StackSize of the .info).
   --wbcd   the exit test instead of steps 3-5 (needs the rig started with `--mmu` and `rig.py muforce on`): the icon
@@ -20,8 +20,8 @@ window. Steps, each verdict printed as [OK] / [FAIL] and appended to <out>/repor
            the caller); the run FAILS with the kit 80.1 library and PASSES with the fix (ixemul fix/wb-currentdir).
 Exit status is non-zero on any FAIL.
 
-Needs the rig up with `UPTERM_RIG=<n> python3 tools/rig/rig.py start --os 32 --max` and UPTERM_RIG set (an unset
-variable means the owner's rig 1: the script refuses), the base installed from the kit of `make dist`. Needs build/amiga/wbrun (make build/amiga/wbrun) and a feed
+Needs the rig up with `UPTERM_RIG=<n> python3 tools/rig/rig.py start --max --purpose "<session>: <task>"` and UPTERM_RIG set (an unset
+variable means the owner's rig 1: the script refuses; not --os 32, that rig has no Rushhours volume for the base), the base installed from the kit of `make dist`. Needs build/amiga/wbrun (make build/amiga/wbrun) and a feed
 drawer (Packages, Packages.gz, .ipk files: make dist-ipk). The rig is left running.
 
   UPTERM_RIG=8 python3 tools/rig/upkg_wb_rig.py [--upkg PATH] [--feed DIR] [--icon FILE.info] [--out DIR]
