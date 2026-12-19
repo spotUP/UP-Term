@@ -550,8 +550,12 @@ def base_processes(status):
 
 
 def stop_base_programs(rounds=10):
-    """Break the programs running from the old base's bin, re-listing Status each round (Patina restarts its children),
-    until none is left; the Delete of the drawer needs no lock on bin."""
+    """Quit Patina, then Break the programs running from the old base's bin, re-listing Status each round, until none is
+    left; the Delete of the drawer needs no lock on bin. Break alone leaves patina-gui and patina-menu running (2026-12-19,
+    rig 7: 10 rounds); the ARexx QUIT ends both."""
+    import patina_rig
+    patina_rig.arexx('QUIT')
+    time.sleep(4)
     for _ in range(rounds):
         procs = base_processes(ir.run('Status')[1])
         if not procs:
@@ -560,6 +564,12 @@ def stop_base_programs(rounds=10):
             ir.run('Break %d ALL' % n)
         time.sleep(2)
     raise SystemExit('[ERROR] programs from the old base bin still run after %d rounds: %s' % (rounds, base_processes(ir.run('Status')[1])))
+
+
+def files_left(drawer):
+    """True unless `List` proves that no file is left under `drawer` (a failed List counts as files left)."""
+    rc, out = ir.run('List %s FILES ALL LFORMAT "file:%%s"' % drawer)
+    return rc != 0 or 'file:' in out
 
 
 def must(ok, what, seen=''):
@@ -578,6 +588,7 @@ def ensure_base(must, note=print, ipk=BUILD / 'ipk'):
     if not kit_versions.exists():
         raise SystemExit('upkg_browse_rig: there is no kit at %s (make dist first)' % ir.KIT)
     installed = None
+    installed_now = False
     if had_base:
         rc, installed = ir.run('Type UP-Term:VERSIONS')
         installed = installed if rc == 0 else None
@@ -593,7 +604,9 @@ def ensure_base(must, note=print, ipk=BUILD / 'ipk'):
         for old in (DEST, 'System:UP-Term'):
             # a drawer this size takes over 60 s on the 68020: past the agent's limit, so run_slow
             rc, o = ir.run_slow('browse-del', 'Delete %s ALL QUIET FORCE' % old, 900)
-            if rc >= 20:
+            # an unidentified lock on the empty bin drawer outlives every program from it (2026-12-19, rig 7): a clean
+            # install needs the old files gone, not the drawers
+            if rc >= 20 and files_left(old):
                 raise SystemExit('[ERROR] the old base %s could not be deleted (rc %d): %s' % (old, rc, o.strip()[-300:]))
         free_check(DEST.split(':')[0], tree_bytes(ir.KIT) + 2 * tree_bytes(ipk), 'the base install', note)
             # upkg's download backend runs curl by name: the kit's userland puts upterm-ports' curl in UP-Term:bin (the CURL option went in 970905e0)

@@ -7,7 +7,7 @@ Flow (the product's top-level entry point is the typed command; the sentinel is 
   1  `upkg browse`; Down to the row up-vim (the row index comes from `upkg list`), Return opens the info box
      (Install, Back), Return on Install runs the install: its output scrolls in the programbox until the
      sentinel UP-Term:pkg/up-vim/Uninstall appears, then Return (OK) goes back to the list.
-  2  Return on the same row (the cursor stays on it): the info box now offers Remove, Back; Return on Remove asks
+  2  Delete on the same row (the cursor stays on it; Return launches an installed add-on, opkg patch 0040) asks
      "Remove up-vim?" (--defaultno starts on No), y answers Yes; the programbox shows the output, Return (OK) goes
      back to the list. The sentinel must be gone.
   3  `q` leaves the browser.
@@ -52,6 +52,7 @@ SAVED = 'T:upkg.conf.browse-save'
 TITLE = 'upkg-browse'
 DOWN = 0x4D
 UP = 0x4C
+DEL = 0x46
 LOG = []
 texts = {}
 GREEN_MIN = 20          # pixels
@@ -219,11 +220,8 @@ def main(argv):
             check('after install: %s in list-installed' % PKG, PKG in listed('list-installed'))
             check('colour: green pixels rise after install', g1 > g0 + GREEN_MIN, '%d -> %d' % (g0, g1))
 
-            # step 2: Return opens the info box (Remove, Back), Return on Remove, y, OK
-            typewin.key(typewin.RET, wait=4)
-            requester_stop('the Remove info box')
-            shot(out, 'step2-info.png')
-            typewin.key(typewin.RET, wait=3)       # Remove
+            # step 2: Delete asks, y, OK
+            typewin.key(DEL, wait=3)
             requester_stop('Remove')
             shot(out, 'step2-question.png')
             typewin.typ('y')                       # y answers Yes at once (--defaultno starts on No)

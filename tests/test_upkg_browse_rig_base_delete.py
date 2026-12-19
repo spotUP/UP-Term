@@ -8,6 +8,7 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools/rig"))
+import patina_rig
 import upkg_browse_rig as ub
 import upkg_rig as ur
 
@@ -33,9 +34,15 @@ class StopBaseTest(unittest.TestCase):
                 return 0, left.pop(0)
             sent.append(cmd)
             return 0, ''
-        with mock.patch.object(ub.ir, 'run', run), mock.patch.object(ur.time, 'sleep'):
+        with mock.patch.object(ub.ir, 'run', run), mock.patch.object(ur.time, 'sleep'), \
+                mock.patch.object(patina_rig, 'arexx', lambda c: sent.append('PATINA ' + c)):
             ur.stop_base_programs()
-        self.assertEqual(sent, ['Break 5 ALL', 'Break 7 ALL', 'Break 8 ALL'])
+        self.assertEqual(sent, ['PATINA QUIT', 'Break 5 ALL', 'Break 7 ALL', 'Break 8 ALL'])
+
+    def test_files_left(self):
+        for rc, out, want in ((0, '', False), (0, 'file:upkg\n', True), (20, "can't list", True)):
+            with mock.patch.object(ub.ir, 'run', return_value=(rc, out)):
+                self.assertEqual(ur.files_left('X:'), want)
 
     def test_setup_stops_them_before_the_delete(self):
         kit = pathlib.Path(tempfile.mkdtemp())
