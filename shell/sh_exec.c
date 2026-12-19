@@ -7308,6 +7308,8 @@ static char *read_fh_text(sh_shell *sh, sh_fh fh, int borrowed)
     return text;
 }
 
+static long run_text_io(sh_shell *sh, const char *text, int *incomplete, const sh_io *io);
+
 static long b_source(sh_shell *sh, int argc, char **argv, const sh_io *io)
 {
     int ran_main = 0;
@@ -7347,7 +7349,10 @@ static long b_source(sh_shell *sh, int argc, char **argv, const sh_io *io)
         int pushed = !is_main && frame_push(sh, "source", file) == 0;
         sh->main_run = 1;
         sh->cur_src = file;
-        st = sh_run_text(sh, text, &incomplete);
+        /* the redirection holds for every line; without one the shell's own streams, so that an exec in the
+         * file holds for its next lines */
+        st = run_text_io(sh, text, &incomplete,
+                         io->in == sh->io.in && io->out == sh->io.out && io->err == sh->io.err ? &sh->io : io);
         ran_main = is_main;
         sh->cur_src = outer_src;
         if (pushed)
@@ -10331,7 +10336,7 @@ char *sh_ps0(sh_shell *sh)
     return sh_prompt(sh, ps);
 }
 
-long sh_run_text(sh_shell *sh, const char *text, int *incomplete)
+static long run_text_io(sh_shell *sh, const char *text, int *incomplete, const sh_io *io)
 {
     const char *s = text;
     long st = sh->ctx.status, line = 1;
@@ -10366,10 +10371,10 @@ long sh_run_text(sh_shell *sh, const char *text, int *incomplete)
                 if (*q == '\n')
                     line++;
         }
-        if ((sh->opts & SO_VERBOSE) && sh->io.err) {
-            say(sh, sh->io.err, chunk);
+        if ((sh->opts & SO_VERBOSE) && io->err) {
+            say(sh, io->err, chunk);
             if (e[-1] != '\n')
-                say(sh, sh->io.err, "\n");
+                say(sh, io->err, "\n");
         }
         free(chunk);
         if (incomplete)
@@ -10382,20 +10387,20 @@ long sh_run_text(sh_shell *sh, const char *text, int *incomplete)
             if (p.tree) {
                 char *ps0 = sh_ps0(sh);
                 if (ps0) {
-                    say(sh, sh->io.err, ps0);
+                    say(sh, io->err, ps0);
                     free(ps0);
                 }
             }
         }
         if (p.error) {
             if (!p.incomplete)
-                err2(sh, &sh->io, p.error, 0);
+                err2(sh, io, p.error, 0);
             sh_parse_free(&p);
             sh->ctx.status = p.incomplete ? sh->ctx.status : 2;
             return sh->ctx.status;
         }
         if (p.tree)
-            st = exec_node(sh, p.tree, &sh->io);
+            st = exec_node(sh, p.tree, io);
         sh_parse_free(&p);
         if (sh->intr) {
             st = sh->ctx.status = intr_status(sh);
@@ -10405,6 +10410,11 @@ long sh_run_text(sh_shell *sh, const char *text, int *incomplete)
             break;
     }
     return st;
+}
+
+long sh_run_text(sh_shell *sh, const char *text, int *incomplete)
+{
+    return run_text_io(sh, text, incomplete, &sh->io);
 }
 
 /* $(cmd): cmd runs as a subshell writing into a pipe the shell reads

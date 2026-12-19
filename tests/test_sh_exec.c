@@ -2641,6 +2641,19 @@ static void execute_runs_lines_literally(void)
     amiscr_put("RAM:u", "echo sourced\n");
     sh_run_text(&sh, "source RAM:u; . RAM:u", &inc);
     CHECK_STR(slot(OUT)->data, "sourced\nsourced\n");
+    /* rig 7, 2026-12-19: ". file > out" left out empty and wrote to the terminal. The redirection, its own or
+     * the one around it, holds for every line of the file */
+    run("");
+    amiscr_put("RAM:r", "echo one\necho two\n");
+    sh_run_text(&sh, ". RAM:r > RAM:r1; { . RAM:r; } > RAM:r2; echo end; cat < RAM:r1; cat < RAM:r2", &inc);
+    CHECK_STR(slot(OUT)->data, "end\none\ntwo\none\ntwo\n");
+    /* with no redirection an exec in the file holds for its next lines and for the shell after it */
+    run("");
+    amiscr_put("RAM:r", "exec > RAM:r3\necho in\n");
+    sh_run_text(&sh, "echo top; . RAM:r; echo after", &inc);
+    CHECK_STR(slot(OUT)->data, "top\n");
+    CHECK_STR(slot(f_open(0, "RAM:r3", SH_OPEN_READ))->data, "in\nafter\n");
+    run("");
 }
 
 /* S2: Quit [rc] ends the script with rc; only the inner script of a nested Execute. */
