@@ -67,7 +67,7 @@ CLAUDE FROM THE AMIGA
     4. On the Amiga: Claude REMOTE, address NAS_IP, port 2323.
   To let Claude there run commands on this Amiga, wasabi (wasabid on the
   Amiga) is described in the same README (never share its key).
-  Install puts wasabid 0.11b2 (MIT, by Tobias Karlsson, Files/wasabid.LICENSE) in
+  Install puts wasabid 0.11b4 (MIT, by Tobias Karlsson, Files/wasabid.LICENSE) in
   C: only when no C:wasabid is there; a wasabid of up-term.lha or of yours stays.
   It is not started at boot: after a key login uptelnet starts a copy for that
   login, with a key of its own, and ends it when the login ends.

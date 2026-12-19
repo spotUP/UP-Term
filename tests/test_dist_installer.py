@@ -550,7 +550,7 @@ class AmiSSLPart(unittest.TestCase):
 
 
 class WasabiDaemonOption(unittest.TestCase):
-    """wasabid 0.11b2 is the ONE daemon option of the kit's Install (ticked like every option): it replaces the
+    """wasabid 0.11b4 is the ONE daemon option of the kit's Install (ticked like every option): it replaces the
     amiagent option and the wasabid 0.2 one. Install removes our old amiagent, stops and replaces our
     old wasabid, and Uninstall still takes both out. The binaries come from the build, not the repository."""
     PIN = (ROOT / "tools/nas/wasabi.rev").read_text().strip()
@@ -568,7 +568,7 @@ class WasabiDaemonOption(unittest.TestCase):
     def test_the_boot_page_offers_wasabi_0_10b4_and_names_the_key(self):
         a = INSTALLER.index('(set #boot')
         page = INSTALLER[a:INSTALLER.index('(if (in #boot 0)', a)]
-        self.assertIn('wasabi 0.11b2', page)
+        self.assertIn('wasabi 0.11b4', page)
         self.assertIn('wasabi_mcp.py', page)
         self.assertIn('ENVARC:wasabi.key', page)
         self.assertIn('(if (in #boot 1) (set #wasabi "WASABI"))', INSTALLER)
@@ -582,7 +582,8 @@ class WasabiDaemonOption(unittest.TestCase):
 
     def test_install_replaces_an_old_wasabid_of_ours_but_keeps_a_0_9_when_unticked(self):
         blk = DOS[DOS.index('Set oldwasabid ""'):DOS.index('MakeDir >NIL: ENVARC:vsh')]
-        self.assertIn('Search >NIL: C:wasabid "wasabid 0.11b2"', blk)        # the version marks the old one
+        self.assertIn('Search >NIL: C:wasabid "wasabid 0.2"\n  If NOT WARN\n    Set oldwasabid 1', blk)
+        # only the 0.2 is old: testing for the current version made every pin bump delete an unticked newer daemon
         # a ticked install never stops a running wasabid: an Install run over wasabi died with it (the A1200, 2026-10-17)
         brk = blk[blk.index('If NOT "$optwasabi" EQ "WASABI"'):]
         self.assertEqual(blk.count('Break $upw C'), 1)
@@ -622,11 +623,11 @@ class WasabiDaemonOption(unittest.TestCase):
         self.assertIn(self.PIN, built)                                     # the shipped note names the pin of tools/nas/wasabi.rev
         self.assertIn((ROOT / "tools/nas/wasabi.repo").read_text().strip(), built)
         self.assertNotIn("@WASABI", built)
-        self.assertIn("wasabid 0.11b2", built)
+        self.assertIn("wasabid 0.11b4", built)
         self.assertIn("(make wasabi, Bebbo's", built)
         lic = (ROOT / "dist/LICENSES.txt").read_text(encoding="latin-1")
-        self.assertIn("wasabi 0.11b2", lic)
-        self.assertIn("MIT", lic[lic.index("wasabi 0.11b2"):][:200])
+        self.assertIn("wasabi 0.11b4", lic)
+        self.assertIn("MIT", lic[lic.index("wasabi 0.11b4"):][:200])
         self.assertNotIn("amiagent", lic)
         self.assertIn("wasabi_mcp.py", (ROOT / "dist/README.txt").read_text(encoding="latin-1"))
         mk = (ROOT / "Makefile").read_text()
