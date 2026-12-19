@@ -75,6 +75,8 @@ Reused, not rewritten:
 - keywords: `echo_kw` (sh_exec.c:1546) for case-insensitive words (needs a non-static shim or the
   interpreter's own 4-line copy is a defect: expose it via sh_amiscript.h as `sh_kw_eq`);
 - variables: `sh_get`/`sh_set` for locals, `sh->os.getenv` for ENV: (as GetEnv/$name do);
+  an unset variable keeps its text (`$x`, `${x}`), measured in the OS 3.2 Shell on the A1200 2026-12-19; UHC's
+  S/pkg-envcheck depends on it (it makes its drawer when "${UHC/EXTBIN}" does not exist, and "" exists);
 - exists: `sh->os.stat`;
 - printing: `say`/`err2` style through `sh->os.write` on `io->err`.
 Entry points: `long sh_amiga_execute(sh_shell *sh, const char *file, int argc, char **argv, const sh_io *io)`
