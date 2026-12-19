@@ -170,7 +170,7 @@ def main(argv):
                     for _ in range(30):
                         typewin.key(typewin.BS, wait=0.1)
                     typewin.typ(ANSWER)
-                    B.note('B3 window text with the answer typed:\n' + text().rstrip()[-700:])
+                    B.note('B3 window text with the answer typed:\n' + text().rstrip())   # whole: the field is near the top
                     typewin.key(typewin.RET, wait=2)
                     end = time.time() + 420
                     t = ''
@@ -181,6 +181,7 @@ def main(argv):
                     check('B3: "Press Return to go back to the list."', 'Press Return to go back to the list' in t)
                     rc, got = ir.run('Type %s' % REMOTE)
                     B.note('B3 window text at the end:\n' + t.rstrip()[-900:])
+                    B.note('B3 answers upkg-ask recorded: %r' % (ir.run('Type UP-Term:pkg/upkg/info/%s.answered' % ASK),))
                     check('B3: %s holds the typed answer' % REMOTE, rc == 0 and ANSWER in got, repr(got[-100:]))
                     typewin.key(typewin.RET, wait=6)
                     B.shot(out, 'b3-back.png')
