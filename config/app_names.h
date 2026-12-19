@@ -1,5 +1,5 @@
 /* app_names.h - the app-identity names the shared core puts in ENV/ENVARC paths,
- * window titles and message-port names. Defaults are Patina's; a product that
+ * window titles and message-port names. Defaults are Patina's, but the port is the window manager's; a product that
  * vendors this core (Winner) overrides them on the compiler line, e.g.
  *   -DAPP_NAME='"Winner"' -DAPP_ENV_DIR='"Winner"' -DAPP_PORT='"WINNER"'
  * APP_LOOK_DIR is not overridable. Every use concatenates string literals, so the result stays a compile-time constant. */
@@ -13,7 +13,7 @@
 #define APP_ENV_DIR "Patina"     /* the drawer under ENV: and ENVARC: */
 #endif
 #ifndef APP_PORT
-#define APP_PORT "PATINA"        /* ARexx host and message-port prefix */
+#define APP_PORT "WINNER"        /* the window manager's ARexx host and message-port prefix: Patina's programs send to it */
 #endif
 
 #define APP_ENV    "ENV:" APP_ENV_DIR

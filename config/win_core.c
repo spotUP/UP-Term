@@ -192,7 +192,9 @@ void win_usable(const win_screen *s, win_box *b)
 
 int win_is_patina(const char *title)
 {
-    return title && (!strcmp(title, APP_NAME) || !strcmp(title, APP_NAME " bar"));
+    /* the window manager's windows are titled Winner in every build, APP_NAME is the building product's own */
+    return title && (!strcmp(title, APP_NAME) || !strcmp(title, APP_NAME " bar") ||
+                     !strcmp(title, APP_WM_DIR) || !strcmp(title, APP_WM_DIR " bar"));
 }
 
 int desk_window_foreign(int backdrop, int wbench, const char *title)
