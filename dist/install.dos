@@ -409,6 +409,8 @@ Copy ENV:TERMINFO ENVARC:TERMINFO CLONE
 ; for scripts that name it and for UP-Term programs of an older install.
 MakeDir >NIL: UP-Term:bin
 Copy vsh UP-Term:bin/vsh CLONE
+; ... and the shell ixemul programs run, /gg/bin/sh (the unix part below)
+Copy vsh UP-Term:bin/sh CLONE
 ; upkg: the package manager is the opkg binary UP-Term:bin/upkg (the userland part below);
 ; its configuration and its (empty) lists, info and cache drawers are made here
 MakeDir >NIL: UP-Term:etc
@@ -914,7 +916,7 @@ Lab unix
 ; UP-Term:bin/sh. Without a GG: UP-Term: is GG:, assigned at every
 ; boot by a marked block in S:User-Startup (Uninstall takes it out, its
 ; marker says Install made it). An existing GG: is left as it is.
-Copy vsh UP-Term:bin/sh CLONE
+; (copied with vsh in the system part: an Update reruns only the part a changed file belongs to)
 Assign >NIL: GG: EXISTS
 If NOT WARN
   ; an Install over an Install with another DEST: a GG: that is ours (its

@@ -612,14 +612,31 @@ def r_app_icons():
     return all(res), '%d of %d checks passed' % (sum(res), len(res))
 
 
+def off_blend(hist):
+    """The colours of hist (Counter of RGB bytes) that are no blend of its two end colours: the most common one (the
+    background) and the one farthest from it (the text). Antialiased text on a true-colour screen draws every step
+    between the two pens, so a two-pen window has many colours but none off that line (3 of 255 for rounding)."""
+    if not hist:
+        return []
+    bg = hist.most_common(1)[0][0]
+    d = [x - y for x, y in zip(max(hist, key=lambda k: sum((x - y) ** 2 for x, y in zip(k, bg))), bg)]
+    n = sum(v * v for v in d) or 1
+    off = []
+    for k in hist:
+        f = sum((x - y) * v for x, y, v in zip(k, bg, d)) / n
+        if max(abs(x - y - f * v) for x, y, v in zip(k, bg, d)) > 3:
+            off.append(k)
+    return off
+
+
 def r_minimal():
     """MENU-MINIMAL: menu-style = minimal makes the drawn menu (patina-gui, Left Amiga + Space) plain text rows with
     two pens (the fg and bg keys), no border, no icon column and no chevron art. Sentinels (gui.c, beside
     PATINA_ICON_LOADS): ENV:PATINA_MODE (2 = minimal), ENV:PATINA_PENS (distinct pens obtained: 2) and
     ENV:PATINA_ICON_LOADS (0: no .info image is loaded even with patina-app-icons = amiga), all deleted first.
-    The second step reopens with menu-style = graphical: MODE 0 and more than 2 pens. The pixel check counts the
-    distinct colours inside the window."""
-    import patina_rig, patina_gui_rig as g
+    The second step reopens with menu-style = graphical: MODE 0 and more than 2 pens. The pixel check looks for
+    colours inside the window that are no blend of background and text (off_blend)."""
+    import collections, patina_rig, patina_gui_rig as g
     res = []
 
     def ck(name, ok, detail=''):
@@ -630,10 +647,10 @@ def r_minimal():
     def colours():
         s, w = g.where(g.TITLE)
         if not w:
-            return -1
+            return collections.Counter()
         left, top, ww, hh = g.box_of(s, w)
         gw, gh, rows = ami.grab((left + 6, top + 6, ww - 12, hh - 12))
-        return len({bytes(r[x * 3:x * 3 + 3]) for r in rows for x in range(len(r) // 3)})
+        return collections.Counter(bytes(r[x * 3:x * 3 + 3]) for r in rows for x in range(len(r) // 3))
 
     def opened(style):
         x9_drawn('menu-style = %s' % style, 'fg = E0E0A0', 'bg = 102040', 'patina-app-icons = amiga')
@@ -657,14 +674,16 @@ def r_minimal():
         ck('minimal: PATINA_ICON_LOADS = %d (no .info image)' % g.env_count('PATINA_ICON_LOADS'),
            g.env_count('PATINA_ICON_LOADS') == 0)
         ck('minimal: PATINA_DRAWS = %d (the menu drew)' % g.draws(), g.draws() >= 1)
-        n = colours()
-        ck('minimal: %d distinct colours inside the window (no border art, no glyphs)' % n, 0 < n <= 2)
+        h = colours()
+        ck('minimal: %d of %d colours inside the window are no blend of the two pens (no border art, no glyphs)' % (
+            len(off_blend(h)), len(h)), len(h) >= 2 and not off_blend(h))
         g.close_menu()
         ck('graphical: drawn menu opened', opened('graphical'))
         ck('graphical: PATINA_MODE = %d' % g.env_count('PATINA_MODE'), g.env_count('PATINA_MODE') == 0)
         ck('graphical: PATINA_PENS = %d (more than two)' % g.env_count('PATINA_PENS'), g.env_count('PATINA_PENS') > 2)
-        n2 = colours()
-        ck('graphical: %d distinct colours (more than minimal)' % n2, n2 > n)
+        h = colours()
+        ck('graphical: %d of %d colours are no blend of two pens (some expected)' % (len(off_blend(h)), len(h)),
+           len(off_blend(h)) > 0)
     finally:
         g.close_menu()
         x9_end(saved)
@@ -744,6 +763,8 @@ def r_app_index():
         ck('3 no requester', not ami.requesters(), '; '.join(ami.describe_requester(r) for r in ami.requesters()))
         # step 7 (RESCAN-FEEDBACK): Rescan apps keeps the menu open and shows the scan
         x9_files([(X9_DIR, 'A0Late')])
+        # step 8 needs Clock outside SYS:Utilities: the index hides that drawer's apps (index_core.c ix_row_kind)
+        c.run('Copy >NIL: SYS:Utilities/Clock SYS:Utilities/Clock.info TO %s CLONE QUIET' % X9_DIR)
         old = cache
         x9_open_menu()
         x9_rescan_level()
@@ -850,28 +871,36 @@ def r_app_index():
             time.sleep(1)
         x9_conf('patina-index-skip = %s' % X9_SKIP, TEXT)    # back to the text menu x9_open_menu waits for
         patina_rig.arexx('RELOAD')
-        # step 8: Apps > Clock (index row of SYS:Utilities/Clock), through the PATINA.launch fallback
-        ck('8 Clock is indexed', re.search(r'^app\tClock\t', cache2, re.M) is not None)
+        # step 8: Apps > Clock (index row of the copy in X9_DIR), through the PATINA.launch fallback
+        ck('8 Clock is indexed', re.search(r'^app\tClock\t[^\t]*:X9Test/Clock$', cache2, re.M) is not None)
         x9_open_menu()
         x9_level('Apps')
         x9_type('clock')
+        picked = g.rows_now(8)[:6]
         w0 = wbrun_rig.window_ids()
         ami.key(RAW['return'])
         w = wbrun_rig.wait_window(w0, lambda w: w.get('task') == 'Clock', 20)
         ck('8 Apps > Clock opens the Clock window (PATINA.launch fallback; OpenWorkbenchObject fails under Directory Opus)', w is not None)
         if not w:
             # failure output: what was open and running when no Clock window showed up
+            print('  [INFO] rows under the filter before Return: %s' % picked)
             print('  [INFO] windows: %s' % [(x.get('task'), x.get('title')) for x in wbrun_rig.windows()])
             print('  [INFO] Status: %s' % c.run('Status')[1].replace('\n', ' | ')[:1500])
         if w:
-            quit_ = [m for m in w.get('menus', []) if ami._m().ui_norm(m['path']).endswith('quit')]
+            quit_ = []
+            for _ in range(10):                 # Clock sets its menus after the window opens
+                now = [x for x in wbrun_rig.windows() if wbrun_rig.win_id(x) == wbrun_rig.win_id(w)]
+                quit_ = [m for x in now for m in x.get('menus', []) if ami._m().ui_norm(m['path']).endswith('quit')]
+                if quit_:
+                    break
+                time.sleep(0.5)
             if quit_:
                 with ami._conn() as conn:
                     ami._m()
                     import struct
                     conn.send(ami._m().UIACT, struct.pack('>III', 1, int(w['addr'], 16), quit_[0]['code']))
                     conn.expect_ok()
-            ck('8 Clock quits', bool(quit_) and wbrun_rig.wait_gone(w))
+            ck('8 Clock quits', bool(quit_) and wbrun_rig.wait_gone(w), '' if quit_ else 'no Quit menu read')
     finally:
         x9_end(saved)
     return all(res), '%d of %d checks passed' % (sum(res), len(res))
@@ -1315,6 +1344,15 @@ def r_dopus_listers():
         print('  %s two new listers: handles %s, window addresses %s' % ('[OK]' if res[-1] else '[FAIL]', handles, addrs), flush=True)
         if not res[-1]:
             return False, '%d of %d checks passed (listers did not open)' % (sum(res), len(res))
+        def listers_shown():
+            # DOpus answers the lister query late now and then: 8 of 10 reads had the rows at once, 17 of 17 within 10 s
+            end = time.time() + 10
+            while True:
+                rows = g.rows_now()
+                if ('Fonts' in rows and 'Devs' in rows) or time.time() > end:
+                    return rows
+                time.sleep(0.5)
+
         # open the group
         c.run('Delete >NIL: ENV:PATINA_ROWS QUIET')
         s, w = g.open_menu()
@@ -1323,7 +1361,7 @@ def r_dopus_listers():
             x9_type(label)
             ami.key(RAW['return'])
             time.sleep(1)
-        rows = g.rows_now()
+        rows = listers_shown()
         res.append(bool(w) and 'Fonts' in rows and 'Devs' in rows)
         print('  %s Open listers rows: %s' % ('[OK]' if res[-1] else '[FAIL]', rows), flush=True)
         # the lister created last is in front; pick the older one's row (in this same menu session, the group still
@@ -1342,6 +1380,7 @@ def r_dopus_listers():
                     x9_type(lab)
                     ami.key(RAW['return'])
                     time.sleep(1)
+                listers_shown()
             else:
                 print('  [INFO] before the picks the lister order is %s (front first)' % lister_order(), flush=True)
             x9_type(label)
@@ -1369,17 +1408,20 @@ def r_dopus_listers():
 
 THEME_DIR = paths.PATINA_PIN / 'src/dist/patina-themes'   # Patina's since the split (S9)
 GT_FIXTURES = {'kbg': ('background', '#103020'), 'kfg': ('foreground', '#e0a0a0'),
-               'kdf': ('dark_foreground', '#20e0e0'), 'kac': ('accent', '#e02080')}
+               'kmu': ('muted', '#20e0e0'), 'kac': ('accent', '#e02080')}
+
+TERM_THEME = 'ENV:up-term/theme-active'     # the terminal colours a theme pick writes
 
 
 def r_gtheme():
     """GUI-THEME reachability (plan 2026-10-26-patina-gui-themes.md, T15/T6/T7/T20): the drawn menu (Left Amiga +
     Space) takes its pens from the Omarchy GUI theme. Fixtures in ENVARC:Patina/themes: nord and gruvbox as shipped, and
-    four copies of nord that change one key each (kbg background, kfg foreground, kdf dark_foreground, kac accent).
+    four copies of nord that change one key each (kbg background, kfg foreground, kmu muted (the menu's dim tone, gthemes_core.c), kac accent).
     Sentinel ENV:PATINA_THEME (gui.c pens_get) names the theme that drew; it is deleted before every open and read
     after the menu closes (no Amiga command runs while the menu window is open, so the UI list stays small).
     T15: the theme is picked through the menu (Style > Theme > <name>, filter typing) and the next open draws it; the
-    terminal window's pixels are the same before and after. T20: each of the four keys shows up as pixels of its colour
+    open terminal takes the picked theme's background too (gthemes_core.h: a theme recolours every terminal). gruvbox is
+    picked first, so the terminal does not already hold kbg from an earlier run. T20: each of the four keys shows up as pixels of its colour
     that the nord baseline does not have. T6: fg/bg keys of the upconf do not reach the drawn menu. T7: minimal style
     draws the theme's background and foreground."""
     import collections, patina_rig, patina_gui_rig as g
@@ -1436,7 +1478,7 @@ def r_gtheme():
     if not patina_rig.port_up():
         r_start()
     ensure_terminal()
-    saved = x9_begin()
+    saved, term_theme = x9_begin(), ami.read_file(TERM_THEME)
     try:
         c.run('Echo >ENV:up-term/keymap.user "[menu]"')
         c.run('MakeDir >NIL: ENVARC:Patina ENVARC:Patina/themes ENV:Patina')
@@ -1455,7 +1497,7 @@ def r_gtheme():
         ami.key(g.ESC)                         # a text menu left open by an earlier run
         time.sleep(1)
         base = None
-        for n in ('nord', 'gruvbox', 'kbg', 'kfg', 'kdf', 'kac'):
+        for n in ('nord', 'gruvbox', 'kbg', 'kfg', 'kmu', 'kac'):
             up, h, th = draw(n)
             ck('%s: drawn menu opened, PATINA_THEME = %r, draws %d' % (n, th, g.draws()), up and th == n and g.draws() >= 1)
             if n == 'nord':
@@ -1481,27 +1523,30 @@ def r_gtheme():
         ck('T7 minimal: theme %r, mode %d, pens %d, background px %d, foreground px %d' % (
             th, g.env_count('PATINA_MODE'), g.env_count('PATINA_PENS'), h[gb], h[gf]),
            up and th == 'gruvbox' and g.env_count('PATINA_MODE') == 2 and h[gb] > 0 and h[gf] > 0)
-        # T15: pick Style > Theme > kbg through the drawn menu (the filter typed at each level), reopen, read the sentinel
+        # T15: pick Style > Theme > <name> through the drawn menu (the filter typed at each level), reopen, read the sentinel
         prefs('nord', 'graphical')
-        before = host_hist()
-        open_drawn()
-        for word in ('Style', 'Theme', 'kbg'):
-            x9_type(word)
-            ami.key(RAW['return'])
-            time.sleep(1.5)
-        g.close_menu()
-        up = open_drawn()
-        h = window_hist(g.TITLE) or collections.Counter()
-        g.close_menu()
-        th, kb = sentinel(), role('kbg', 'background')
-        ck('T15 picked through the menu: next open PATINA_THEME = %r, kbg background %s px %d' % (th, kb.hex(), h[kb]),
-           up and th == 'kbg' and h[kb] > 0)
-        after = host_hist()
-        ck('T15 terminal window pixels unchanged by the pick', before is not None and before == after,
-           'colours before %d, after %d' % (len(before or ()), len(after or ())))
+        for n in ('gruvbox', 'kbg'):
+            open_drawn()
+            for word in ('Style', 'Theme', n):
+                x9_type(word)
+                rows = g.rows_now(8)
+                print('  [INFO] T15 typed %s: rows %s' % (word, rows[:4]))
+                ami.key(RAW['return'])
+                time.sleep(1.5)
+            g.close_menu()
+            up = open_drawn()
+            h = window_hist(g.TITLE) or collections.Counter()
+            g.close_menu()
+            th, bg = sentinel(), role(n, 'background')
+            ck('T15 picked through the menu: next open PATINA_THEME = %r, %s background %s px %d' % (th, n, bg.hex(), h[bg]),
+               up and th == n and h[bg] > 0)
+            top = (host_hist() or collections.Counter([b''])).most_common(1)[0]
+            ck('T15 terminal background follows the pick: %s' % n, top[0] == bg,
+               'most common %s px %d, want %s' % (top[0].hex() or 'no window', top[1], bg.hex()))
     finally:
         g.close_menu()
         c.run('Delete >NIL: ENVARC:Patina/themes/#?.theme QUIET')
+        ami.restore_file(TERM_THEME, term_theme)
         x9_end(saved)
     return all(res), '%d of %d checks passed' % (sum(res), len(res))
 
