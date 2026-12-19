@@ -602,12 +602,13 @@ def ipk_control(data):
 
 
 def content_hash(data):
-    """sha256 over the files and links in .ipk bytes. VERSIONS and MANIFEST are left out: VERSIONS names the commit of
-    the build, so it changes on every release, and MANIFEST only repeats the other files."""
+    """sha256 over the files and links in .ipk bytes. Left out: VERSIONS names the commit of the build, so it changes on
+    every release; MANIFEST only repeats the other files; upupdate is the Installer's own helper, the same in every
+    package, and a package manager update gains nothing from a new one."""
     h = hashlib.sha256()
     with tarfile.open(fileobj=io.BytesIO(dict(split_ar(data))['data.tar.gz'])) as tf:
         for m in sorted(tf, key=lambda m: m.name):
-            if m.isdir() or m.name.rsplit('/', 1)[-1] in ('VERSIONS', 'MANIFEST'):
+            if m.isdir() or m.name.rsplit('/', 1)[-1] in ('VERSIONS', 'MANIFEST', 'upupdate'):
                 continue
             body = tf.extractfile(m).read() if m.isfile() else m.linkname.encode()
             h.update(('%s %s\n' % (m.name, hashlib.sha256(body).hexdigest())).encode())
