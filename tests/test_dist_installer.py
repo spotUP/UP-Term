@@ -30,6 +30,7 @@ def addon_dir(pid):
 
 sys.path.insert(0, str(ROOT / "tools"))
 import mkinstaller as mi
+import mkmanifest
 # vtcon's mkinstaller assembles up-patina's scripts only here, for these checks; its parts.txt is in the pin too
 _parts_file = mi.kitsize.parts_file
 mi.kitsize.parts_file = lambda pid: addon_dir(pid) / "parts.txt" if pid in ("patina", "flat") else _parts_file(pid)
@@ -198,7 +199,6 @@ class OneListOfParts(unittest.TestCase):
 class TheBaseNamesNoAddOn(unittest.TestCase):
     """KIT-SPLIT: Neovim, Python, Claude and amiga-pi are archives of their own; the base's scripts, parts
     and keywords name none of the paths dist/packages.txt hands over, and the Installer has no page for them."""
-    import mkmanifest
     HANDED = mkmanifest.handed_paths('base')
 
     def test_the_base_install_dos_never_copies_a_handed_path(self):
@@ -724,6 +724,24 @@ class OurIxpipeHandlerIsRefreshed(unittest.TestCase):
         self.assertEqual(text.count("Copy ixpipe-handler "), 1)
         self.assertIn("If EXISTS ENVARC:up-term/ixpipe\nCopy ixpipe-handler L: CLONE\nEndIf\n", text)
         self.assertLess(text.index('Echo >ENVARC:up-term/ixpipe'), text.index("Copy ixpipe-handler "))
+
+
+class AChangedFileReachesEveryCopy(unittest.TestCase):
+    """An Update runs the part a changed kit file belongs to (dist/parts.txt) and no other: a file that a second
+    part copies too stays old there (UP-Term:bin/sh, copied by unix from system's vsh, on the A1200 2026-12-19)."""
+
+    def test_each_part_copies_only_its_own_files(self):
+        parts = mkmanifest.read_parts((ROOT / "dist/parts.txt").read_text())
+        wrong, seen = [], 0
+        for part, text in mkmanifest.sections(DOS):
+            for src in re.findall(r'(?mi)^ *Copy (?:>NIL: )?"?([^\s":$]+)"? ', text):
+                owner = mkmanifest.part_of("Files/" + src, parts)
+                if owner:
+                    seen += 1
+                    if owner[0] != part:
+                        wrong.append((src, "belongs to " + owner[0], "copied by " + part))
+        self.assertGreater(seen, 40)
+        self.assertEqual(wrong, [])
 
 
 class ReturnCodeChecks(unittest.TestCase):
