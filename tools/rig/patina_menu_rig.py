@@ -1344,6 +1344,15 @@ def r_dopus_listers():
         print('  %s two new listers: handles %s, window addresses %s' % ('[OK]' if res[-1] else '[FAIL]', handles, addrs), flush=True)
         if not res[-1]:
             return False, '%d of %d checks passed (listers did not open)' % (sum(res), len(res))
+        def listers_shown():
+            # DOpus answers the lister query late now and then: 8 of 10 reads had the rows at once, 17 of 17 within 10 s
+            end = time.time() + 10
+            while True:
+                rows = g.rows_now()
+                if ('Fonts' in rows and 'Devs' in rows) or time.time() > end:
+                    return rows
+                time.sleep(0.5)
+
         # open the group
         c.run('Delete >NIL: ENV:PATINA_ROWS QUIET')
         s, w = g.open_menu()
@@ -1352,7 +1361,7 @@ def r_dopus_listers():
             x9_type(label)
             ami.key(RAW['return'])
             time.sleep(1)
-        rows = g.rows_now()
+        rows = listers_shown()
         res.append(bool(w) and 'Fonts' in rows and 'Devs' in rows)
         print('  %s Open listers rows: %s' % ('[OK]' if res[-1] else '[FAIL]', rows), flush=True)
         # the lister created last is in front; pick the older one's row (in this same menu session, the group still
@@ -1371,6 +1380,7 @@ def r_dopus_listers():
                     x9_type(lab)
                     ami.key(RAW['return'])
                     time.sleep(1)
+                listers_shown()
             else:
                 print('  [INFO] before the picks the lister order is %s (front first)' % lister_order(), flush=True)
             x9_type(label)
