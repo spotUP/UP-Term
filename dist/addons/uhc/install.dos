@@ -86,11 +86,17 @@ EndIf
 If EXISTS ENVARC:UHCBIN
   If NOT EXISTS ENV:UHCBIN
     Copy ENVARC:UHCBIN ENV:UHCBIN QUIET
+    If WARN
+      Quit 20
+    EndIf
   EndIf
 EndIf
 If EXISTS ENVARC:UHC
   If NOT EXISTS ENV:UHC
     Copy ENVARC:UHC ENV:UHC ALL QUIET
+    If WARN
+      Quit 20
+    EndIf
   EndIf
 EndIf
 ; 2. Mode. "foreign": a UHC install exists (SYS:UHC/UHC-Startup, or UHCBIN set to an existing drawer): used as it
