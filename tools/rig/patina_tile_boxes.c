@@ -1,4 +1,4 @@
-/* patina_tile_boxes -- the boxes AmTile must produce for a layout, from the product's own code (patina/tile_core.c,
+/* patina_tile_boxes -- the boxes AmTile must produce for a layout, from the product's own code (winner/tile_core.c,
  * win_core.c) built for the host: tools/rig/patina_tile_rig.py compares the rig's windows with them (plan
  * 2026-10-28-patina-autotile.md, Phase 4; layouts: 2026-10-28-amtile-layout.md, Phase 5).
  *     patina_tile_boxes SCREEN_W SCREEN_H TITLE GAP RATIO N LAYOUT NMASTER [MINW MINH [MAXW MAXH [BOTTOM]]]
@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "patina/tile_core.h"
+#include "winner/tile_core.h"
 
 #define MAXN 32
 

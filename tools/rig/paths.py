@@ -68,8 +68,9 @@ PATINA_PROGRAMS = ("Patina", "patina-menu", "patina-gui", "patina-index", "patin
 
 
 def amiga_program(name):
-    """The built Amiga program `name`: PATINA_BUILD for a Patina program, else this checkout's build/amiga."""
-    return (PATINA_BUILD if name in PATINA_PROGRAMS else VTCON / "build/amiga") / name
+    """The built Amiga program `name`: PATINA_BUILD for a Patina program, else this checkout's build/amiga.
+    Winner is not in PATINA_PROGRAMS: rig.py builds every name there from the pin, which has no Winner."""
+    return (PATINA_BUILD if name in PATINA_PROGRAMS + ("Winner",) else VTCON / "build/amiga") / name
 # the rig's own UP-Term: drawer in the host drawer VTC: (the Workbench labels a drawer icon with the file name,
 # so the owner sees Apps); rig.py, the rig scripts and their tests all take it from here
 UPTERM_DRAWER = "Apps"
