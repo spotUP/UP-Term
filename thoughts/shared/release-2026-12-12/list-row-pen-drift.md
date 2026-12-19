@@ -159,3 +159,46 @@ The selected bar and the list ground have the same colour (3e4254), so the bar i
 ### Not checked
 
 The real A1200, screens with fewer than 8 bits, a desktop with DOpus, the file requester after a clean boot and its selected row, programs other than Locale, ScreenMode and the file requester.
+
+## Text colour and selected bar, 2026-12-19 (agent aaf8b275)
+
+Patina branch `fix/list-pens`, not merged, not pushed:
+
+- 6fa05f1 "Write theme colours to the pens the live DrawInfo names". `ip_sync` first puts the theme's pen map live, then writes each role colour to the pen the DrawInfo names. `dk_live_palette` uses the same helper (`ipd_live_pen_map`).
+- 9ef48db "Draw the selected list row in the accent pen". Cause was in our code: commit 9c7ea96 painted the bar in the button face, which is the same theme colour as the list ground. The first fix does not change this.
+
+Violated rule: a theme role colour must land on the pen that the screen's live DrawInfo names for that role.
+
+Writers of pens 0-3: `ip_sync` (patina-flat and patina-icons, through `pens_sync`), `dk_live_palette`, `wb_pens_apply` (by number, only when the desktop apply is off or refused; not changed), and the preview (`pv_set`, restores). All use the theme's own map, so the programs do not fight.
+
+### Results
+
+Rig 7, `--max --os32`, 640x256, 8 bit, no DOpus, pens read with ReadPixel.
+
+| List | Before | Tokyo Night | Gruvbox |
+|---|---|---|---|
+| Locale, ScreenMode, normal row | 1.93:1 | 4.71:1 | 5.06:1 |
+| Locale, ScreenMode, selected row | 1.72:1 | 6.79:1 | 5.94:1 |
+| Selected bar against list ground | 1.0:1 | 3.95:1 | 3.68:1 |
+| File requester, normal row | 4.71:1 | 4.71:1 | not measured |
+| File requester, selected row | not measured | 6.79:1 | not measured |
+
+- 0 pen colour changes in 8 s with ScreenMode open, and 0 with the icons applied.
+- The DrawInfo map had TEXT = 1 before the first start and stays at TEXT = 2 after patina-flat stops. The second start is therefore the "map already has TEXT = 2" case. It gives the same numbers.
+- Host tests pass. With both fixes disabled they fail at test_flat_core_patina.c:2654 and test_iconpen.c:505, 506 and 508. `flat-budget` passes; `flat_rf_c` headroom is still 68 against the limit of 64.
+
+### Open: desktop icon labels cannot be read in this setup
+
+- With patina-icons applied, the icons are drawn in theme colours, but the label text is pen 1 (0e0e14) on pen 0 (1a1b26): 1.13:1. In Gruvbox the same pens would give 1.23:1 (calculated).
+- The colours of pens 0-3 are the same as with the old patina-flat, so this branch did not cause it. The labels were not measured with the old build.
+- Workbench does not take the label pen from the new map. `desk_font_pens` (render/desk_core.c) writes the label pen to font.prefs during the Patina desktop apply. This rig ran patina-flat and patina-icons without that apply and has no font.prefs. That the full Patina fixes the labels is not checked.
+
+### Not checked
+
+- A live theme change (`gt_dos_select`). It needs the full Patina program; its build waited behind another session's ports build and was withdrawn. Gruvbox was tested by setting ENV:Patina/prefs and starting patina-flat with no pens held.
+- With pens still held (patina-icons applied), that way of changing the theme gives mixed colours: pens 0-7 stay in the old theme and the dynamic pens take the new one (4.18:1). Editing the prefs file by hand is not the normal route. `ip_sync` writes only when it obtains the pens, before this branch too.
+- The real A1200, screens with fewer than 8 bits, a desktop with DOpus.
+
+### Rig note
+
+The boot stopped in 2 bits at an IPrefs "Preferences" requester until Continue was clicked, so it was not an untouched clean boot. Likely cause, not proven: rig.py (608007b8) writes input.prefs with keymap `s`, and the os32 tree has no Devs/Keymaps/s (the boot log warns about it).
