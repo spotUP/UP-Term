@@ -558,10 +558,14 @@ def s_monocle_raise():
     ensure_windows(3)
     cmd('LAYOUT monocle')
     status_is(layout='monocle', tiled=3)
+    subprocess.run(['make', 'build/amiga/winactivate'], cwd=REPO, check=True, stdout=subprocess.DEVNULL)
+    ami.put(str(REPO / 'build' / 'amiga' / 'winactivate'), 'RAM:winactivate')
+    c.run('Protect RAM:winactivate +e')
     res = []
     for w in (STATE['wins'][0], STATE['wins'][1]):       # window A, then window B
-        activate(w)
-        res.append(bool(wait_for(lambda: topmost() == w, 1.5)))
+        # not activate(): ui_front raises the window itself, so the step would pass with a tiler that never raises
+        rc = c.run('RAM:winactivate %x' % w)[0]
+        res.append(rc == 0 and bool(wait_for(lambda: topmost() == w, 1.5)))
     return all(res), 'expected the activated window front-most within 1 s each time (A then B) vs %r' % (res,)
 
 

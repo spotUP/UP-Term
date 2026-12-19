@@ -1443,6 +1443,10 @@ $(BUILD)/amiga/iconpens: tests/amiga/iconpens.c $(PATINA_PIN)/src/.stamp
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -I$(PATINA_MOVED) -I$(PATINA_PIN)/src -o $@ tests/amiga/iconpens.c
 
+$(BUILD)/amiga/winactivate: tests/amiga/winactivate.c
+	@mkdir -p $(BUILD)/amiga
+	$(VC) -o $@ tests/amiga/winactivate.c
+
 $(BUILD)/amiga/wbpenprobe: tests/amiga/wbpenprobe.c
 	@mkdir -p $(BUILD)/amiga
 	$(VC) -o $@ tests/amiga/wbpenprobe.c
