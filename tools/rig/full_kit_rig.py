@@ -43,8 +43,8 @@ def installed_versions(text):
 
 def selftest():
     s, n = instrumented('FailAt 21\nUP-Term:bin/upkg install Packages/up-a_1.0-r1_m68k.ipk\nIf WARN\n'
-                        '    UP-Term:bin/upkg install Packages/upkg-uhc_1.6-r1_m68k.ipk\nEndIf\n'
-                        'UP-Term:bin/upkg install Packages/upkg-dopus_1.1-r1_m68k.ipk\n')
+                        '    UP-Term:bin/upkg install Packages/upkg-uhc_1.7-r1_m68k.ipk\nEndIf\n'
+                        'UP-Term:bin/upkg install Packages/upkg-dopus_1.2-r1_m68k.ipk\n')
     assert n == ['up-a', 'upkg-uhc'] and 'dopus' not in s and s.count('$RC') == 2 and s.startswith('FailAt 21\n'), s
     assert installed_versions('up-a - 1.0-r1 - text\nup-b - 2.0-r3\n') == {'up-a': '1.0-r1', 'up-b': '2.0-r3'}
     print('[OK] selftest')
