@@ -304,10 +304,12 @@ class EveryAddOn(unittest.TestCase):
     def test_the_base_uninstall_names_the_stand_alone_records_packages_txt_names(self):
         """The base Uninstall asks three questions of ENVARC:upkg: the names in it are packages.txt's"""
         base = mi.build(ROOT / 'dist/Uninstall', 'base')
+        for _, old, new in OLD_RECORDS:     # the migration renames name every record, upkg-dopus too
+            base = base.replace(pkgs.rename_lines([(old, new)]), '')
         names = set(re.findall(r'EXISTS ENVARC:upkg/(\S+)', base))
         # upkg-dopus leaves no assign, startup block or library behind: the base Uninstall has nothing to undo for it
         want = {r['record'].split('/')[-1] for r in ADDONS if r['needs-base'] == '-' and r['id'] != 'dopus'}
-        old = {o.split('/')[-1] for r in ADDONS for o, _ in pkgs.old_record(r)}    # the migration renames name the old records too
+        old = {o.split('/')[-1] for r in ADDONS for o, _ in pkgs.old_record(r)}    # the Flat line of the startup block names an old record
         self.assertEqual(names - old, want)
 
 
@@ -796,7 +798,7 @@ class UhcAddOn(unittest.TestCase):
                 st.pop()
         return st
 
-    def test_the_package_is_1_6_with_no_stubs_and_ships_unstartup_sh(self):
+    def test_the_package_is_1_7_with_no_stubs_and_ships_unstartup_sh(self):
         self.assertFalse((self.A / 'archives.txt').exists())
         self.assertFalse((self.A / 'stubs').exists())
         self.assertIn('fetch-uhc       Files/unstartup-uhc.sh', (self.A / 'parts.txt').read_text())
@@ -806,7 +808,7 @@ class UhcAddOn(unittest.TestCase):
         rule = mk[mk.index('\ndist-uhc:'):mk.index('\ndist-uhc:') + 700]
         self.assertIn('cp dist/unstartup.sh $(KIT_uhc)/Files/unstartup-uhc.sh', rule)
         self.assertNotIn('stubs', rule)
-        self.assertEqual(pkgs.get('uhc', 'version'), '1.6')
+        self.assertEqual(pkgs.get('uhc', 'version'), '1.7')
         self.assertEqual(pkgs.get('uhc', 'handed'), 'Files/unstartup-uhc.sh')
 
     def test_the_postinst_fetches_over_plain_http_because_the_kit_curl_has_no_tls(self):
