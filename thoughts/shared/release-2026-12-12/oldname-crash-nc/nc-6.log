@@ -1,0 +1,13 @@
+free space Rushhours before the base install: 1196516 blocks free, need 139.2 MB
+the base installed from /private/tmp/claude-501/s/501134551527/scratchpad/crashkit (over an older base)
+up-flat rc 0 Installing up-flat (1.2) on root.
+[PROGRESS 1/1] install up-flat
+[PROGRESS 1/1] unpack up-flat
+Configuring up-flat.
+[PROGRESS 1/1] configure up-flat
+   patina-flat..copied.
+   patina-icons..copied.
+   patina-gui..copied.
+Flat is installed in SYS:Flat: reboot to start the flat look (README.txt).
+--- shell
+ok 1 shell: the old Amarchy runs before the install
