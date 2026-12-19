@@ -374,8 +374,38 @@ static void bad_manifests(void)
     CHECK_INT(ud_compare(a, b, "VTC:distkit", &r, 0, 0), -1);   /* not sorted */
 }
 
+/* two copy parts delivered bin/date; one drops it, the other's is unchanged: date is not deleted
+ * (the coreutils and userland double listing: 43 tools would have gone from UP-Term:bin) */
+static void a_file_another_copy_part_still_delivers_is_not_deleted(void)
+{
+    static const char *const a_lines[] = {
+        "copy-coreutils 100 0000aaaa Files/coreutils/bin/date\n",
+        "copy-coreutils 50 0000bbbb Files/coreutils/bin/old\n",
+        "copy-userland 100 0000aaaa Files/userland/bin/date\n",
+        "copy-coreutils 0 00000000 copy#Files/coreutils/bin#bin\n",
+        "copy-userland 0 00000000 copy#Files/userland/bin#bin\n",
+        0
+    };
+    static const char *const b_lines[] = {
+        "copy-userland 100 0000aaaa Files/userland/bin/date\n",
+        "copy-coreutils 0 00000000 copy#Files/coreutils/bin#bin\n",
+        "copy-userland 0 00000000 copy#Files/userland/bin#bin\n",
+        0
+    };
+    char a[2048], b[2048];
+    ud_result r;
+    build(a, a_lines);
+    build(b, b_lines);
+    out[0] = 0;
+    CHECK_INT(ud_compare(a, b, "VTC:distkit", &r, collect, 0), 0);
+    CHECK_STR(out, "copy-coreutils: If EXISTS \"UP-Term:bin/old\"\ncopy-coreutils:   Delete \"UP-Term:bin/old\" QUIET\n"
+                   "copy-coreutils: EndIf\n");
+    CHECK_INT(r.gone, 2);
+}
+
 void suite_updiff(void)
 {
+    a_file_another_copy_part_still_delivers_is_not_deleted();
     same_kit();
     one_changed_step_file();
     copy_part_script();

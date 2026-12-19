@@ -179,6 +179,23 @@ static void emit_delete(ud_out *o, ud_part *p, const char *rest)
     say(o, p, "EndIf");
 }
 
+/* does a copy part of the new kit still put rest into this UP-Term: drawer? Two parts may
+ * deliver the same file (coreutils and userland both did): when one stops, the file stays.
+ * shortcut: the installed copy may be the dropped part's version, recopy it if two parts ever
+ * carry different builds of one file. */
+static int still_delivered(ud_out *o, const ud_result *r, const ud_list *b, const char *drawer, const char *rest)
+{
+    int i, k;
+    for (k = 0; k < r->nparts; k++) {
+        const ud_part *p = &r->part[k];
+        if (!p->copy || strcmp(p->drawer, drawer)) continue;
+        if (!join(o->line, sizeof(o->line), p->from, "/", rest, 0, 0, 0, 0, 0)) continue;
+        for (i = 0; i < b->n; i++)
+            if (!strcmp(b->l[i].path, o->line)) return 1;
+    }
+    return 0;
+}
+
 /* the handed path (index) that path is or is below, -1 for none */
 static int handed_of(const ud_out *o, const char *path)
 {
@@ -302,7 +319,7 @@ int ud_compare(char *oldtext, char *newtext, const char *kit, ud_result *r, ud_e
                 const char *rest = below(l->path, o->oldfrom[k]);
                 ud_part q = *p;
                 strcpy(q.drawer, o->olddrawer[k]);
-                if (rest) emit_delete(o, &q, rest);
+                if (rest && !still_delivered(o, r, &b, q.drawer, rest)) emit_delete(o, &q, rest);
                 p->run = 1;
             } else
                 p->run = 1;      /* a step part: its input set changed */
