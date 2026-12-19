@@ -769,7 +769,7 @@ class DopusAddOn(unittest.TestCase):
 
 
 class UhcAddOn(unittest.TestCase):
-    """upkg-uhc 1.5 installs UHC by running the author's own installer (uhcinstall). The host cannot run AmigaDOS:
+    """up-uhc 1.5 installs UHC by running the author's own installer (uhcinstall). The host cannot run AmigaDOS:
     these tests read the assembled script text and its line order (rig 8 runs the real thing, see
     thoughts/spot/term-findings/uhc-1.5-uhcinstall.md)."""
     A = ROOT / 'dist/addons/uhc'
