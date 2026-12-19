@@ -94,7 +94,7 @@ def wait_for(pred, secs, step=0.2):
 def row_index(mark=None):
     """index of the keymap row whose line holds `mark` (default ROW_MARK, AmTile TOGGLE), counted the way Winner indexes `RUN <n>`: winner.c reload()
     loads the table with keymap_reload_compact(cx_row_installed), which DROPS the terminal-scope rows (tab:, menuid:,
-    slash: = KS_TERMINAL in keymap_action_scope), so cx_row(n) and STATUS rows= count only the installed rows;
+    slash: = KS_TERMINAL in keymap_action_scope) except tab:new, MENU_AGENT and MENU_PREFS (config/cxdesc.c), so cx_row(n) and STATUS rows= count only the installed rows;
     "super+1..9" is nine rows. None when dist/keymap has no such row (Phase 3 not built)"""
     n, sect = 0, ''
     for l in KEYMAP.read_text(encoding='latin-1').splitlines():
@@ -103,7 +103,7 @@ def row_index(mark=None):
             sect = l
         elif sect == '[bind]' and l and not l.startswith(';') and '=' in l:
             action = l.split('=', 1)[1].strip()
-            if re.match(r'(tab|menuid|slash):', action):
+            if re.match(r'(tab|menuid|slash):', action) and not re.match(r'(tab:new|menuid:MENU_(AGENT|PREFS))(\s|$)', action):
                 continue
             if (mark or ROW_MARK) in l:
                 return n
@@ -566,8 +566,9 @@ def s_monocle_raise():
     res = []
     for w in (STATE['wins'][0], STATE['wins'][1]):       # window A, then window B
         # not activate(): ui_front raises the window itself, so the step would pass with a tiler that never raises
-        rc = c.run('RAM:winactivate %x' % w)[0]
-        res.append(rc == 0 and bool(wait_for(lambda: topmost() == w, 1.5)))
+        rc = c.run('RAM:winactivate ' + hexid(w))[0]
+        time.sleep(1)       # topmost() clicks: asked before the raise it would activate the old front window instead
+        res.append(rc == 0 and topmost() == w)
     return all(res), 'expected the activated window front-most within 1 s each time (A then B) vs %r' % (res,)
 
 
