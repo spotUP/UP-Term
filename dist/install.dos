@@ -280,10 +280,7 @@ If WARN
       If NOT WARN
         Delete >NIL: T:Startup-Sequence.up-term QUIET
         vsh reassign.sh "$updest" S:Startup-Sequence
-        If EXISTS T:Startup-Sequence.up-term
-          Copy T:Startup-Sequence.up-term S:Startup-Sequence CLONE QUIET
-          Delete >NIL: T:Startup-Sequence.up-term QUIET
-        EndIf
+; @include dist/common/copy-startup-sequence.dos
       EndIf
       If EXISTS ENV:upold
         If EXISTS "$upold"
@@ -535,10 +532,7 @@ If "$opticonlib" EQ "ICONLIB"
       Echo "UP-Term: S:Startup-Sequence has no SetPatch line: the RemLib block was NOT added."
       Echo "1" >ENV:UPTSSFAILREMLIB
     EndIf
-    If EXISTS T:Startup-Sequence.up-term
-      Copy T:Startup-Sequence.up-term S:Startup-Sequence CLONE QUIET
-      Delete >NIL: T:Startup-Sequence.up-term QUIET
-    EndIf
+; @include dist/common/copy-startup-sequence.dos
   EndIf
   Avail >NIL: FLUSH
   UnSet upiconlib

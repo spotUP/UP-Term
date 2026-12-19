@@ -383,7 +383,9 @@ class RecordMigration(unittest.TestCase):
             block = 'If EXISTS %s\n  If NOT EXISTS %s\n    Rename >NIL: %s %s\n  EndIf\nEndIf' % (old, new, old, new)
             self.assertIn(block, base, r['id'])
             self.assertLess(base.index(block), first_look, r['id'])
-        self.assertEqual(base.count('Rename >NIL:'), len(RENAMED))   # one per renamed record (10 since f686c417)
+        # one per renamed record (10 since f686c417); S:Startup-Sequence has renames of its own (copy-startup-sequence.dos)
+        records = [l for l in base.splitlines() if 'Rename >NIL:' in l and 'S:Startup-Sequence' not in l]
+        self.assertEqual(len(records), len(RENAMED))
 
     def test_the_base_itself_renames_nothing(self):
         self.assertEqual(mi.read_values('base')['RENAMERECORD'], '')
