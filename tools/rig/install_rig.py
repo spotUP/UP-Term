@@ -1236,7 +1236,7 @@ class OwnersAddons:
         data = ami.read_file('S:User-Startup')
         clean = data
         for pkg in self.pkgs:
-            # the ;BEGIN marker is the product's name (kept across the up-* package rename), not the archive's
+            # the ;BEGIN marker is the product's name (kept across the package renames), not the archive's
             if pkg in STARTUP_BLOCK:
                 clean = strip_upterm_blocks(clean, STARTUP_BLOCK[pkg])
         if clean != data:
