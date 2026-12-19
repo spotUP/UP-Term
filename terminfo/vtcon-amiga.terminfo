@@ -16,6 +16,25 @@
 # run in engine/vtengine.c). So no xenl either. vsh gets it for
 # AMIGA windows from the console (ACTION_VTCON_ENV, handler/slash.c).
 #
+# The window also ignores what console.device does not have: CSI G (hpa), CSI r
+# (csr) and ESC 7 / ESC 8 (sc, rc). Told hpa or csr, ncurses writes over the
+# wrong columns and leaves old rows on the screen (upkg browse). And its keys are
+# console.device's, with the 8-bit CSI: the strings below are those of amiga_key
+# in engine/vtengine.c. With vtcon's strings the cursor keys did nothing.
+#
+# tools/gen_16color_terminfo.py reads the capabilities below from this file.
+#
 # Build after terminfo/vtcon.terminfo: tic -x -o <dir> terminfo/vtcon-amiga.terminfo
 vtcon-amiga|vtcon Amiga console (AMIGA personality, no back colour erase, wraps at once),
-	bce@, xenl@, use=vtcon,
+	bce@, xenl@, hpa@, csr@, sc@, rc@,
+	kbs=^H, kdch1=^?, kcbt=\233Z,
+	kcuu1=\233A, kcud1=\233B, kcuf1=\233C, kcub1=\233D,
+	kri=\233T, kind=\233S, kRIT=\233 @, kLFT=\233 A, khlp=\233?~,
+	kf1=\2330~, kf2=\2331~, kf3=\2332~, kf4=\2333~, kf5=\2334~,
+	kf6=\2335~, kf7=\2336~, kf8=\2337~, kf9=\2338~, kf10=\2339~,
+	kf11=\23320~, kf12=\23321~,
+	kf13=\23310~, kf14=\23311~, kf15=\23312~, kf16=\23313~, kf17=\23314~,
+	kf18=\23315~, kf19=\23316~, kf20=\23317~, kf21=\23318~, kf22=\23319~,
+	kf23=\23330~, kf24=\23331~,
+	kich1=\23340~, kpp=\23341~, knp=\23342~, khome=\23344~, kend=\23345~,
+	use=vtcon,
