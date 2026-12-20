@@ -54,3 +54,9 @@ Patches 0065 and 0066, build, then `upkg_install_all_rig.py --only 2` and `--onl
 - The kit guard refused the base install because `build/dist/up-term` is older than `dist/` (`make dist-base` needed).
   The runs used `--rig-base`: the rig's own older UP-Term base (VERSIONS 1.0 5a2b63a3) with the current upkg programs.
 - The host checks of upkg were not run; there is no built host binary.
+
+## Rerun with patches 0065 and 0066 (2026-12-19, rig 9, --max, --rig-base)
+
+upkg md5 8ea3ba753946933347d76e6b566336fb (upterm-ports 036b2a2b7), upkg-ui and upkg-ask unchanged. Check 1 PASS,
+check 2 PASS (the question is shown once, the typed answer is recorded), check 4 PASS (Shift+U says 2, Shift+I says 3
+and shows the question). This proves cause A and cause B. Check 3 was not rerun with this build.
