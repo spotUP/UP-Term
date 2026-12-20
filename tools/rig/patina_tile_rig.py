@@ -211,7 +211,7 @@ def close_win(addr):
             break
         else:
             return False
-    gone = wait_for(lambda: addr not in boxes(), 3) is not None      # a click that closed nothing must not drop the window from STATE
+    gone = wait_for(lambda: addr not in boxes(), 3)      # False on timeout: a click that closed nothing (gadget covered) must not drop the window from STATE
     if gone and addr in STATE['wins']:
         STATE['wins'].remove(addr)
     return gone
@@ -343,15 +343,25 @@ def env_text():
     return c.run('Type ' + ENV_FILE)[1].strip()
 
 
+def window_list():
+    """every window of the front screen as "title @address box", for a failure message: an extra one may be tiled"""
+    return ['%s @%s %r' % (b[4], a, b[:4]) for a, b in boxes().items()]
+
+
 def strip_tile_prefs():
     """no tile-layout/ratio/nmaster keys in the prefs: AmTile starts at its boot default (an earlier run's persisted layout
-    otherwise changes the cells every later step expects)"""
+    otherwise changes the cells every later step expects). welcome-shown = on, in its home file Patina/prefs (Winner does not
+    read it from Winner/prefs): the first-run window "Welcome to Winner" covers close gadgets and takes Super+Right"""
     for d in ('ENV:', 'ENVARC:'):
-        f = d + 'Winner/prefs'
-        raw = ami.read_file(f)
-        if raw is not None:
-            keep = [l for l in raw.decode('latin-1').splitlines()
-                    if not l.strip().startswith(('tile-layout', 'tile-ratio', 'tile-nmaster'))]
+        for drawer, drop, add in (('Winner', ('tile-layout', 'tile-ratio', 'tile-nmaster'), []),
+                                  ('Patina', ('welcome-shown',), ['welcome-shown = on'])):
+            f = d + drawer + '/prefs'
+            raw = ami.read_file(f)
+            if raw is None:   # a fresh boot may have neither the drawer nor the file
+                if not add:
+                    continue
+                c.run('MakeDir ' + d + drawer)
+            keep = [l for l in (raw or b'').decode('latin-1').splitlines() if not l.strip().startswith(drop)] + add
             with tempfile.NamedTemporaryFile('w', delete=False, encoding='latin-1') as t:
                 t.write('\n'.join(keep) + '\n')
             ami.put(t.name, f)
@@ -368,8 +378,10 @@ def s_start():
     STATE['wins'] = []
     a, b = open_win(), open_win()
     time.sleep(1)
-    return bool(ok and a and b and len(mine()) == 2 and tile_status() is None), \
-        'Winner up %s, windows %r %r, AMTILE port %s' % (bool(ok), a, b, 'absent' if tile_status() is None else 'PRESENT')
+    welcome = any('Welcome to Winner' in w for w in window_list())
+    return bool(ok and a and b and not welcome and len(mine()) == 2 and tile_status() is None), \
+        'Winner up %s, windows %r %r, AMTILE port %s, welcome window %s, screen %r' % (
+            bool(ok), a, b, 'absent' if tile_status() is None else 'PRESENT', welcome, window_list())
 
 
 def s_row_on():
@@ -651,20 +663,24 @@ def s_float_toggle():
         send('AMTILE', 'FLOAT OFF ' + hexid(a))
     cmd('LAYOUT dwindle')
     st0 = status_is(tiled=3)
+    seen0, list0 = tile_status(), window_list()
     f0 = tile_floats()
     addr = STATE['wins'][0]
     rc_on, _ = send('AMTILE', 'FLOAT ON ' + hexid(addr))
     st1 = status_is(tiled=2)
+    seen1 = tile_status()
     f1 = tile_floats()
     ok2 = bool(wait_for(lambda: sorted(expected(2)) == sorted(b[:4] for a, b in mine() if a != addr), 3))
     rc_off, _ = send('AMTILE', 'FLOAT OFF ' + hexid(addr))
     st2 = status_is(tiled=3)
+    seen2 = tile_status()
     rc_bad, _ = send('AMTILE', 'FLOAT ON 00000001')
     rc_word, _ = send('AMTILE', 'FLOAT MAYBE')
     ok = (st0 and rc_on == 0 and st1 and f0 is not None and f1 == f0 + 1 and ok2 and rc_off == 0 and st2 and
           tile_floats() == f0 and rc_bad == 5 and rc_word == 10)
-    return bool(ok), 'rc on %r tiled3 %r tiled2 %r floats %r -> %r, rest on 2-layout %s, rc off %r back to 3 %r, bogus id rc %r (5), bad word rc %r (10)' % (
-        rc_on, bool(st0), bool(st1), f0, f1, ok2, rc_off, bool(st2), rc_bad, rc_word)
+    return bool(ok), 'rc on %r tiled3 %r tiled2 %r floats %r -> %r, rest on 2-layout %s, rc off %r back to 3 %r, bogus id rc %r (5), bad word rc %r (10); STATUS %r, floated %r, back %r; mine %r; screen before %r, after %r' % (
+        rc_on, bool(st0), bool(st1), f0, f1, ok2, rc_off, bool(st2), rc_bad, rc_word, seen0, seen1, seen2, STATE['wins'],
+        list0, window_list())
 
 
 def s_swap_right():
