@@ -1294,19 +1294,19 @@ def setup():
     kit = kit_upterm_dir(c.run('Assign UP-Term: EXISTS', 20)[1])
     c.run('Copy %s/bin %s ALL QUIET' % (kit, SETUP_BIN), 120)
     for n in SETUP_NAMES:
-        ami.put(os.path.join(REPO, 'build/amiga', n), '%s/%s' % (SETUP_BIN, n))
+        ami.put(str(stage_rig.local_file(n)), '%s/%s' % (SETUP_BIN, n))
     # VTCX:Apps first so the fresh build shadows the kit's copies in UP-Term:bin;
     # the kit goes after it so upkg and the rest of the kit still resolve.
     # Always with a target: Assign UP-Term: alone deletes the assign.
     c.run('Assign UP-Term: VTCX:Apps', 20)
     c.run('Assign UP-Term: "%s" ADD' % kit, 20)
     for n in SETUP_NAMES:                             # md5sum is on the rig once UP-Term:bin resolves; absent: unverified
-        with open(os.path.join(REPO, 'build/amiga', n), 'rb') as fh:
+        with open(stage_rig.local_file(n), 'rb') as fh:
             want = hashlib.md5(fh.read()).hexdigest()
         out = c.run('%s/md5sum %s/%s' % (SETUP_BIN, SETUP_BIN, n), 30)[1]
         got = re.search(r'[0-9a-f]{32}', out)
         if got:
-            check(got.group(0) == want, 'setup: %s/%s matches build/amiga/%s' % (SETUP_BIN, n, n))
+            check(got.group(0) == want, 'setup: %s/%s matches the host build' % (SETUP_BIN, n))
         else:
             print('setup: md5 of %s not checked (no md5sum on the rig): %s' % (n, out.strip()[:60]), flush=True)
     if not start_patina('setup'):
