@@ -23,7 +23,7 @@
 #               perl, plain tools). upkg browse launches it on Enter; the .ipk control file
 #               and the Packages index carry it as `Launch:`
 # id    archive    version  needs-base  ixemul  record                 handed                                                consumes  launch
-base    up-term    1.3      -           -       UP-Term:               -                                                     vtcon,ixemul-vtcon,upterm-ports,tmux-amiga,screen-amiga/src  -
+base    up-term    1.4      -           -       UP-Term:               -                                                     vtcon,ixemul-vtcon,upterm-ports,tmux-amiga,screen-amiga/src  -
 claude  upkg-claude  1.3      -           -       ENVARC:upkg/upkg-claude  Files/Claude                                          vtcon  C:Claude
 pi      upkg-pi      1.1      -           -       ENVARC:upkg/upkg-pi      Files/amiga-pi                                        amiga-pi,vtcon  C:amiga-pi
 nvim    upkg-nvim    1.1      1.0         80      UP-Term:pkg/upkg-nvim    Files/nvim                                            neovim-amiga,ixemul-vtcon  UP-Term:nvim/bin/nvim
@@ -52,5 +52,5 @@ zip     upkg-zip    1.1      1.0         80      UP-Term:pkg/upkg-zip     Files/
 dopus   upkg-dopus   1.2      -           -       ENVARC:upkg/upkg-dopus   Files/os3,Files/os3-68000,Files/toolbar                                   vtcon  DOpus5:DirectoryOpus
 uhc     upkg-uhc     1.7      1.0         -       UP-Term:pkg/upkg-uhc     Files/unstartup-uhc.sh                                                          vtcon  -
 sqlite  upkg-sqlite  1.2      1.0         80      UP-Term:pkg/upkg-sqlite  Files/userland/bin/sqlite3                            upterm-ports,ixemul-vtcon  UP-Term:bin/sqlite3
-flat    upkg-patina  1.3  -    -  ENVARC:upkg/upkg-patina  -  patina  -
+flat    upkg-patina  2.0  -    -  ENVARC:upkg/upkg-patina  -  patina  -
 winner  upkg-winner  1.7  1.2  -  UP-Term:pkg/upkg-winner  Files/Winner,Files/patina-menu,Files/patina-index,Files/amnotify,Files/AmTile,Files/wbstartup,Files/bar.conf  winner  UP-Term:bin/Winner
