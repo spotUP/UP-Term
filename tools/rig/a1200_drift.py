@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """a1200_drift.py -- does a real Amiga hold what the kits in build/dist would install: the base and every add-on.
 
-   AMI_HOST=<ip> AMI_PORT=<port> AMI_TOKEN=<key> python3 -I tools/rig/a1200_drift.py [--dist DIR] [--nofpu]
+   AMI_HOST=<ip> AMI_PORT=<port> AMI_TOKEN=<key> python3 -I tools/rig/a1200_drift.py [--dist DIR] [--nofpu] [--only ARCHIVE]...
+
+--only compares just the named packages (build/dist names, e.g. upkg-perl), to finish a run the network ended.
 
 Read only. For every package of dist/packages.txt with a record on the machine (packages.txt column `record`) it compares
   - the version in the installed VERSIONS with the kit's,
@@ -178,9 +180,12 @@ def parse_md5sum(output):
 
 def amiga_exec(command):
     """The output of an AmigaDOS command on the machine; no answer ends the run, it must not read as "nothing there"."""
-    r = subprocess.run([sys.executable, "-I", str(AMI), "exec", command, "120"], capture_output=True)
-    out = r.stdout.decode("utf-8", "replace")
-    if r.returncode or not out.startswith("rc "):
+    for _ in range(3):    # every command here only reads, so one that a dropped connection ended can run again
+        r = subprocess.run([sys.executable, "-I", str(AMI), "exec", command, "120"], capture_output=True)
+        out = r.stdout.decode("utf-8", "replace")
+        if not r.returncode and out.startswith("rc "):
+            break
+    else:
         sys.stderr.write("a1200_drift: REFUSED: the Amiga did not answer: %s\n" % r.stderr.decode("utf-8", "replace").strip()[-300:])
         raise SystemExit(2)
     return out.partition("\n")[2]
@@ -194,7 +199,7 @@ def amiga_md5s(wanted):
             got.update({p.lower(): m for p, m in parse_md5sum(amiga_exec(MD5 + " " + " ".join(chunk))).items()})
             chunk.clear()
     for p in wanted:
-        p = '"%s"' % p if " " in p else p
+        p = '"%s"' % p if re.search(r"[^\w:/.+-]", p) else p    # `[` bare is a pattern character
         if len(chunk) == CHUNK or sum(map(len, chunk)) + len(p) > CHUNK_CHARS:
             flush()
         chunk.append(p)
@@ -220,6 +225,11 @@ def verdicts(files, amiga):
 def main(argv):
     dist = pathlib.Path(argv[argv.index("--dist") + 1]) if "--dist" in argv else ROOT / "build/dist"
     rows = pkgs.rows()
+    only = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--only"]
+    unknown = set(only) - {r["archive"] for r in rows}
+    if unknown:
+        print("REFUSED  no such package: %s" % " ".join(sorted(unknown)))
+        return 2
     record = lambda r: r["record"] if r["record"].endswith(":") else r["record"] + "/"
     old = [(o + "/", r["archive"]) for r in rows for o, _ in pkgs.old_record(r)]
     old += [(place + n + "/", None) for n in DEV_PACKAGES for place in ("UP-Term:pkg/", "ENVARC:upkg/")]
@@ -234,6 +244,8 @@ def main(argv):
             print("old name %s is still recorded%s" % (rec.rstrip("/"), ", now " + now if now else ": a development package"))
     absent = []
     for r in rows:
+        if only and r["archive"] not in only:
+            continue
         if (record(r) + "VERSIONS").lower() not in there:
             absent.append(r["archive"])
             continue
@@ -258,6 +270,7 @@ def main(argv):
             if state in ("DIFF", "missing"):
                 drift += 1
                 print("%-8s %s: %s" % (state, r["archive"], path))
+        print("done     %s: %d files" % (r["archive"], len(files)), flush=True)
     print("not installed: %s" % (" ".join(absent) or "none"))
     print("%d package(s) compared, %d drift, %d refused: %s"
           % (compared, drift, refused, "REFUSED" if refused else "DRIFT" if drift else "current"))

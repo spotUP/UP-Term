@@ -207,6 +207,13 @@ class Machine(unittest.TestCase):
         f.write_text(f.read_text().replace(pin("winner")[:7], "0000000"))
         self.refused(r"(?m)^REFUSED  upkg-winner: the kit is built from winner 0000000, tools/winner\.rev pins ")
 
+    def test_only_the_named_package_is_compared(self):
+        self.files["UP-Term:bin/vsh"] = b"old"
+        rc, out = self.run_tool("--only", "upkg-winner")[:2]
+        self.assertEqual(rc, 0, out)
+        self.assertIn("1 package(s) compared", out)
+        self.assertEqual(self.run_tool("--only", "upkg-nosuch")[0], 2)
+
     def test_no_upterm_on_the_machine(self):
         self.files.clear()
         self.refused("^REFUSED  no UP-Term:VERSIONS")
@@ -224,6 +231,22 @@ class NoAnswer(unittest.TestCase):
                 d.main([])
         self.assertEqual(stop.exception.code, 2)
         self.assertIn("did not answer", err.getvalue())
+
+    def test_a_dropped_connection_is_tried_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ami, mark = pathlib.Path(tmp) / "ami.py", pathlib.Path(tmp) / "mark"
+            ami.write_text("import os, sys\nif not os.path.exists(%r):\n    open(%r, 'w').close()\n    sys.exit('timed out')\n"
+                           "print('rc 0\\nhello')\n" % (str(mark), str(mark)))
+            self.addCleanup(setattr, d, "AMI", d.AMI)
+            d.AMI = ami
+            self.assertEqual(d.amiga_exec("Echo hello").strip(), "hello")
+
+    def test_a_pattern_character_is_quoted(self):
+        self.addCleanup(setattr, d, "amiga_exec", d.amiga_exec)
+        asked = []
+        d.amiga_exec = lambda command: asked.append(command) or ""
+        d.amiga_md5s(["UP-Term:bin/[", "C:vsh"])
+        self.assertEqual(asked, [d.MD5 + ' "UP-Term:bin/[" C:vsh'])
 
 
 if __name__ == "__main__":
