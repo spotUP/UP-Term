@@ -37,7 +37,7 @@ USER_OWNED = ("bar.conf", "screenrc", "tmux.conf", "vshrc", "banner", "up-term.c
 RECORD_FILES = ("VERSIONS", "MANIFEST")   # they name the build's date and commit; the version is compared on its own
 DEV_PACKAGES = ("up-winner",)             # Winner's development package: no row, no rename
 # Parts of this repository and its siblings that go into no kit: a change there does not make a kit stale.
-NOT_IN_KITS = ("thoughts", "tests", "tools/rig", "CLAUDE.md", "RULES.md", "CONTRIBUTING.md", ".claude", ".github")
+NOT_IN_KITS = ("thoughts", "tests", "tools/test_*", "tools/rig", "CLAUDE.md", "RULES.md", "CONTRIBUTING.md", ".claude", ".github")
 # Media the kit lays in the UP-Term: drawer (install.dos `Copy share/updemo/earth.anim UP-Term:share/updemo`), by path in the
 # drawer -> file in dist/. A rig whose UP-Term: tree predates one of these shows UPDemo's coded fallback, not the media
 # (RIG-DRIFT-MEDIA, rig 91, 2026-11-03: no earth.anim, the kitty scene judged on the wrong picture).

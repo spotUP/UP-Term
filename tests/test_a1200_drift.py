@@ -193,6 +193,15 @@ class Machine(unittest.TestCase):
         os.utime(self.source, (later, later))
         self.refused(r"(?m)^REFUSED  up-term: the kit is older than \S+/engine\.c: run make dist$")
 
+    def test_a_later_change_to_a_tool_test_leaves_the_kit_current(self):
+        test = self.repo / "tools/test_x.py"
+        test.parent.mkdir()
+        test.write_text("1")
+        self.git("add", "tools/test_x.py")
+        later = (self.dist / "up-term/Files/VERSIONS").stat().st_mtime + 10
+        os.utime(test, (later, later))
+        self.assertEqual(self.run_tool()[0], 0)
+
     def test_kit_from_another_commit_than_the_pin(self):
         f = self.dist / "upkg-winner/Files/VERSIONS"
         f.write_text(f.read_text().replace(pin("winner")[:7], "0000000"))
