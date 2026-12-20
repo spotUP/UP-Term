@@ -395,9 +395,10 @@ def x9_open_menu():
     time.sleep(0.5)
     c.run('Delete >NIL: ENV:PATINA_ROWS QUIET')   # the rows are read from the sentinel, not the screen
     ami.key(RAW['space'], LAMIGA)              # over the terminal: the text menu
-    # read at once: screen_text() clicks nothing before its quiet read (MENU-ACTIVE-RACE, typewin.screen_text)
+    # read only once the menu window is there: a quiet read is a request to the active window, so a read before that goes to
+    # the host and adds 1 to its km-hits (right_enters read km-hits +2, 0 expected, rig 8 2026-12-20)
     for _ in range(30):
-        if 'Filter' in screen_text():
+        if text_menu_windows() and 'Filter' in screen_text():
             return True
         time.sleep(0.5)
     return False
