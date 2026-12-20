@@ -337,7 +337,7 @@ def kit_shadow_src(name):
         return USERLAND_SRC / name.split("/", 1)[1]
     if kitset.addon_src(ROOT, name, paths.UPTERM_ROOT):    # C:Claude, C:amiga-pi come from their own build (kitset.ADDONS)
         return kitset.addon_src(ROOT, name, paths.UPTERM_ROOT)
-    if name == "vtcon-handler":                             # the CPU's build: .000 on --a500
+    if A500 and name == "vtcon-handler":                    # the 68000 build, as in program_pairs
         return built_handler()
     return (ROOT / "dist" if name in a1200_drift.DIST_SOURCES else build_amiga()) / name
 
