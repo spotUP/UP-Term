@@ -880,7 +880,7 @@ WINNER
   the program instead, and a full-screen terminal always gets the text
   menu. The setting patina-app-icons = generic, amiga or none picks the icons of app
   rows (amiga: their .info images; none: no icon column). The Prefs program
-  sets both on its Patina page (Menu mode, App icons). You can also run
+  sets both on its Winner page (Menu mode, App icons). You can also run
   them by hand:
     patina-gui menu [node]      the menu (node: a menu id, default root)
     patina-gui viewer           the list of every key

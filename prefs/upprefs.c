@@ -151,7 +151,7 @@ struct app {
 static struct TextAttr topaz8 = { (STRPTR)"topaz.font", 8, FS_NORMAL, FPF_ROMFONT };
 
 static STRPTR page_labels[] = { (STRPTR)"General", (STRPTR)"Colors", (STRPTR)"Palette",
-                                (STRPTR)"Keyboard", (STRPTR)"Advanced", (STRPTR)"Patina",
+                                (STRPTR)"Keyboard", (STRPTR)"Advanced", (STRPTR)"Winner",
 #if PG_FLAT_SHOWN
                                 (STRPTR)"Flat Look",
 #endif
@@ -1032,7 +1032,7 @@ static int commit(struct app *a, int keep)
         return 0;
     }
     if (r != PREFS_INSTALL_OK) {
-        puts_(msg, 0, "Patina preferences could not be written.", -1);
+        puts_(msg, 0, "Winner preferences could not be written.", -1);
         set_status(a, msg);
         return 0;
     }
@@ -2129,7 +2129,7 @@ int main(void)
 
     /* `UP-Term Prefs ?` shows the usage and ends; the one argument is the keyword PATINA */
     if (qmark_line((const char *)GetArgStr())) {
-        PutStr((STRPTR)"UP-Term Prefs [PATINA]: opens the preferences window; PATINA opens it on the Patina page\n");
+        PutStr((STRPTR)"UP-Term Prefs [PATINA]: opens the preferences window; PATINA opens it on the Winner page\n");
         return RETURN_OK;
     }
     IntuitionBase = (struct IntuitionBase *)OpenLibrary((STRPTR)"intuition.library", 39L);
