@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ami.py -- the rig's Amiga client, a client of wasabid (https://github.com/creep-ltx/wasabi, `make wasabi`).
    ami.py ping | info | reboot | exec "cmd" [secs] | menus [win] | uitree | requesters | ui verb win gadget [text]
-          | shot out.png [x y w h] | rexx "program" | get path out | put local path
+          | shot out.png [x y w h] [--square] | rexx "program" | get path out | put local path
           | key code [qual] | type text | screens
           | gclick win gadget   (clicks a uitree gadget by its id, matched exactly: '90' is not '290'; 'string:2' = the 2nd
                                  String gadget of the window, any kind works: MUI gadgets all have id 0; also ui click/settext)
@@ -778,6 +778,13 @@ def open_window(icon='SYS:System/UP-Term', wait=20):
 def png(path, w, h, rows):
     _m().write_png(path, w, h, b''.join(rows))
 
+def square_rows(w, h, rows):
+    # Copy of a grab with hires non-square pixels made square: rows doubled when the screen is 640+ wide and at
+    # most 300 tall (hires, no interlace). shortcut: width/height guess, not the DisplayInfo Resolution ticks,
+    # which wasabi does not report; upgrade when a screen-mode query exists. Returns (w, h, rows).
+    k = 2 if w >= 640 and h <= 300 else 1
+    return w, h * k, [r for r in rows for _ in range(k)]
+
 def ks13():
     """True when this rig was started with --ks13 (rig.py start_ks13): no wasabid, exec goes through exec13."""
     try:
@@ -846,8 +853,14 @@ def main(a):
     elif cmd == 'screens':
         b = req(0x0A); print(b.hex())
     elif cmd == 'shot':
+        sq = '--square' in a
+        a = [x for x in a if x != '--square']
         w, h, rows = grab(tuple(map(int, a[2:6])) if len(a) >= 6 else None)
         png(a[1], w, h, rows); print(a[1], w, h)
+        if sq:   # a second copy, name.square.png; the raw shot above stays the pixel-measuring grid
+            sw, sh, srows = square_rows(w, h, rows)
+            sp = a[1][:-4] + '.square.png' if a[1].endswith('.png') else a[1] + '.square.png'
+            png(sp, sw, sh, srows); print(sp, sw, sh)
     elif cmd == 'key':
         # a raw key code (hex) and qualifier (hex): down, then up
         code, qual = int(a[1], 16), int(a[2], 16) if len(a) > 2 else 0
