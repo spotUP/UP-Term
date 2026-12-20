@@ -1,37 +1,43 @@
 #!/usr/bin/env python3
-"""a1200_drift.py -- which UP-Term programs on a real Amiga differ from this checkout's build (build/amiga).
+"""a1200_drift.py -- does a real Amiga hold what the kits in build/dist would install: the base and every add-on.
 
-   AMI_HOST=<ip> AMI_PORT=<port> AMI_TOKEN=<key> python3 -I tools/rig/a1200_drift.py [--build DIR] [--nofpu]
+   AMI_HOST=<ip> AMI_PORT=<port> AMI_TOKEN=<key> python3 -I tools/rig/a1200_drift.py [--dist DIR] [--nofpu]
 
-One line per installed file: `same`, `DIFF` or `missing`, with the file's path on the Amiga. The paths come from
-the `Copy` lines of dist/install.dos (what the kit installs where), not from a second list: a program the kit
-copies to C:, L:, DEVS: or UP-Term:bin is checked at that place; dist/keymap is checked at ENVARC:up-term/keymap
-and ENV:up-term/keymap (DIST_SOURCES). The kit's patched libraries, which the Installer
-'libs' step puts in LIBS:, are not Copy lines of a built program: LIBS:ixemul.library and LIBS:ixnet.library are
-checked against paths.IXEMUL_LIB (paths.IXEMUL_LIB_SOFT with --nofpu, the build for a machine with no FPU) and
-paths.IXNET_LIB, the files rig.py start stages in VTC:ixp6. md5 is read on the Amiga (UP-Term:bin/md5sum)
-over ami.py. Exit status 1 when anything differs or is missing. The rig's start-time [WARN] (rig.build_drift)
-checks the same build files against a rig's VTC: copies; this is the same check against an installed Amiga."""
+Read only. For every package of dist/packages.txt with a record on the machine (packages.txt column `record`) it compares
+  - the version in the installed VERSIONS with the kit's,
+  - the md5 (UP-Term:bin/md5sum over ami.py) of every file the Copy lines of the kit's own install.dos lay down, at the
+    place they lay it. A file that is the user's once it is there (USER_OWNED, icons) is checked for existence only. A
+    Copy inside an If is a choice of the install: its file may be absent, but not different.
+A package recorded under an old name (dist/package-renames.txt) or as the development package up-winner is drift.
+The kit's ixemul.library (the soft-float one with --nofpu) and ixnet.library are checked in LIBS:.
+
+A kit that is missing or older than its sources proves nothing, so that package is REFUSED, not compared: stale_kit().
+
+Prints a line per drift or refusal, the packages that are not installed, and a summary. Exit status: 0 current, 1 drift,
+2 refused (also when the machine does not answer or has no UP-Term).
+
+Not seen: what install.dos writes or edits itself (Startup-Sequence blocks, $variables in Copy lines such as the patched
+icon.library), what a package downloads (uhc, AmiSSL), and what the user wrote into a USER_OWNED file."""
 import hashlib, os, pathlib, re, subprocess, sys
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths
-
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import paths, pkgs
+
 AMI = HERE / "ami.py"
-CHUNK = 12           # files per md5sum call (command line length)
+CHUNK = 12           # files per md5sum call, and
+CHUNK_CHARS = 400    # their length (command line length)
 MD5 = "UP-Term:bin/md5sum"
-# Files the kit copies from dist/ rather than build/amiga, checked like built programs. keymap is checked whole:
-# the user's own rows live in ENVARC:up-term/keymap.user, so the installed keymap must equal dist/keymap exactly.
-# solidwin/SolidWin is Thomas Rapp's binary the kit ships unchanged (Copy solidwin/SolidWin C:SolidWin); listing it here
-# puts C:SolidWin in every rig's kit set (kitset.derive, RIG-SOLIDWIN) and in the A1200 drift check.
+# Files the base kit copies from dist/ rather than build/amiga, for the rigs' kit set (kitset.derive, RIG-SOLIDWIN).
+# solidwin/SolidWin is Thomas Rapp's binary the kit ships unchanged (Copy solidwin/SolidWin C:SolidWin).
 DIST_SOURCES = ("keymap", "solidwin/SolidWin")
-# Data the kit lays down, by install.dos source name -> file in dist/. lucide.dat and outline.dat are built into dist/Patina
-# (Patina's make lucide-dat, in the pinned build); bar.conf is the user's once it exists (install.dos copies it only when absent), so it is
-# checked for existence only (USER_OWNED); the theme drawer (`Copy patina-themes <dir> ALL`) is DATA_DRAWERS.
-DATA_FILES = {"lucide/lucide.dat": "Patina/Icons/lucide.dat", "lucide/outline.dat": "Patina/Icons/outline.dat", "bar.conf": "bar.conf"}
-DATA_DRAWERS = {"patina-themes": "patina-themes"}
-USER_OWNED = ("bar.conf",)
+# Settings the user edits after the install, by file name in the kit. The keymap is not one: the user's own rows live in
+# ENVARC:up-term/keymap.user, so the installed keymap must equal the kit's.
+USER_OWNED = ("bar.conf", "screenrc", "tmux.conf", "vshrc", "banner", "up-term.conf", "upkg.conf")
+RECORD_FILES = ("VERSIONS", "MANIFEST")   # they name the build's date and commit; the version is compared on its own
+DEV_PACKAGES = ("up-winner",)             # Winner's development package: no row, no rename
+# Parts of this repository and its siblings that go into no kit: a change there does not make a kit stale.
+NOT_IN_KITS = ("thoughts", "tests", "tools/rig", "CLAUDE.md", "RULES.md", "CONTRIBUTING.md", ".claude", ".github")
 # Media the kit lays in the UP-Term: drawer (install.dos `Copy share/updemo/earth.anim UP-Term:share/updemo`), by path in the
 # drawer -> file in dist/. A rig whose UP-Term: tree predates one of these shows UPDemo's coded fallback, not the media
 # (RIG-DRIFT-MEDIA, rig 91, 2026-11-03: no earth.anim, the kitty scene judged on the wrong picture).
@@ -41,70 +47,119 @@ KIT_MEDIA = {"share/updemo/earth.anim": "updemo/earth.anim",
              "share/updemo/photo.png": "updemo/photo.png"}
 
 
-def lib_entries(nofpu=False):
-    """[(name, Amiga path, source file)] for the kit's ixemul.library and ixnet.library, sources from paths.py.
-    LIBS: may be several drawers; md5sum opens LIBS:<name> the way every program does, so it reads the first one,
-    the copy that is in use (install.dos replaces the one Which finds, which is that same first one)."""
-    ixemul = paths.IXEMUL_LIB_SOFT if nofpu else paths.IXEMUL_LIB
-    return [("ixemul.library", "LIBS:ixemul.library", ixemul), ("ixnet.library", "LIBS:ixnet.library", paths.IXNET_LIB)]
+def copy_lines(install_dos_text):
+    """[(inside an If, [source], destination, ALL given)] for every Copy line of an install.dos."""
+    out, depth = [], 0
+    for line in install_dos_text.splitlines():
+        words = [q or w for q, w in re.findall(r'"([^"]*)"|(\S+)', line)]
+        first = words[0].lower() if words else ""
+        if first in ("if", "endif"):
+            depth += 1 if first == "if" else -1
+        if first != "copy":
+            continue
+        args = [w for w in words[1:] if w.upper() not in ("CLONE", "QUIET", "ALL", ">NIL:")]
+        if len(args) > 1:
+            out.append((depth > 0, args[:-1], args[-1], any(w.upper() == "ALL" for w in words)))
+    return out
+
+
+def join(drawer, name):
+    return drawer + ("" if drawer.endswith((":", "/")) else "/") + name
+
+
+def program_copies(install_dos_text, names):
+    """[(name, Amiga path, inside an If)] for the Copy lines, ALL ones aside, whose sources are in `names`. `Copy a b DIR`
+    puts every source in DIR; a single source goes to the named file, unless the destination ends in ':' or '/' or the
+    script makes it with MakeDir (a drawer)."""
+    drawers = {w.strip('"').lower() for line in install_dos_text.splitlines()
+               if line.split()[:1] and line.split()[0].lower() == "makedir" for w in line.split()[1:]}
+    out = []
+    for optional, srcs, dest, whole in copy_lines(install_dos_text):
+        drawer = len(srcs) > 1 or dest.endswith((":", "/")) or dest.lower() in drawers
+        out += [(s, join(dest, s.rsplit("/", 1)[-1]) if drawer else dest, optional) for s in srcs if s in names and not whole]
+    return out
 
 
 def install_map(install_dos_text, built_names):
-    """[(build file name, Amiga path)] from the Copy lines of install.dos whose sources are built programs.
-    `Copy a b DIR` puts every source in DIR; a single source goes to the named file, unless the destination
-    ends in ':' or '/' (a drawer). Copies of drawers (ALL) and sources not built are skipped; a
-    line's other, built sources are still checked."""
-    built, out = set(built_names), []
-    for line in install_dos_text.splitlines():
-        words = line.split()
-        if not words or words[0].lower() != "copy" or any(w.upper() == "ALL" for w in words):
+    """[(build file name, Amiga path)] from the Copy lines of install.dos whose sources are built programs. Copies of
+    drawers (ALL) and sources not built are skipped; a line's other, built sources are still checked."""
+    return list(dict.fromkeys((s, p) for s, p, _ in program_copies(install_dos_text, set(built_names))))
+
+
+def kit_files(files_dir, flat=None, ixemul=None):
+    """{Amiga path: (optional, [kit file])} for what the install.dos of the kit drawer `files_dir` lays down. Several kit
+    files for one path (the 68000 and 68020 handler) are alternatives. `flat` is the drawer behind Flat:. `ixemul` (the
+    base) is the kit library that belongs in LIBS:, where install.dos puts it through a $variable; LIBS: may be several
+    drawers, and md5sum reads the first one, the copy in use."""
+    text = (files_dir / "install.dos").read_text(encoding="latin-1")
+    names = {f.relative_to(files_dir).as_posix() for f in files_dir.rglob("*") if f.is_file()}
+    copies = program_copies(text, names)
+    for optional, srcs, dest, whole in copy_lines(text):
+        for s in (s.rstrip("/") + "/" for s in srcs if whole):
+            copies += [(n, join(dest, n[len(s):]), optional) for n in sorted(names) if n.startswith(s)]
+    if ixemul:
+        copies += [(ixemul, "LIBS:ixemul.library", False), ("libs/ixnet.library", "LIBS:ixnet.library", False)]
+    out = {}
+    for name, path, optional in copies:
+        if path.startswith("$") or name in RECORD_FILES:
             continue
-        args = [w for w in words[1:] if w.upper() not in ("CLONE", "QUIET", ">NIL:")]
-        if len(args) < 2:
-            continue
-        *srcs, dest = args
-        for s in (s for s in srcs if s in built):
-            if len(srcs) > 1 or dest.endswith((":", "/")):
-                path = dest + ("" if dest.endswith((":", "/")) else "/") + s
-            else:
-                path = dest
-            if (s, path) not in out:
-                out.append((s, path))
+        path = path.replace("UPTREAL:", "UP-Term:")
+        if flat and path.startswith("Flat:"):
+            path = join(flat, path[len("Flat:"):])
+        was, files = out.get(path, (True, []))
+        out[path] = (was and optional, files + [files_dir / name])
     return out
 
 
-def data_entries(install_dos_text, dist=None):
-    """[(name, Amiga path, source file)] for the data install.dos copies: single files in DATA_FILES, and every
-    file of each DATA_DRAWERS drawer (`Copy <drawer> <dest> ALL`) at <dest>/<file>. Paths come from the Copy lines."""
-    dist = pathlib.Path(dist) if dist else ROOT / "dist"
-    base = lambda n: n.rsplit("/", 1)[-1]
-    # `Copy lucide/lucide.dat UP-Term:Patina/Icons`: a dest not named like the source is a drawer
-    out = [(n, p if p.lower().endswith(("/" + base(n).lower(), ":" + base(n).lower())) else p + "/" + base(n), dist / DATA_FILES[n])
-           for n, p in install_map(install_dos_text, list(DATA_FILES))]
-    for line in install_dos_text.splitlines():
-        words = line.split()
-        if len(words) > 3 and words[0].lower() == "copy" and words[1] in DATA_DRAWERS and any(w.upper() == "ALL" for w in words):
-            src = dist / DATA_DRAWERS[words[1]]
-            out += [(words[1] + "/" + f.name, words[2].rstrip("/") + "/" + f.name, f) for f in sorted(src.iterdir()) if f.is_file()]
-    return out
+def repo(name):
+    return ROOT if name == "vtcon" else paths.ports() if name == "upterm-ports" else paths.repo(name)
 
 
-def program_names(makefile_text):
-    """Amiga programs the Makefile's `amiga` and `dist-base` rules build ($(BUILD)/amiga/<name>, objects skipped)."""
-    names = []
-    for line in makefile_text.splitlines():
-        if line.startswith(("amiga:", "dist-base:")):
-            for n in re.findall(r"\$\(BUILD\)/amiga/([^\s/]+)", line):
-                if not n.endswith(".o") and n not in names:
-                    names.append(n)
-    return names
+def changed_since(kit_time, top, commit, only=()):
+    """The first file of checkout `top` that the kit (written at `kit_time`) does not hold yet, or None: it differs from
+    `commit` and was written, or deleted, after the kit. Raises LookupError when `top` does not have the commit."""
+    r = subprocess.run(["git", "-C", str(top), "diff", "--name-only", "--no-renames", "--relative", commit, "--",
+                        *(only or ["."]), *(":(exclude)" + n for n in NOT_IN_KITS)], capture_output=True, text=True)
+    if r.returncode:
+        raise LookupError("%s has no commit %s" % (top, commit))
+    for name in r.stdout.splitlines():
+        f = top / name
+        if not f.exists() or f.stat().st_mtime > kit_time:
+            return name
+    return None
 
 
-def unchecked(install_dos_text, programs, built_names):
-    """Installed programs with no file in the build drawer: the run cannot compare them, so it names them
-    rather than letting a partial build read as "nothing differs"."""
-    built = set(built_names)
-    return sorted({n for n, _ in install_map(install_dos_text, programs)} - built)
+def stale_kit(row, kit):
+    """Why the kit drawer `kit` of a packages.txt row cannot stand for the current sources, or None. Its Files/VERSIONS
+    names the commit of every repository it was built from; Patina and Winner come from the commits in tools/<name>.rev.
+    shortcut: any later change in upterm-ports makes every kit built from it stale, narrow it per port if that gets in the way."""
+    versions = kit / "Files/VERSIONS"
+    if not versions.is_file() or not (kit / "Files/install.dos").is_file():
+        return "no kit in %s: run make dist" % kit
+    when = versions.stat().st_mtime
+    head, *parts = [line.split() for line in versions.read_text().splitlines() if line.strip()]
+    if head[1] != row["version"]:
+        return "the kit is version %s, dist/packages.txt has %s: run make dist" % (head[1], row["version"])
+    parts = {p[0]: p[2].replace("+dirty", "") for p in parts}
+    if "vtcon" not in parts and "patina" not in parts and "winner" not in parts:
+        parts["vtcon"] = head[2].replace("+dirty", "")     # the scripts around a port come from here
+    for name in row["consumes"].split(","):
+        if parts.get(name, "unknown") == "unknown":
+            return "the kit does not say which %s it was built from: run make dist" % name
+    for name, commit in parts.items():
+        if name in ("patina", "winner"):
+            pin = re.search(r"^commit\s+(\S+)", (ROOT / "tools" / (name + ".rev")).read_text(), re.M).group(1)
+            if not pin.startswith(commit):
+                return "the kit is built from %s %s, tools/%s.rev pins %s: run make dist" % (name, commit, name, pin[:7])
+            continue
+        only = () if name != "vtcon" or "vtcon" in row["consumes"].split(",") else ("dist/addons/" + row["id"], "dist/common")
+        try:
+            newer = changed_since(when, repo(name), commit, only)
+        except LookupError as e:
+            return "cannot date the kit: %s" % e
+        if newer:
+            return "the kit is older than %s/%s: run make dist" % (name, newer)
+    return None
 
 
 def md5_file(path):
@@ -121,67 +176,92 @@ def parse_md5sum(output):
     return got
 
 
-def amiga_md5s(paths):
-    got = {}
-    for i in range(0, len(paths), CHUNK):
-        r = subprocess.run([sys.executable, "-I", str(AMI), "exec", MD5 + " " + " ".join(paths[i:i + CHUNK]), "120"],
-                           capture_output=True, text=True)
-        got.update(parse_md5sum(r.stdout))
+def amiga_exec(command):
+    """The output of an AmigaDOS command on the machine; no answer ends the run, it must not read as "nothing there"."""
+    r = subprocess.run([sys.executable, "-I", str(AMI), "exec", command, "120"], capture_output=True)
+    out = r.stdout.decode("utf-8", "replace")
+    if r.returncode or not out.startswith("rc "):
+        sys.stderr.write("a1200_drift: REFUSED: the Amiga did not answer: %s\n" % r.stderr.decode("utf-8", "replace").strip()[-300:])
+        raise SystemExit(2)
+    return out.partition("\n")[2]
+
+
+def amiga_md5s(wanted):
+    """{path in lower case: md5} of the files that are there (AmigaDOS ignores case)."""
+    got, chunk = {}, []
+    def flush():
+        if chunk:
+            got.update({p.lower(): m for p, m in parse_md5sum(amiga_exec(MD5 + " " + " ".join(chunk))).items()})
+            chunk.clear()
+    for p in wanted:
+        p = '"%s"' % p if " " in p else p
+        if len(chunk) == CHUNK or sum(map(len, chunk)) + len(p) > CHUNK_CHARS:
+            flush()
+        chunk.append(p)
+    flush()
     return got
 
 
-def verdicts(entries, build, amiga):
-    """[(state, build name, amiga path)]; state same / DIFF / missing (path match ignores case: AmigaDOS).
-    A build md5 of None means the file is the user's: present is `same`, whatever it holds."""
-    low = {k.lower(): v for k, v in amiga.items()}
-    return [("missing" if low.get(p.lower()) is None else "same" if build[n] is None or low[p.lower()] == build[n] else "DIFF", n, p)
-            for n, p in entries]
-
-
-def media_entries(dist=None):
-    """([(name, Amiga path)], {name: dist md5}) for KIT_MEDIA at the installed UP-Term: path (RIG-DRIFT-MEDIA-INSTALLED:
-    an Installer run onto another volume is invisible to the host-side tree check in rig.py media_drift)."""
-    dist = dist or ROOT / "dist"
-    entries = [(rel, "UP-Term:" + rel) for rel in KIT_MEDIA]
-    return entries, {rel: md5_file(dist / src) for rel, src in KIT_MEDIA.items()}
+def verdicts(files, amiga):
+    """[(state, Amiga path)] for kit_files(); state same / DIFF / missing / absent (an option that was not installed)."""
+    out = []
+    for path, (optional, sources) in files.items():
+        there = amiga.get(path.lower())
+        name = sources[0].name.lower()
+        if there is None:
+            out.append(("absent" if optional else "missing", path))
+        elif name in USER_OWNED or name.endswith(".info") or there in map(md5_file, sources):
+            out.append(("same", path))
+        else:
+            out.append(("DIFF", path))
+    return out
 
 
 def main(argv):
-    bdir = pathlib.Path(argv[argv.index("--build") + 1]) if "--build" in argv else ROOT / "build/amiga"
-    files = {f.name: f for f in bdir.iterdir() if f.is_file()}
-    if "--build" not in argv:   # the Patina and Winner programs come from the pins' builds (patina split S8-c)
-        files.update({n: p for n, p in paths.PIN_PROGRAMS.items() if p.is_file()})
-    names = list(files)
-    install = (ROOT / "dist/install.dos").read_text(errors="replace")
-    entries = install_map(install, names + list(DIST_SOURCES))
-    libs = lib_entries("--nofpu" in argv)
-    have = [(n, p, src) for n, p, src in libs if src.is_file()]
-    skipped = unchecked(install, program_names((ROOT / "Makefile").read_text(errors="replace")), names)
-    build = {n: md5_file(ROOT / "dist" / n if n in DIST_SOURCES else files[n]) for n, _ in entries}
-    build.update({n: md5_file(src) for n, _, src in have})
-    entries = entries + [(n, p) for n, p, _ in have]
-    data = data_entries(install)
-    build.update({n: None if n in USER_OWNED else md5_file(src) for n, _, src in data if src.is_file()})
-    for n, _, src in data:
-        if not src.is_file():
-            print("%-8s %-28s not checked: no %s" % ("unbuilt", n, src))
-            skipped.append(n)
-    entries = entries + [(n, p) for n, p, src in data if src.is_file()]
-    m_entries, m_build = media_entries()
-    build.update(m_build)
-    entries = entries + m_entries
-    res = verdicts(entries, build, amiga_md5s([p for _, p in entries]))
-    for state, n, p in res:
-        print("%-8s %-28s %s" % (state, n, p))
-    for n in skipped:
-        print("%-8s %-28s not checked: no %s" % ("unbuilt", n, bdir / n))
-    for n, _, src in libs:
-        if not src.is_file():
-            skipped.append(n)
-            print("%-8s %-28s not checked: no %s" % ("unbuilt", n, src))
-    bad = sum(1 for s, _, _ in res if s != "same")
-    print("%d file(s), %d differ or missing, %d installed program(s) not checked (not built)" % (len(res), bad, len(skipped)))
-    return 1 if bad else 0
+    dist = pathlib.Path(argv[argv.index("--dist") + 1]) if "--dist" in argv else ROOT / "build/dist"
+    rows = pkgs.rows()
+    record = lambda r: r["record"] if r["record"].endswith(":") else r["record"] + "/"
+    old = [(o + "/", r["archive"]) for r in rows for o, _ in pkgs.old_record(r)]
+    old += [(place + n + "/", None) for n in DEV_PACKAGES for place in ("UP-Term:pkg/", "ENVARC:upkg/")]
+    there = amiga_md5s([d + "VERSIONS" for d in [record(r) for r in rows] + [o for o, _ in old]])
+    if "up-term:versions" not in there:
+        print("REFUSED  no UP-Term:VERSIONS or no %s on the machine: nothing to compare" % MD5)
+        return 2
+    drift = refused = compared = 0
+    for rec, now in old:
+        if (rec + "VERSIONS").lower() in there:
+            drift += 1
+            print("old name %s is still recorded%s" % (rec.rstrip("/"), ", now " + now if now else ": a development package"))
+    absent = []
+    for r in rows:
+        if (record(r) + "VERSIONS").lower() not in there:
+            absent.append(r["archive"])
+            continue
+        kit = dist / r["archive"]
+        why = stale_kit(r, kit)
+        if why:
+            refused += 1
+            print("REFUSED  %s: %s" % (r["archive"], why))
+            continue
+        compared += 1
+        installed = (amiga_exec("Type %sVERSIONS" % record(r)).split() + ["?", "?"])[1]
+        if installed != r["version"]:
+            drift += 1
+            print("version  %s: %s installed, the kit is %s" % (r["archive"], installed, r["version"]))
+        flat = None
+        if r["id"] == "flat":    # the drawer the user chose: read it, a Flat: that is not assigned would raise a requester
+            flat = amiga_exec("Type %sopts/UPTOPTDEST" % record(r)).strip().strip('"')
+            flat = flat if re.fullmatch(r"[^:\n]+:[^:\n]*", flat) else "SYS:Flat"    # the install's own default
+        ixemul = "libs/ixemul.library" + (".nofpu" if "--nofpu" in argv else "") if r["id"] == "base" else None
+        files = kit_files(kit / "Files", flat, ixemul)
+        for state, path in verdicts(files, amiga_md5s(files)):
+            if state in ("DIFF", "missing"):
+                drift += 1
+                print("%-8s %s: %s" % (state, r["archive"], path))
+    print("not installed: %s" % (" ".join(absent) or "none"))
+    print("%d package(s) compared, %d drift, %d refused: %s"
+          % (compared, drift, refused, "REFUSED" if refused else "DRIFT" if drift else "current"))
+    return 2 if refused else 1 if drift else 0
 
 
 if __name__ == "__main__":
