@@ -1623,14 +1623,14 @@ def tx_all_rows(limit=80):
 
 
 def tx_named(rows, name):
-    """The rows for the package called name: the name as a whole word, so up-pi does not also match up-picom."""
+    """The rows for the package called name: the name as a whole word, so upkg-pi does not also match upkg-picom."""
     return [r for r in rows if re.search(r'(?<![\w-])%s(?![\w-])' % re.escape(name), r)]
 
 
 def tx_list_after_job(name):
     """The whole package list after an Install or Remove job. The menu returns to the level that ran the job (menu.c: job_ran,
     same node); the label changed (Installed), so the cursor is back on the first row and the 10-row window shows only the
-    top of a 28-row list (rig 4, r3: up-bitchx..up-lua, no up-pi). So every row is collected (tx_all_rows), not the window.
+    top of a 28-row list (rig 4, r3: upkg-bitchx..upkg-lua, no upkg-pi). So every row is collected (tx_all_rows), not the window.
     When the level shown is the package's action level (Install / Remove) the name is missing: one Escape up to the list."""
     rows = tx_all_rows()
     if not tx_named(rows, name):
@@ -1822,8 +1822,8 @@ def r_pkg_text():
         g.check(len(hit) == 1 and 'Installed' not in hit[0], '%s: the row no longer reads Installed (%s)' % (tag, hit))
         g.check(pick not in g.installed_names(), '%s: upkg list-installed no longer lists %s' % (tag, pick))
         tx_leave_menu()
-        # Upgrades: install up-pi through upkg, bump it in the feed
-        up, high = 'up-pi', '1.1'
+        # Upgrades: install upkg-pi through upkg, bump it in the feed
+        up, high = 'upkg-pi', '1.1'
         if up in g.installed_names():
             upkg_rig.upkg('pg8t-pre', 'remove %s' % up, 300, conf=False)
         upkg_rig.upkg('pg8t-update', 'update', 300, conf=False)
@@ -1862,7 +1862,7 @@ def r_pkg_text():
         g.check(not new, '%s: no console or terminal window beyond the menu host (new: %s)' % (tag, new))
     finally:
         tx_leave_menu()
-        for p in (pick, 'up-pi'):
+        for p in (pick, 'upkg-pi'):
             if p and p in g.installed_names():
                 upkg_rig.upkg('pg8t-cleanup', 'remove %s' % p, 300, conf=False)
         c.run('Delete >NIL: %s QUIET' % g.PKG_CONF)

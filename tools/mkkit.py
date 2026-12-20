@@ -29,7 +29,7 @@ def templates(pkg_id):
         d = ROOT / 'dist'
         return (d / 'Install.installer', d / 'install.dos', d / 'Uninstall', d / 'README.txt',
                 d / 'LICENSES.txt', d / 'parts.txt')
-    a = mkinstaller.kitsize.addon_dir(pkg_id)   # up-winner's and up-flat's from their pins (tools/winner.rev, tools/patina.rev)
+    a = mkinstaller.kitsize.addon_dir(pkg_id)   # upkg-winner's and upkg-patina's from their pins (tools/winner.rev, tools/patina.rev)
     return (a / 'Install.installer', a / 'install.dos', ROOT / 'dist/common/uninstall-addon.dos',
             a / 'README.txt', a / 'LICENSES.txt', a / 'parts.txt')
 

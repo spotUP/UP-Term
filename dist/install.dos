@@ -18,7 +18,7 @@
 ;     [WASABI]  (wasabid 0.11b4, remote development and Claude Code on another computer, with a
 ;               key: no unless asked; replaces an older wasabid and amiagent of ours)
 ; (Python, Neovim, Claude and amiga-pi are archives of their own: Python3,
-;  up-nvim, Claude and amiga-pi, each with its own Install.)
+;  upkg-nvim, Claude and amiga-pi, each with its own Install.)
 ;     [CPU040|CPU060]  (the CPU's build of libcryptossh.library)
 ;     [STEP <part>]  (only that part: see "The parts" below)
 ; From a Shell without Installer, the same line installs (and asks itself).
@@ -729,7 +729,7 @@ If EXISTS C:Reboot
 Else
   Copy Reboot C:Reboot CLONE
 EndIf
-; C:WBPath: puts a drawer on the Workbench process's command path live (up-uhc: UHC:ExtBin), which
+; C:WBPath: puts a drawer on the Workbench process's command path live (upkg-uhc: UHC:ExtBin), which
 ; "Path X ADD" in an installer's Shell cannot
 Copy WBPath C:WBPath CLONE
 ; C:Agent [TASK]: the ai-agent preference's agent in a new tab, started on TASK (Omarchy's ask AI)

@@ -3,9 +3,9 @@
 Install-Packages, then each installed version against the kit (FULL-LATEST-A1200, 2026-12-19).
 
 The run uses a copy of Install-Packages with two changes: each `upkg install` line writes its output and return code to
-VTC:fk/ (FailAt 21 hides them otherwise), and up-dopus is left out (its Installer window waits for a person).
+VTC:fk/ (FailAt 21 hides them otherwise), and upkg-dopus is left out (its Installer window waits for a person).
 Checks, per package: return code below 10, `upkg list-installed` shows the feed's version, and the VERSIONS in the record
-drawer equals the one in the .ipk's kit. up-uhc may be skipped: it needs a TCP/IP stack and LhA.
+drawer equals the one in the .ipk's kit. upkg-uhc may be skipped: it needs a TCP/IP stack and LhA.
 Needs: make dist, make dist-full in this checkout. The caller stops the rig.
 
   UPTERM_RIG=9 full_kit_rig.py [--selftest]
@@ -21,7 +21,7 @@ import upkg_rig
 
 FULL = ir.ROOT / 'build/dist-full/up-term'
 LINE = re.compile(r'^\s*UP-Term:bin/upkg install Packages/(([^_]+)_\S+)$')
-SKIP = ('up-dopus',)
+SKIP = ('upkg-dopus',)
 
 
 def instrumented(text):
@@ -43,9 +43,9 @@ def installed_versions(text):
 
 def selftest():
     s, n = instrumented('FailAt 21\nUP-Term:bin/upkg install Packages/up-a_1.0-r1_m68k.ipk\nIf WARN\n'
-                        '    UP-Term:bin/upkg install Packages/up-uhc_1.6-r1_m68k.ipk\nEndIf\n'
-                        'UP-Term:bin/upkg install Packages/up-dopus_1.1-r1_m68k.ipk\n')
-    assert n == ['up-a', 'up-uhc'] and 'dopus' not in s and s.count('$RC') == 2 and s.startswith('FailAt 21\n'), s
+                        '    UP-Term:bin/upkg install Packages/upkg-uhc_1.7-r1_m68k.ipk\nEndIf\n'
+                        'UP-Term:bin/upkg install Packages/upkg-dopus_1.2-r1_m68k.ipk\n')
+    assert n == ['up-a', 'upkg-uhc'] and 'dopus' not in s and s.count('$RC') == 2 and s.startswith('FailAt 21\n'), s
     assert installed_versions('up-a - 1.0-r1 - text\nup-b - 2.0-r3\n') == {'up-a': '1.0-r1', 'up-b': '2.0-r3'}
     print('[OK] selftest')
 
@@ -75,8 +75,8 @@ def main():
                 continue
             f = logs / (a + '.rc')
             if not f.exists():
-                print('[%s] %s: no install line ran' % ('INFO' if a == 'up-uhc' else 'FAIL', a))
-                bad += [] if a == 'up-uhc' else [a]
+                print('[%s] %s: no install line ran' % ('INFO' if a == 'upkg-uhc' else 'FAIL', a))
+                bad += [] if a == 'upkg-uhc' else [a]
                 continue
             code = f.read_text().strip()
             there = upkg_rig.exists(r['record'] + '/VERSIONS')

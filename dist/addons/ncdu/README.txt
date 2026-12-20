@@ -1,4 +1,4 @@
-up-ncdu: ncdu, the disk usage analyzer, for UP-Term
+upkg-ncdu: ncdu, the disk usage analyzer, for UP-Term
 
 Contents: bin/ncdu, share/man/man1/ncdu.1, licenses/ncdu.
 Licence: MIT; see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, share, licenses)
 change of the path. In an UP-Term window, in vsh:
   ncdu --version
 
-Install: run Install (Installer) or, with upkg, install up-ncdu. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-ncdu. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

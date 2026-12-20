@@ -27,7 +27,7 @@ AUDIT_PENDING = set()
 # (KIT=build/dist/<archive>) must carry a $STACK cookie. Only AmigaOS executables (hunk header
 # 000003F3) count: scripts, icons and the git-* exec stubs have no stack to size. dist-check
 # runs this for every archive: the base kit must ship both DIST_BINS drawers, an add-on is
-# judged by the bin drawers it has (up-nvim, up-python) and may have none (up-claude).
+# judged by the bin drawers it has (upkg-nvim, upkg-python) and may have none (upkg-claude).
 # DIST_EXEMPT is file -> reason for the base kit programs that cannot carry a cookie.
 DIST_BASE = 'up-term'
 DIST_BINS = ('Files/coreutils/bin', 'Files/userland/bin')

@@ -19,7 +19,7 @@ FLAT = ('Patina-Flat', 'IPrefs', 'If EXISTS SYS:UP-Term/bin/patina-flat', '  Run
 INSTALLER = (ROOT / 'dist/Install.installer').read_text(encoding='latin-1')
 DOS = mi.build(ROOT / 'dist/install.dos', 'base')
 UNINSTALL = (ROOT / 'dist/Uninstall').read_text(encoding='latin-1')
-# the flat look's block is up-flat's; its drawer and up-winner's are in their pinned sources, and both must still assemble
+# the flat look's block is upkg-patina's; its drawer and upkg-winner's are in their pinned sources, and both must still assemble
 for _pid in ('flat', 'winner'):
     for _f in ('install.dos', 'Install.installer'):
         mi.build(mi.kitsize.addon_dir(_pid) / _f, _pid)
@@ -141,7 +141,7 @@ class IconLib(unittest.TestCase):
             self.assertFalse((pathlib.Path(d) / 'Startup-Sequence.up-term').exists())
 
     def test_install_dos_and_installer_report_a_block_that_found_no_anchor(self):
-        # the flat look's block is up-flat's: its scripts are assembled by Patina's own mkinstaller
+        # the flat look's block is upkg-patina's: its scripts are assembled by Patina's own mkinstaller
         for name, cmd, dos, installer in (('REMLIB', 'RemLib SetPatch', DOS, INSTALLER),):
             i = dos.index('vsh instssblock.sh ' + cmd)
             self.assertIn('Delete >NIL: ENV:UPTSSFAIL' + name, dos[i - 200:i])

@@ -1,4 +1,4 @@
-up-zip: zip, the Info-ZIP archiver, for UP-Term
+upkg-zip: zip, the Info-ZIP archiver, for UP-Term
 
 Contents: bin/zip, share/man/man1/zip.1, licenses/zip.
 Licence: Info-ZIP (BSD-like); see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, share, licenses)
 change of the path. In an UP-Term window, in vsh:
   zip -v
 
-Install: run Install (Installer) or, with upkg, install up-zip. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-zip. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

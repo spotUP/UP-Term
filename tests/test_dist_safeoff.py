@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """dist/S/safe-off names only commands the kit installs (plan 2026-10-29-patina-p4-capture-notify-power.md R4.12).
 Every command word in the script is an AmigaDOS script keyword or a program an install.dos copies to UP-Term:bin or C:
-(Reboot; amnotify, which the up-winner add-on installs, as it does the System menu that
+(Reboot; amnotify, which the upkg-winner add-on installs, as it does the System menu that
 runs safe-off); the script itself ships in the base kit's S drawer and is copied to UP-Term:S."""
 import pathlib, re, sys, unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -10,7 +10,7 @@ SCRIPT = (ROOT / "dist/S/safe-off").read_text()
 DOS = (ROOT / "dist/install.dos").read_text()
 PARTS = (ROOT / "dist/parts.txt").read_text()
 sys.path.insert(0, str(ROOT / "tools"))
-from kitsize import WINNER_SRC  # noqa: E402  (up-winner's drawer is in the pinned Winner source)
+from kitsize import WINNER_SRC  # noqa: E402  (upkg-winner's drawer is in the pinned Winner source)
 ADDON_DOS = (WINNER_SRC / "dist/addons/winner/install.dos").read_text()
 
 

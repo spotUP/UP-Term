@@ -35,7 +35,7 @@ class KitShadowKeymap(unittest.TestCase):
         self.assertLess(out.index("Execute BOOTX:shadows-up"), out.index(";BEGIN UP-Term Patina"))
         self.assertEqual(rig.user_startup_with_shadows_block(out.encode("latin-1")).decode("latin-1"), out)   # once
         self.assertEqual(rig.user_startup_with_shadows_block(b"; no kit\n"), b"; no kit\n" + rig.SHADOWS_UP_BLOCK_TEXT.encode())   # never go (RIG-GO-EARLY)
-        # Patina programs are the up-patina add-on, not kit entries: rig.sys_hdf_upterm_bin syncs them (tests/test_rig_upterm_bin)
+        # Patina programs are the upkg-patina add-on, not kit entries: rig.sys_hdf_upterm_bin syncs them (tests/test_rig_upterm_bin)
         self.assertNotIn("VTC:patina-flat", rig.SHADOWS_UP_SCRIPT)   # a PENS run of the synced UP-Term:bin copy is allowed (BOOT-ECHO-WINDOW-FAILS)
         self.assertNotIn("patina-flat", rig.GO)   # go no longer runs any shadow pass
 

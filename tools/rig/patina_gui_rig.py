@@ -661,10 +661,10 @@ def search_rows(name, tag):
     row beyond the window cannot be read by scrolling Down. Packages > Search shows the matches as a new level (a full
     draw): menu open > Packages > Search, text typed, Return; the search node's rows (None on a failed step). A text
     with no match shows the note "No packages here"."""
-    text = name[3:] if name.startswith('up-') else name
+    text = re.sub('^up(kg)?-', '', name)
     if open_pkg_search() is None:
         return None
-    for ch in text:       # a package name is searched by what follows its "up-" prefix; a substring of the name matches
+    for ch in text:       # a package name is searched by what follows its "up-" or "upkg-" prefix; a substring of the name matches
         ami.key(RAW_KEYS[ch])
         time.sleep(.3)
     c.run('Delete >NIL: ENV:PATINA_ROWS QUIET')
@@ -676,7 +676,7 @@ def search_rows(name, tag):
 
 
 def pick_row(name, rows):
-    """The one row of rows that names the package (a name may prefix another: up-pi, up-picom), the bar put on it with
+    """The one row of rows that names the package (a name may prefix another: upkg-pi, upkg-picom), the bar put on it with
     Down from the first row, and its index; ([], -1) when there is none or more than one."""
     hit = [r for r in rows if re.search(r'(^|\s)%s(\s|$)' % re.escape(name), r)]
     return (hit, rows.index(hit[0])) if len(hit) == 1 else (hit, -1)
@@ -746,7 +746,7 @@ def case_pkg_search():
 
 
 PKG_CONF = 'VTCX:Apps/etc/upkg.conf'    # shadows the kit's UP-Term:etc/upkg.conf (UP-Term: = VTCX:Apps, then the kit)
-PKG_PICK = ('up-pi', 'up-git', 'up-bitchx', 'up-perl')   # smallest first; not up-claude: it carries install questions (rc 15, job_core.c)
+PKG_PICK = ('upkg-pi', 'upkg-git', 'upkg-bitchx', 'upkg-perl')   # smallest first; not upkg-claude: it carries install questions (rc 15, job_core.c)
 CONSOLE_WORDS = ('con:', 'console', 'terminal', 'shell')
 
 
@@ -813,12 +813,12 @@ def env_num(name):
 
 
 def case_pkg_upgrades():
-    """Packages > Upgrades (plan PG.8). Setup without the menu: `upkg install up-pi` against the normal local feed
-    (the Install path is case_pkg_install's); then the feed serves up-pi at a higher version. Loads: ix_add_pkg_rows
+    """Packages > Upgrades (plan PG.8). Setup without the menu: `upkg install upkg-pi` against the normal local feed
+    (the Install path is case_pkg_install's); then the feed serves upkg-pi at a higher version. Loads: ix_add_pkg_rows
     (index_core.c) bumps pk_loads on every load; the list loads when not loaded or stale, and a finished job marks it
     stale, so the count runs over the warm server's life: 1 for any number of opens, +1 per job."""
     fd = feed_dir()
-    pkg, table_id, high = 'up-pi', 'pi', '1.1'
+    pkg, table_id, high = 'upkg-pi', 'pi', '1.1'
     rel = local_feed(fd)
     try:
         if not check(pkg in [p['Package'] for p in upkg_rig.parse_packages(open(os.path.join(fd, 'Packages')).read())],
@@ -871,11 +871,11 @@ def case_pkg_upgrades():
         got = {n for n in want if any(n in r for r in rows[1:])}
         check(got == want and any(pkg in r for r in rows[1:]), 'pkg_upgrades: package rows match upkg list-upgradable %s (rows: %s)' % (sorted(want), rows))
         # upkg list --tsv (checked on the rig 2026-10-27) emits two upgradable lines for one package, the available 1.1 and
-        # the installed 1.0, so Upgrades shows two up-pi rows; reported, not asserted: it is upkg's list, not the menu's
-        # upkg patch 0054 (upterm-ports 217c8c8): `list --tsv` is one row per name, so exactly one up-pi row
+        # the installed 1.0, so Upgrades shows two upkg-pi rows; reported, not asserted: it is upkg's list, not the menu's
+        # upkg patch 0054 (upterm-ports 217c8c8): `list --tsv` is one row per name, so exactly one upkg-pi row
         check(len([r for r in rows if pkg in r]) == 1, 'pkg_upgrades: exactly one %s row (rows: %s)' % (pkg, rows))
         hit = [r for r in rows if pkg in r and high in r.split()]
-        if not check(len(hit) == 1, 'pkg_upgrades: one up-pi row reads the higher version %s (rows: %s)' % (high, rows)):
+        if not check(len(hit) == 1, 'pkg_upgrades: one upkg-pi row reads the higher version %s (rows: %s)' % (high, rows)):
             return
         for _ in range(rows.index(hit[0])):
             ami.key(DOWN)
@@ -1045,7 +1045,7 @@ PKG_FAIL = 'up-zzfail'     # a Packages stanza whose .ipk the local feed does no
 
 def ghost_stanza(name):
     """A Packages stanza whose .ipk the local feed does not serve."""
-    return ('Package: %s\nVersion: 1.0\nArchitecture: m68k-amigaos\nFilename: %s_1.0_m68k-amigaos.ipk\n'
+    return ('Package: %s\nVersion: 1.0\nArchitecture: m68k-amigaos\nFilename: %s_1.0_m68k.ipk\n'
             'Size: 1234\nSHA256sum: %s\nDescription: rig failing package\n' % (name, name, '0' * 64))
 
 

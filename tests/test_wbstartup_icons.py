@@ -2,7 +2,7 @@
 Runs the Makefile's own mkicon rules and reads back the icon they write: a PROJECT icon (do_Type 4) whose default
 tool is UP-Term:bin/<program> (no binary is copied, so an Update leaves no stale twin), with DONOTWAIT, STARTPRI
 (Winner higher than the indexer) and, for the indexer, a low TOOLPRI. Also: the kit rows and the install/uninstall
-wiring (Install copies both icons into SYS:WBStartup, Uninstall deletes them). The icons ship in up-winner, so the rules,
+wiring (Install copies both icons into SYS:WBStartup, Uninstall deletes them). The icons ship in upkg-winner, so the rules,
 the kit row and the install line are read from the pinned Winner source; the base Uninstall here deletes them too,
 and the Patina.info of an install from before the rename."""
 import pathlib, re, shlex, struct, subprocess, sys, tempfile, unittest

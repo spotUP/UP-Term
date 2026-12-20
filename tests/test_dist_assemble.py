@@ -2,7 +2,7 @@
 """tools/mkinstaller.py: the scripts of a package, assembled from dist/ and dist/common/.
 (K2-3 proved the base's assembled Install, install.dos and Uninstall byte for byte equal
 to the files before the shared parts moved out; K2-4 changed the base, so the copies went.)"""
-import pathlib, sys, tempfile, unittest
+import pathlib, subprocess, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -39,24 +39,24 @@ class Assemble(unittest.TestCase):
         self.assertIn('includes itself', str(e.exception))
 
     def test_values_fill_names_in_the_text(self):
-        self.assertEqual(mi.sub('@ID@/@ARCHIVE@', {'ID': 'nvim', 'ARCHIVE': 'up-nvim'}), 'nvim/up-nvim')
+        self.assertEqual(mi.sub('@ID@/@ARCHIVE@', {'ID': 'nvim', 'ARCHIVE': 'upkg-nvim'}), 'nvim/upkg-nvim')
 
     def test_an_add_on_gets_its_record_and_options_drawers_from_the_table(self):
         v = mi.read_values('nvim')
-        self.assertEqual(v['RECORD'], 'UP-Term:pkg/up-nvim')
-        self.assertEqual(v['OPTS'], 'UP-Term:pkg/up-nvim/opts')
+        self.assertEqual(v['RECORD'], 'UP-Term:pkg/upkg-nvim')
+        self.assertEqual(v['OPTS'], 'UP-Term:pkg/upkg-nvim/opts')
         self.assertEqual((v['BASEMAJOR'], v['BASEMINOR']), ('1', '0'))
         self.assertEqual(mi.read_values('base')['OPTS'], 'ENVARC:up-term/opts')
         self.assertEqual(mi.read_values('nvim')['RECORDPRE'], 'record-addon.dos')
         self.assertEqual(mi.read_values('base')['RECORDPRE'], 'record-legacy.dos')
-        self.assertEqual(mi.read_values('nvim')['RECORDP'], 'UP-Term:pkg/up-nvim/')
+        self.assertEqual(mi.read_values('nvim')['RECORDP'], 'UP-Term:pkg/upkg-nvim/')
 
     def test_the_base_gets_the_add_ons_uninstall_blocks_and_search_lines_from_the_table(self):
         v = mi.read_values('base')
         # only the archive that needs the base is run from UP-Term:pkg; the stand-alone ones (ENVARC:upkg) are left alone
         self.assertEqual(v['ADDONUNINSTALL'],
-                         '\n'.join('If EXISTS UP-Term:pkg/up-%s/Uninstall\n  Execute UP-Term:pkg/up-%s/Uninstall\nEndIf' % (i, i)
-                                   for i in [r['archive'][3:] for r in pkgs.rows() if r['id'] != 'base' and r['record'].startswith('UP-Term:pkg/')]))
+                         '\n'.join('If EXISTS UP-Term:pkg/%s/Uninstall\n  Execute UP-Term:pkg/%s/Uninstall\nEndIf' % (i, i)
+                                   for i in [r['archive'] for r in pkgs.rows() if r['id'] != 'base' and r['record'].startswith('UP-Term:pkg/')]))
         # Files/Claude finds an old Files/ClaudeCode by substring too: one search covers both
         handed = {p for r in pkgs.rows() if r['id'] != 'base' and r['handed'] != '-' for p in r['handed'].split(',')}
         searched = {p for p in handed if not any(q != p and p.startswith(q) for q in handed)}
@@ -75,7 +75,7 @@ class Assemble(unittest.TestCase):
             self.assertIn('Assign >NIL: UPTREAL: "$uptdir"', text, pid)
             self.assertIn('MakeDir >NIL: $uptpkg $uptrec\n', text, pid)
             self.assertIn('Copy VERSIONS $uptrec/VERSIONS ', text, pid)
-            self.assertIn('Set uptrec "UPTREAL:pkg/up-%s"' % pid, text, pid)
+            self.assertIn('Set uptrec "UPTREAL:pkg/upkg-%s"' % pid, text, pid)
             for line in text.splitlines():
                 if line.startswith(('MakeDir', 'Copy VERSIONS', 'Copy UPTPARENT')):
                     self.assertNotIn(rec, line, pid)
@@ -231,6 +231,37 @@ class FirstInstall(unittest.TestCase):
             with self.assertRaises(self.Welcome, msg=pkg):
                 self._unguarded(tree(mi.build(ROOT / 'dist' / template, pkg)), False, out)
             self.assertEqual(out, [], pkg)
+
+class InstallPackages(unittest.TestCase):
+    """The Makefile's dist-full rule picks upkg-dopus and upkg-uhc out of the feed by file name: a rename that misses
+    a case pattern there would install them like any other package."""
+    def test_dopus_is_last_and_uhc_is_behind_the_tcp_check(self):
+        rows = pkgs.rows()
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / 'ipk').mkdir()
+            for name in ['Packages'] + [pkgs.ipk_name(r) for r in rows]:
+                (d / 'ipk' / name).write_text('x')
+            (d / 'up-term.lha').write_text('x')
+            # A stub lha, newer than its patch so make does not build the real one. It packs nothing, so the rule's
+            # own count of the archive fails after Install-Packages is written.
+            lha = d / 'lha'
+            lha.write_text('#!/bin/sh\n')
+            lha.chmod(0o755)
+            r = subprocess.run(['make', '-s', '-C', str(ROOT), 'dist-full', 'BUILD=%s' % d, 'LHA=%s' % lha,
+                                'FULL_BASE=%s' % (d / 'up-term.lha'), 'FULL_IPK=%s' % (d / 'ipk')],
+                               capture_output=True, text=True)
+            script = d / 'dist-full/up-term/Install-Packages'
+            self.assertTrue(script.is_file(), r.stderr[-500:])
+            lines = [l.strip() for l in script.read_text().splitlines()]
+        install = [l for l in lines if l.startswith('UP-Term:bin/upkg install ')]
+        by_id = {r['id']: 'UP-Term:bin/upkg install Packages/' + pkgs.ipk_name(r) for r in rows}
+        self.assertEqual(sorted(by_id.values()), sorted(install))
+        self.assertEqual(by_id['dopus'], install[-1])
+        probe, uhc = lines.index('Files/tcpprobe >NIL:'), lines.index(by_id['uhc'])
+        self.assertLess(probe, uhc)
+        self.assertFalse([l for l in lines[probe:uhc] if l in install], 'another package sits behind the TCP check')
+
 
 if __name__ == '__main__':
     unittest.main()

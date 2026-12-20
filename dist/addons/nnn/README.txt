@@ -1,4 +1,4 @@
-up-nnn: nnn, the file manager, for UP-Term
+upkg-nnn: nnn, the file manager, for UP-Term
 
 Contents: bin/nnn, share/man/man1/nnn.1, licenses/nnn.
 Licence: BSD 2-clause; see LICENSES.txt.
@@ -8,5 +8,5 @@ slim base. It installs them at the same paths in UP-Term: (bin, share, licenses)
 change of the path. In an UP-Term window, in vsh:
   nnn -V
 
-Install: run Install (Installer) or, with upkg, install up-nnn. Uninstall takes the package out
+Install: run Install (Installer) or, with upkg, install upkg-nnn. Uninstall takes the package out
 again; the UP-Term Uninstall runs it first.

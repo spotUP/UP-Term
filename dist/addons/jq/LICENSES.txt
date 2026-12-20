@@ -1,4 +1,4 @@
-up-jq: parts, licences and where the source is
+upkg-jq: parts, licences and where the source is
 
 Part                          Licence                          Source
 ----------------------------  -------------------------------  --------------------------------------------

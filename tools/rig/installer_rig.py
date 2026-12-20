@@ -1100,8 +1100,8 @@ def reboot_patina_check(ck, log, patina=True):
     rig_reboot()    # DH0: kept: a stop + start clones it anew from the master and the install is gone
     ir._shown = None
     time.sleep(5)
-    if not patina:   # the pure base kit has no Winner (the up-winner add-on): reboot only, no Winner checks
-        print('[SKIP] reboot Winner checks: up-winner is not staged in this case')
+    if not patina:   # the pure base kit has no Winner (the upkg-winner add-on): reboot only, no Winner checks
+        print('[SKIP] reboot Winner checks: upkg-winner is not staged in this case')
         ir.stock_libs()
         return
     m = ami._m()
@@ -1669,8 +1669,8 @@ def _migrate(case, ck):
                 sizes = [ir.run('List "%s" LFORMAT "%%L"' % at(p))[1].strip() for p in changed]
                 want = [str(newnvim[p][0]) for p in changed]
                 ck(sizes == want, "the files that differ are the add-on kit\'s now (%d)" % len(changed), "%s vs %s" % (sizes, want))
-            ck(ir.run("List >NIL: UP-Term:pkg/up-nvim/MANIFEST")[0] == 0 and
-               ami.read_file("UP-Term:pkg/up-nvim/MANIFEST") == (ir.kit_dir("nvim") / "Files/MANIFEST").read_bytes(),
+            ck(ir.run("List >NIL: UP-Term:pkg/upkg-nvim/MANIFEST")[0] == 0 and
+               ami.read_file("UP-Term:pkg/upkg-nvim/MANIFEST") == (ir.kit_dir("nvim") / "Files/MANIFEST").read_bytes(),
                "the nvim add-on made its record (its MANIFEST)")
             rc, out = ir.run_slow("nvimverrun", "UP-Term:nvim/bin/nvim --version", 400)
             ck(rc == 0 and "NVIM v0.12" in out, "nvim answers after its add-on", out[-200:])

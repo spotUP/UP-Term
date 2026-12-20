@@ -1,4 +1,4 @@
-up-perl: parts, licences and where the source is
+upkg-perl: parts, licences and where the source is
 
 Part                     Licence                                                 Source
 -----------------------  ------------------------------------------------------  -------------------------------------

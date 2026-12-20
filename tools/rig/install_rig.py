@@ -90,7 +90,7 @@ def standalone_ids():
 
 
 def based_ids():
-    """The add-ons that need the base (up-nvim)."""
+    """The add-ons that need the base (upkg-nvim)."""
     return [i for i in addon_ids() if i not in standalone_ids()]
 
 
@@ -125,7 +125,7 @@ def kit_fingerprint(*pkgs_):
 # a clean image (rig.py --os) has no DH0:: its system volume is SYS:
 CLEAN = '--os' in os.environ.get('UPTERM_RIG_FLAGS', '')
 SYSVOL = 'SYS:' if CLEAN else 'DH0:'
-# The base plus every add-on is 67 MB + up-nvim 33 MB + Python3 on SYS:, and DH0 is 106 MB (217222 blocks): the
+# The base plus every add-on is 67 MB + upkg-nvim 33 MB + Python3 on SYS:, and DH0 is 106 MB (217222 blocks): the
 # `all` case puts the base's drawer on DH1 (Rushhours, 519 MB), as installer_rig's ROOMDEST does for the default case.
 ALLDEST = "DH1:KitTest-all"
 
@@ -347,8 +347,8 @@ def ports():
     no AmigaDOS quoting stands between (VTC:ports.sh). xz compresses at -0
     (about 3 MB): its default -6 needs about 94 MB and an 8 MB A1200 answers
     "Cannot allocate memory" (rig 1, 2026-10-10). vsh's command -v names the
-    Amiga path. nano and zip are add-ons now (dist/packages.txt up-nano,
-    up-zip), not base: upkg_rig.py appaddon proves nano."""
+    Amiga path. nano and zip are add-ons now (dist/packages.txt upkg-nano,
+    upkg-zip), not base: upkg_rig.py appaddon proves nano."""
     ports = [('sed', 'echo abc | sed s/b/X/', lambda o: o == 'aXc'),
              ('awk', "echo 3 4 | awk '{print $1+$2}'", lambda o: o == '7'),
              ('less', 'less --version | head -1', lambda o: 'less 710' in o),
@@ -596,7 +596,7 @@ STARTUP_BLOCK = {'python': 'Python3'}
 # what an add-on's Uninstall leaves on purpose although the run installed it (UHC stays: owner decision 2026-10-27,
 # dist/addons/uhc/uninstall-body.dos): the file that shows it is there, and the lines that take it out. restore()
 # puts S:User-Startup back without the ;BEGIN UHC block, so a SYS:UHC the run made must go with it: a rig that kept
-# SYS:UHC but lost its block made the next run's up-uhc reuse UHC and write no block (ALL-CASE-RERUN-STALE).
+# SYS:UHC but lost its block made the next run's upkg-uhc reuse UHC and write no block (ALL-CASE-RERUN-STALE).
 # The Workbench path holds a lock on UHC:ExtBin (WBPath ADD at install), so it goes first.
 LEFT_INSTALLS = {'UHC': ('SYS:UHC/UHC-Startup', (
     'WBPath REMOVE UHC:ExtBin',
@@ -1236,7 +1236,7 @@ class OwnersAddons:
         data = ami.read_file('S:User-Startup')
         clean = data
         for pkg in self.pkgs:
-            # the ;BEGIN marker is the product's name (kept across the up-* package rename), not the archive's
+            # the ;BEGIN marker is the product's name (kept across the package renames), not the archive's
             if pkg in STARTUP_BLOCK:
                 clean = strip_upterm_blocks(clean, STARTUP_BLOCK[pkg])
         if clean != data:
@@ -1568,7 +1568,7 @@ def addon_install(ck, pkg, with_base=True):
     addon_verify(ck, pkg, with_base=with_base)
 
 
-ADDON_NEEDS = {'winner': ['flat']}   # up-winner refuses without Flat ("needs Flat: install up-flat.lha first")
+ADDON_NEEDS = {'winner': ['flat']}   # upkg-winner refuses without Flat ("needs Flat: install upkg-patina.lha first")
 
 
 def case_addon(ck, pkg):
@@ -1644,7 +1644,7 @@ def case_python_ixemul(ck):
 
 def case_all(ck):
     """The base and every add-on. Python3 is uninstalled while the base is there (UP-Term's unstartup.sh takes its
-    block out); the base's Uninstall then removes up-nvim by its own Uninstall and leaves Claude and amiga-pi
+    block out); the base's Uninstall then removes upkg-nvim by its own Uninstall and leaves Claude and amiga-pi
     (stand-alone: record in ENVARC:upkg); their own Uninstall, with no base, ends it. The archives' own scripts
     run; the sentinel is each add-on's program answering before the base is removed."""
     ids = addon_ids()
@@ -1706,7 +1706,7 @@ def case_legacy(ck):
            'legacy: Claude and amiga-pi are still installed (handed over, not deleted)')
         rc, out = run_long('runinstall-nvim', 3600)
         ck(rc == 0 and 'Unknown command' not in out, 'legacy: the nvim add-on\'s Install runs over the single kit\'s files', out)
-        ck(run('List >NIL: UP-Term:pkg/up-nvim/MANIFEST')[0] == 0, 'legacy: the nvim add-on made its record')
+        ck(run('List >NIL: UP-Term:pkg/upkg-nvim/MANIFEST')[0] == 0, 'legacy: the nvim add-on made its record')
         rc, out = run_slow('nvimverrun', 'UP-Term:nvim/bin/nvim --version', 400)
         ck(rc == 0 and 'NVIM v0.12' in out, 'legacy: nvim answers after its add-on', out[-300:])
         base_uninstall(ck, before)
@@ -2042,7 +2042,7 @@ def status_processes():
 def case_legw(ck):
     """Leg W W8: where the install starts Winner. Install on a clean image, the blocks and icons, a reboot, the start
     order, Uninstall. The one reachability test of plan 2026-11-08-legw-startup-move.md (D1, D4, D6)."""
-    prepare(None, ['flat', 'winner'])   # the add-ons own them: up-flat the Flat block, up-winner the WBStartup icons
+    prepare(None, ['flat', 'winner'])   # the add-ons own them: upkg-patina the Flat block, upkg-winner the WBStartup icons
     before = Before()
     plant('flat')
     plant('winner')

@@ -2,7 +2,7 @@
 
 Regression (s25 2026-10-29, rig 9): case_all called prepare(None, ids), so the 67 MB base, up-nvim (33 MB) and
 Python3 all landed on DH0 (106 MB) and filled it ("disk is full"). stock_libs rebuilt LIBS: as the system Libs
-plus ncurses and dropped the rig's AmiSSL, so UP-Term:bin/curl could not open amisslmaster.library (up-uhc
+plus ncurses and dropped the rig's AmiSSL, so UP-Term:bin/curl could not open amisslmaster.library (upkg-uhc
 reported a network failure).
 """
 import pathlib

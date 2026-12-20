@@ -1,7 +1,7 @@
 .KEY DIR/A,STEP/K
 .BRA {
 .KET }
-; up-uhc install (1.5): the UHC tools for AmigaOS 3 live in SYS:UHC, installed by the author's own installer.
+; upkg-uhc install (1.5): the UHC tools for AmigaOS 3 live in SYS:UHC, installed by the author's own installer.
 ; An existing UHC install (SYS:UHC/UHC-Startup, or UHCBIN naming an existing drawer) is used as it is and never
 ; touched: a second run of uhcinstall would prepend a second ;BEGIN UHC block and reset ENVARC:UHC. Without one,
 ; uhcinstall is downloaded and run (ARCH=os3 DEST=SYS:UHC SILENT); it downloads, unpacks and configures UHC itself.
@@ -213,7 +213,7 @@ If "$uhcmode" EQ fresh
   EndIf
   Set uhcbin "`GetEnv UHCBIN`"
   If NOT "$uhcbin" EQ "SYS:UHC/"
-    Echo "[ERROR] UHCBIN is $uhcbin, not SYS:UHC/: UHC was not installed where up-uhc expects it."
+    Echo "[ERROR] UHCBIN is $uhcbin, not SYS:UHC/: UHC was not installed where upkg-uhc expects it."
     Quit 20
   EndIf
 EndIf
@@ -224,7 +224,7 @@ If WARN
 EndIf
 ; UHC:ExtBin (where UHC's pkg and upkg put the programs of UHC packages, for example Pipe) is made now and put on
 ; the command path of this Shell and what it starts. uhcinstall does not make the drawer, and UHC's own ";BEGIN UHC"
-; block (which stays UHC's: up-uhc adds no lines to S:User-Startup) can only put on the path a drawer that exists
+; block (which stays UHC's: upkg-uhc adds no lines to S:User-Startup) can only put on the path a drawer that exists
 ; at boot, so the drawer is there from the first boot on. A Shell already open keeps its own path: run
 ; "Path UHC:ExtBin ADD" there once.
 ; UHC's own S/pkg-envcheck makes the drawers, as every package script does first: it makes ExtBin and ExtDoc and

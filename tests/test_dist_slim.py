@@ -44,7 +44,7 @@ class Table(unittest.TestCase):
         self.assertEqual(len(slim.ids()), len(set(slim.ids())))
         for i in slim.ids():
             self.assertIn(i, ARCHIVE)
-            self.assertTrue(ARCHIVE[i].startswith('up-'), i)      # they need the base: UP-Term:bin
+            self.assertTrue(ARCHIVE[i].startswith('upkg-'), i)      # they need the base: UP-Term:bin
 
     def test_git_rows_list_each_helper_the_recipe_installs(self):
         # 8a21a1fa: the git rows come from pkg_rows.py emit (the port/git-amissl recipe), not a bin/git-* wildcard
@@ -84,15 +84,15 @@ class Table(unittest.TestCase):
     def test_each_package_stages_into_the_drawer_of_its_archive(self):
         """2026-10-26: make dist failed at dist-sqlite with FileExistsError on
         build/dist/up-sqlite/Files/userland/licenses/sqlite. The Makefile named every package's drawer
-        up-<id>, while ADDON_STAGE and mkkit.py use the packages.txt archive, up-hexed for hexedit: the
+        up-<id>, while ADDON_STAGE and mkkit.py use the packages.txt archive, upkg-hexed for hexedit: the
         payload went into a drawer no archive packed and a rerun tripped over it. Read through make -n."""
         got = subprocess.run(['make', '-n', '-C', str(ROOT)] + ['dist-' + i for i in slim.ids()],
                              capture_output=True, text=True, env=dict(os.environ, UPTERM_ROOT=str(ROOT.parent)))
         self.assertEqual(got.returncode, 0, got.stderr[-2000:])
         for i in slim.ids():
-            if ARCHIVE[i] != 'up-' + i:
+            if ARCHIVE[i] != 'upkg-' + i:
                 self.assertTrue('build/dist/%s/Files/userland' % ARCHIVE[i] in got.stdout, '%s: not staged into %s' % (i, ARCHIVE[i]))
-                self.assertFalse('build/dist/up-%s/' % i in got.stdout, '%s: staged into up-%s' % (i, i))
+                self.assertFalse('build/dist/upkg-%s/' % i in got.stdout, '%s: staged into upkg-%s' % (i, i))
 
 
 class SlimBase(unittest.TestCase):

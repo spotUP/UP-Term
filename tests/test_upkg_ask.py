@@ -156,7 +156,7 @@ class Ask(unittest.TestCase):
             with self.subTest(sh=sh[0]):
                 if os.path.exists(self.log):
                     os.remove(self.log)
-                state = os.path.join(self.tmp, 'up-claude.answered')
+                state = os.path.join(self.tmp, 'upkg-claude.answered')
                 with open(state, 'w') as f:
                     f.write("REMOTE='old.lan 2323'\nSTART='yes'\n")
                 self.run_ask(sh, "0 opus\n", state=state)

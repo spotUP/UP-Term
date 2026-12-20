@@ -68,7 +68,7 @@ class FlatStartupBlock(unittest.TestCase):
             run("unstartup.sh", ["", "S_Startup-Sequence"], t)
             self.assertEqual(pathlib.Path(t, "T_Startup-Sequence.up-term").read_text(), "; stock\nIPrefs\n")
         u = (ROOT / "dist/Uninstall").read_text()
-        self.assertIn("If EXISTS ENVARC:upkg/up-flat\n  Set unkeep Flat\n", u)
+        self.assertIn("If EXISTS ENVARC:upkg/upkg-patina\n  Set unkeep Flat\n", u)
         self.assertIn('$unvsh "$unst" "" S:User-Startup "$unkeep"\n', u)
         self.assertIn('$unvsh "$unst" "" S:Startup-Sequence "$unkeep"\n', u)
         self.assertNotIn("If EXISTS ENVARC:upkg/Flat\n  Skip flatdone", u)

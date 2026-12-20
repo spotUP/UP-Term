@@ -125,7 +125,7 @@ def read_values(pkg_id, extra=()):
         'NEEDSBASE': row['needs-base'], 'IXEMUL': row['ixemul'], 'RECORD': record,
         'HANDED': row['handed'],
         'OPTS': 'ENVARC:up-term/opts' if row['id'] == 'base' else record.rstrip(':/') + '/opts',
-        # the record drawer with its separator (UP-Term: or UP-Term:pkg/up-nvim/)
+        # the record drawer with its separator (UP-Term: or UP-Term:pkg/upkg-nvim/)
         'RECORDP': record if record.endswith((':', '/')) else record + '/',
         # first lines of a package's record part and its Uninstall's data question: dist/common/ fragments
         'RECORDPRE': 'none.dos' if record.endswith(':') else 'record-addon.dos',
