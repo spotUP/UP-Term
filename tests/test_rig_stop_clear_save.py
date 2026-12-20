@@ -39,7 +39,7 @@ class StopAndClearSaveFirst(unittest.TestCase):
         write_into(self.rd / "sys.hdf", {"Prefs/Env-Archive/DCTelnet.prefs": USER["sys/Prefs/Env-Archive/DCTelnet.prefs"]})
         for target, name, value in ((rig, "RIG", self.rd), (paths, "RIG_N", 9), (rig, "SRC_HDF", master),
                                     (rig, "mine", lambda *a: []), (rig, "stop", lambda *a: None),
-                                    (rig, "hold_release", lambda *a: None), (rig.rigwasabi, "stop_stream", lambda *a: None),
+                                    (rig.rigwasabi, "stop_stream", lambda *a: None),
                                     (sys, "argv", ["rig.py", "stop"])):
             st.enter_context(unittest.mock.patch.object(target, name, value))
 

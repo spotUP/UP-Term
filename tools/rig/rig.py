@@ -28,7 +28,6 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   --no-060lib: the 060 machine without 68060.library, mmu.library, 680x0.library in Libs: (reset-loop hunt, s40);
                   --no-dopus: Workbench without Directory Opus (no DOPUS.1; the clone gets the stock
                   C/LoadWB and no Libs/workbench.library, the ROM's runs);
-                  --idle-minutes <N>: stop the rig after N minutes with no command (default 15, 0 = off, rig 1 never);
                   --allow-stale-base "<reason>": start although this checkout's HEAD lacks origin/main
                   env RIG_NO_BUILD=1: push build/amiga as it is, no stale check or rebuild (release staging)
                   (RIG-STALE-BASE-GUARD; the reason is required and printed);
@@ -45,12 +44,10 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
   rig.py rtg      Workbench back on the graphics card from next boot
   (The screen mode is the Workbench's ScreenMode prefs, not the config: the
   owner's way, 2026-09-29. aga/rtg need the rig up and reboot it.)
-  rig.py hold     [--hours N] [--release] [--foreground]: keep a running rig up for an eye check -- a detached process holds
-                  paths.long_run() for N hours (default 4) so the watchdog below never stops it; ends on time, on
-                  `rig.py stop`, on `hold --release` or when the rig stops; `rig.py status` shows it (hold.pid in the rig folder)
-  rig.py watchdog the idle watchdog `start` launches (--idle-minutes N, default 15, 0 = off): stops the rig after N
-                  minutes with no ami/typewin/wasabi command (paths.LAST_COMMAND); never while a long run holds
-                  paths.LONG_RUN (ami.py long, install) or within 5 s of a command; never rig 1
+  rig.py watchdog the watchdog `start` launches: stops the rig when the Claude Code session that started it (owner.json
+                  "pid", session_pid) ends; no idle timer (owner 2026-12-20: eye-check rigs were stopped before the
+                  owner got to them); never rig 1; a rig started outside a session runs until `rig.py stop`.
+                  `start` sends a macOS notification "rig N ready: <purpose>" once the rig is up
                   also cold-restarts (stop + start --keep-sys) a rig whose FS-UAE log gains 10+ "CPU reset"
                   lines in a minute: the 060 post-Guru Kickstart reset loop (RIG-RESET-LOOP)
   rig.py stop [--keep] [--force]   kill THIS rig only (matched by its config path, at kill time), then, for rig N > 1, remove its
@@ -3031,6 +3028,7 @@ def start_ks13():
         time.sleep(1)
     print("up (KS 1.3, %d s)" % (time.time() - t0))
     start_watchdog()
+    notify_ready()
 
 def boot_device_path():
     """The path of the rig's first hard drive (the boot device), read from CFG: FS-UAE `hard_drive_0 = <path>`, Amiberry
@@ -3258,6 +3256,7 @@ def _start(retries):
             if not lost:
                 if err is not None:
                     raise err
+                notify_ready()
                 return
             print("[ERROR] rig: %s after 'up' (RIG-RESET-LOOP / guest guru; %s)" % (lost, err or "no error raised"))
             break
@@ -3650,20 +3649,18 @@ def stop(emu=None):
         subprocess.run(["pkill", "-9", "-f", emu_key(emu or paths.EMU)])
     print("stopped" if not mine(emu) else "[ERROR] still running")
 
-WATCHDOG_EVERY = 60   # seconds between two idle checks
+WATCHDOG_EVERY = 60   # seconds between two watchdog checks
 WATCHDOG_QUIET = 5    # the last command must be at least this old: a stop never lands on a write in flight
-WATCHDOG_IDLE_MINUTES = 15   # owner 2026-11-03: 60 idle minutes held a core far too long
 WATCHDOG_RESET_LOOP = 10   # "CPU reset" lines added between two checks: a reset loop (a healthy warm reboot adds 1 or 2)
-
-def idle_minutes():
-    """--idle-minutes N of this command line (default 15; 0 = no watchdog)."""
-    if "--idle-minutes" in sys.argv[:-1]:
-        return int(sys.argv[sys.argv.index("--idle-minutes") + 1])
-    return WATCHDOG_IDLE_MINUTES
 
 def session_pid():
     """pid of the Claude Code session that runs this command (nearest ancestor named `claude`), None outside one.
-    The watchdog stops the rig when that pid is gone (S94-STALE-GUARD: rig 3 ran 6.6 h after its session ended)."""
+    The watchdog stops the rig when that pid is gone (S94-STALE-GUARD: rig 3 ran 6.6 h after its session ended).
+    CLAUDE_PID (set by Claude Code for every Bash call, subagents' too, and inherited by the detached watchdog and its
+    reset-loop restart) wins: a start whose parent chain no longer reaches `claude` recorded pid null (2026-12-20)."""
+    env = os.environ.get("CLAUDE_PID", "")
+    if env.isdigit() and not owner_gone(int(env)):
+        return int(env)
     pid = os.getppid()
     for _ in range(12):
         out = subprocess.run(["ps", "-o", "ppid=,comm=", "-p", str(pid)], capture_output=True, text=True).stdout.split(None, 1)
@@ -3688,45 +3685,13 @@ def owner_gone(owner_pid):
         pass
     return False
 
-def watchdog_step(now, rig_n, idle_min, last_cmd, long_active, stop_fn, owner_dead=False):
-    """One watchdog check; calls stop_fn() and returns True when the rig has been idle long enough or its owner
-    session is gone (owner_dead beats a hold and long_active; never rig 1).
-    Never rig 1, never with idle_min 0, never while a long run holds its flag, never within WATCHDOG_QUIET s of
-    a command; a rig nothing ever talked to counts as idle from last_cmd None only when idle_min is exceeded
-    by the caller's start stamp (start touches the stamp)."""
-    if rig_n == 1:
-        return False
-    if owner_dead:
-        stop_fn()
-        return True
-    if idle_min <= 0 or long_active or last_cmd is None:
-        return False
-    quiet = now - last_cmd
-    if quiet < WATCHDOG_QUIET or quiet < idle_min * 60:
+def watchdog_step(rig_n, owner_dead, stop_fn):
+    """One watchdog check; calls stop_fn() and returns True when the rig's owner session is gone (owner_dead), never
+    for rig 1. No idle timer: a rig lives as long as the session that started it (owner 2026-12-20)."""
+    if rig_n == 1 or not owner_dead:
         return False
     stop_fn()
     return True
-
-def owner_input(hid_idle_s, front_pid, emu_pids):
-    """True when the owner is using this rig's window: host keyboard/mouse input within the last WATCHDOG_EVERY s
-    (hid_idle_s, None when unknown) while one of this rig's emulator pids (emu_pids) is the frontmost app
-    (RIG-IDLE-OWNER-INPUT: two eye-check rigs were stopped while the owner typed and clicked in them)."""
-    return hid_idle_s is not None and hid_idle_s < WATCHDOG_EVERY and front_pid in emu_pids
-
-def owner_at_window():
-    """owner_input() from the live host: HIDIdleTime of IOHIDSystem (ns) and the frontmost app's pid (lsappinfo);
-    neither needs the Accessibility permission. Any read failure counts as no input."""
-    try:
-        hid = subprocess.run(["ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True, timeout=10).stdout
-        m = re.search(r'"HIDIdleTime" = (\d+)', hid)
-        front = subprocess.run(["lsappinfo", "info", "-only", "pid", subprocess.run(["lsappinfo", "front"],
-                               capture_output=True, text=True, timeout=10).stdout.strip()],
-                               capture_output=True, text=True, timeout=10).stdout
-        f = re.search(r'"pid"=(\d+)', front)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    pids = {int(l.split()[0]) for l in mine()}
-    return owner_input(int(m.group(1)) / 1e9 if m else None, int(f.group(1)) if f else None, pids)
 
 def reset_loop_step(prev_resets, resets, recover_fn):
     """One reset-loop check; calls recover_fn() and returns True when the FS-UAE log grew by WATCHDOG_RESET_LOOP or
@@ -3773,14 +3738,25 @@ def recover_reset_loop(log):
                          stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
 
 def start_watchdog():
-    """Launch the detached watchdog for this rig (not rig 1, not with --idle-minutes 0)."""
-    n = idle_minutes()
-    if paths.RIG_N == 1 or (n <= 0 and not session_pid()):
+    """Launch the detached watchdog for this rig (not rig 1)."""
+    if paths.RIG_N == 1:
         return
-    paths.touch_command()   # the idle clock starts at boot
-    subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), "watchdog", "--idle-minutes", str(n)],
+    paths.touch_command()   # gc's idle clock starts at boot
+    owner = session_pid()
+    env = dict(os.environ, CLAUDE_PID=str(owner)) if owner else os.environ
+    subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), "watchdog"], env=env,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    print("watchdog: stops rig %d after %d idle minutes or when session pid %s ends, restarts it from a reset loop (--idle-minutes 0 = idle off)" % (paths.RIG_N, n, session_pid()))
+    print("watchdog: stops rig %d when session pid %s ends (%s), restarts it from a reset loop"
+          % (paths.RIG_N, owner, "no session: runs until `rig.py stop`" if not owner else "no idle timer"))
+
+def notify_ready():
+    """macOS notification that this rig is up: the owner learns an eye-check rig is ready (owner 2026-12-20)."""
+    msg = "rig %d ready: %s" % (paths.RIG_N, PURPOSE or "no purpose")
+    try:
+        subprocess.run(["osascript", "-e", "display notification %s with title \"UP-Term rig\"" % json.dumps(msg)],
+                       capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass   # a missing notification never fails a start
 
 def watchdog():
     """The loop `start` detaches: every WATCHDOG_EVERY s one watchdog_step; leaves when the rig is gone (stopped by
@@ -3788,7 +3764,6 @@ def watchdog():
     pidf = RIG / "watchdog.pid"
     pidf.write_text(str(os.getpid()))
     log = RIG / "watchdog.log"
-    n = idle_minutes()
     try:
         owner_pid = json.loads(OWNER_FILE.read_text()).get("pid")
     except (OSError, ValueError):
@@ -3797,14 +3772,11 @@ def watchdog():
     while pidf.exists() and pidf.read_text() == str(os.getpid()):
         if not mine():
             break
-        gone = owner_gone(owner_pid)
-        if owner_at_window():
-            paths.touch_command()   # the owner typing or clicking in this rig's window is activity, as a command is
         def do_stop():
             with log.open("a") as f:
-                f.write("%s %s: stopping rig %d\n" % (time.strftime("%F %T"), "owner session pid %s gone" % owner_pid if gone else "idle %d min" % n, paths.RIG_N))
+                f.write("%s owner session pid %s gone: stopping rig %d\n" % (time.strftime("%F %T"), owner_pid, paths.RIG_N))
             stop()
-        if watchdog_step(time.time(), paths.RIG_N, n, paths.last_command(), paths.long_run_active(), do_stop, gone):
+        if watchdog_step(paths.RIG_N, owner_gone(owner_pid), do_stop):
             break
         count = paths.fsuae_reset_count()
         if reset_loop_step(resets, count, lambda: recover_reset_loop(log)):
@@ -3821,9 +3793,6 @@ def status(quiet=False):
         r = ami.req(0x01, timeout=3)
         if not quiet:
             print(r.decode("latin-1"))
-            h = hold_info()
-            if h:
-                print("hold: until %s (pid %d), the idle watchdog stays off" % (time.strftime("%F %T", time.localtime(h[1])), h[0]))
         return True
     except BaseException as e:
         if not quiet and "rig identity" in str(e):
@@ -3836,78 +3805,9 @@ def status(quiet=False):
                 print("down")
         return False
 
-HOLD_HOURS = 4   # `rig.py hold` default: a rig left up for the owner's eye check
-HOLD_POLL = 5    # seconds between two checks of the hold loop
-
-def hold_info(rig_dir=None):
-    """(pid, deadline epoch) of this rig's live hold, None when there is none (no file, dead pid, bad content)."""
-    f = (pathlib.Path(rig_dir) if rig_dir else RIG) / "hold.pid"
-    try:
-        pid, deadline = f.read_text().split()[:2]
-        pid = int(pid)
-        os.kill(pid, 0)
-        return pid, float(deadline)
-    except PermissionError:
-        return pid, float(deadline)
-    except (OSError, ValueError):
-        return None
-
-def hold_run(hours, rig_dir=None, now=time.time, sleep=time.sleep, running=None, poll=HOLD_POLL):
-    """Hold paths.long_run() for `hours`, so the idle watchdog never stops the rig (RIG-EYECHECK-HOLD). Returns when
-    the time is up, the rig stops (running() false), a newer hold or `hold --release` removes hold.pid, or SIGTERM /
-    Ctrl-C arrives; the long-run flag and hold.pid are gone on every exit and the idle clock restarts after it
-    (long_run touches the command stamp). running defaults to mine()."""
-    d = pathlib.Path(rig_dir) if rig_dir else RIG
-    running = running or mine
-    pidf = d / "hold.pid"
-    me = os.getpid()
-    deadline = now() + hours * 3600
-    old = {s: signal.signal(s, lambda *_: sys.exit(0)) for s in (signal.SIGTERM, signal.SIGINT)}
-    try:
-        with paths.long_run(d):
-            pidf.write_text("%d %f\n" % (me, deadline))
-            try:
-                while now() < deadline and running() and pidf.exists() and pidf.read_text().split()[:1] == [str(me)]:
-                    sleep(poll)
-            finally:
-                if pidf.exists() and pidf.read_text().split()[:1] == [str(me)]:
-                    pidf.unlink()
-    finally:
-        for s, h in old.items():
-            signal.signal(s, h)
-
-def hold_release(rig_dir=None):
-    """End this rig's hold: SIGTERM its process (its long-run flag goes with it). True when one was running."""
-    d = pathlib.Path(rig_dir) if rig_dir else RIG
-    info = hold_info(d)
-    (d / "hold.pid").unlink(missing_ok=True)
-    if info:
-        try:
-            os.kill(info[0], signal.SIGTERM)
-        except OSError:
-            return False
-    return info is not None
-
 def hold():
-    """`rig.py hold [--hours N]`: keep the idle watchdog off this rig for N hours (default 4, fractions allowed) while it
-    stays up for an eye check. A detached process holds paths.long_run(); it ends on time, on `rig.py stop`, or on
-    `rig.py hold --release`. --foreground holds in this process (Ctrl-C ends it). Not for a rig that is not running."""
-    a = sys.argv[2:]
-    if "--release" in a:
-        print("hold: released" if hold_release() else "hold: none on %s" % paths.RIG_NAME)
-        return
-    hours = float(a[a.index("--hours") + 1]) if "--hours" in a[:-1] else HOLD_HOURS
-    if hours <= 0:
-        sys.exit("rig: --hours must be above 0")
-    if not mine():
-        sys.exit("rig: %s is not running; nothing to hold" % paths.RIG_NAME)
-    if "--foreground" in a:
-        hold_run(hours)
-        return
-    hold_release()
-    subprocess.Popen([sys.executable, str(pathlib.Path(__file__).resolve()), "hold", "--foreground", "--hours", str(hours)],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    print("hold: %s kept up for %g h (`rig.py hold --release` or `rig.py stop` ends it)" % (paths.RIG_NAME, hours))
+    """`rig.py hold`: kept so old briefs do not fail. There is no idle timer any more; a rig runs until its session ends."""
+    print("hold: not needed: %s runs until the session that started it ends (no idle timer)" % paths.RIG_NAME)
 
 def muforce():
     import muforce as mf
@@ -3977,11 +3877,10 @@ def stop_command():
     """`rig.py stop`: stop() (emulator exit), then, for rig N > 1, clear() the folder so it does not pile up. Not for rig 1
     (the owner's), not with --keep (a script that stops and starts again mid-run: the folder holds its verdict files),
     not while the emulator still runs. The internal stop() of reboot, the start retries and the watchdog never clears.
-    An eye-check hold (`rig.py hold`) ends first. A running rig of another live owner is refused unless --force
+    A running rig of another live owner is refused unless --force
     (refuse_foreign_owner)."""
     if mine() and "--force" not in sys.argv[2:]:
         refuse_foreign_owner()
-    hold_release()
     stop()
     rigwasabi.stop_stream("debug")   # the Guru capture reconnects forever; a stopped rig ends it (start restarts it)
     if "--keep" in sys.argv[2:] or paths.RIG_N == 1 or mine():

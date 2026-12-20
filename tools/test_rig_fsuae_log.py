@@ -105,7 +105,7 @@ with tempfile.TemporaryDirectory() as d:
     # "assigns done" line in boot.log (RIG-START-ASSIGN-RACE), which no real go writes here
     host_steps = {"guard_stale_base": lambda *a, **k: None, "refuse_port_clash": lambda *a, **k: None,
                   "gc": lambda *a, **k: [], "go_assigns_done": lambda text: True,
-                  "start_watchdog": lambda *a, **k: None, "session_pid": lambda: None,
+                  "start_watchdog": lambda *a, **k: None, "notify_ready": lambda: None, "session_pid": lambda: None,
                   "guard_upterm_assign": lambda *a, **k: None, "coreaudio_answers": lambda: True}
     # after the boot, start asks the live wasabid for a guru (warn_guru): no wasabid runs here
     saved_guru = rig.rigwasabi.warn_guru

@@ -65,7 +65,7 @@ def _m():
 
 @contextlib.contextmanager
 def _conn(timeout=None, touch=True):
-    """Every connection to a rig's wasabid stamps the idle watchdog's clock (paths.touch_command), AMI_HOST runs not."""
+    """Every connection to a rig's wasabid stamps its last-command clock (paths.touch_command, read by gc), AMI_HOST runs not."""
     m = _m()
     if touch and not os.environ.get('AMI_HOST'): paths.touch_command()
     try:
