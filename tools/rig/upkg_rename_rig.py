@@ -2,7 +2,7 @@
 """upkg_rename_rig.py -- the package rename up-* -> upkg-* (dist/package-renames.txt) on a rig, from the released
 v1.3.1 files to this checkout's build.
 
-  upgrade          the released base and the upkg in it, seven released packages from the released feed, then the feed
+  upgrade          the released base and the upkg in it, six released packages from the released feed, then the feed
                    becomes build/ipk: `upkg update`, `upkg upgrade`. Only new names in the status file and the record
                    drawers, Winner in place of Patina, nano and zip run, a second `upkg upgrade` changes nothing
   installer-shell  the released base, up-flat.lha and up-patina.lha through install.dos, then the new look and the new
@@ -42,9 +42,11 @@ import verdicts
 VTC = ir.VTC
 OUT = paths.REPORTS / 'upkg_rename'
 CASES = ['upgrade', 'installer-shell', 'installer-vsh', 'nostack']
-OLD_PKGS = ['up-flat', 'up-patina', 'up-claude', 'up-nano', 'up-zip', 'up-fzy', 'up-uhc']
+# no up-uhc: its install fetches over https with aget, which a rig does not have (the A1200 is its check)
+OLD_PKGS = ['up-flat', 'up-patina', 'up-claude', 'up-nano', 'up-zip', 'up-fzy']
+CLAUDE_REMOTE = 'rig.local 2323'   # the answer to up-claude's question; the upgrade must keep it
 WINNER_FILES = ['Winner', 'patina-menu', 'patina-index', 'amnotify', 'AmTile']
-SETTINGS = ['SYS:Flat', 'ENVARC:upkg', 'ENVARC:Patina', 'ENV:Patina', 'ENVARC:Winner', 'ENV:Winner']
+SETTINGS = ['SYS:Flat', 'ENVARC:upkg', 'ENVARC:Patina', 'ENV:Patina', 'ENVARC:Winner', 'ENV:Winner', 'ENVARC:Claude', 'ENV:Claude']
 STARTS = ['Patina.info', 'Winner.info', 'patina-index.info']
 
 
@@ -158,8 +160,10 @@ def case_upgrade(ck, rel, old):
     rel.set(old.dir)
     rc, out = upkg_rig.upkg('rnupdold', 'update')
     ck(rc == 0, 'setup: upkg update from the released feed', out[-300:])
+    (VTC / 'rename.answers').write_text('REMOTE=%s\n' % CLAUDE_REMOTE)
     for p in OLD_PKGS:
-        rc, out = upkg_rig.upkg('rninst', 'install %s' % p, 1800)
+        answers = ' --answers VTC:rename.answers' if p == 'up-claude' else ''
+        rc, out = upkg_rig.upkg('rninst', 'install %s%s' % (p, answers), 1800)
         ck(rc == 0 and p in packages(), 'setup: upkg install %s' % p, out[-400:])
     start(ck, 'Patina')
     startup = startup_lines()
@@ -176,6 +180,8 @@ def case_upgrade(ck, rel, old):
     feed = {p['Package']: p['Version'] for p in upkg_rig.parse_packages((ir.ROOT / 'build/ipk/Packages').read_text())}
     for p in map(new_name, OLD_PKGS):
         ck(have.get(p, ('',))[0] == feed[p], '%s %s is installed' % (p, feed[p]), str(have.get(p)))
+    kept = ami.read_file('ENVARC:Claude/remote').decode('latin-1')
+    ck(CLAUDE_REMOTE in kept, 'the address given to up-claude is kept', kept)
     winner_state(ck, startup)
     for name, args, sentinel in (('nano', '--version', 'GNU nano'), ('zip', '-h', 'Zip 3.0')):
         rc, out = ir.run_slow('rnrun', 'UP-Term:bin/%s %s' % (name, args), 300)

@@ -151,7 +151,8 @@ def main(argv):
     old, script = pathlib.Path(argv[0]).read_bytes(), pathlib.Path(argv[1]).read_bytes()
     with paths.rig_lock():
         upkg_rig.ensure_base(upkg_rig.must)
-        if not upkg_rig.exists('SYS:Flat/patina-flat'):
+        # upkg-winner depends on it: upkg's own record counts, not files another installer left on the disk
+        if 'upkg-patina' not in ir.run('UP-Term:bin/upkg list-installed upkg-patina')[1]:
             shutil.copy(next(PACKAGES.glob('upkg-patina_*.ipk')), ir.VTC / 'oldflat.ipk')
             (ir.VTC / 'runoldflat').write_text('UP-Term:bin/upkg install VTC:oldflat.ipk\n')
             print('upkg-patina rc %d %s' % (lambda r: (r[0], r[1].strip()[-300:]))(ir.run_long('runoldflat', 900)))
