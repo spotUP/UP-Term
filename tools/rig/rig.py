@@ -2452,7 +2452,7 @@ def start_media_drift(vtc, image):
     """media_drift for a start, only when the rig's UP-Term: is the host drawer VTC:Apps. A kit installed in the image
     assigns UP-Term: to its own volume (clone_upterm_place), where media_drift's host tree is not the one UPDemo reads:
     the check then warned "missing" for files `List UP-Term:share/updemo` showed (RIG-REBOOT-FALSE-MISSING, rig 96).
-    That rig's media is checked inside the Amiga by a1200_drift.py (media_entries)."""
+    That rig's media is checked inside the Amiga by a1200_drift.py."""
     if clone_upterm_place(image):
         return []
     a = upterm_assign(system_user_startup(image))   # an --os rig's volume is no partition of sys.hdf: the assign line is enough

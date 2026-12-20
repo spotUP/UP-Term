@@ -375,6 +375,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit_shadow_keymap ]; then $(TEST_PY) tests/test_rig_kit_shadow_keymap.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_kit_stamp ]; then $(TEST_PY) tests/test_rig_kit_stamp.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_media_drift ]; then $(TEST_PY) tests/test_rig_media_drift.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = a1200_drift ]; then $(TEST_PY) tests/test_a1200_drift.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_no_060lib ]; then $(TEST_PY) tests/test_rig_no_060lib.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ports_path ]; then $(TEST_PY) tests/test_rig_ports_path.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_push_builds_stale ]; then $(TEST_PY) tests/test_rig_push_builds_stale.py; fi

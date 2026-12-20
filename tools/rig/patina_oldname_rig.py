@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""patina_oldname_rig.py -- installing Patina over its old name Amarchy (UP-Term 1.1 and older) on a rig.
+"""patina_oldname_rig.py -- installing Winner over its first name Amarchy (UP-Term 1.1 and older) on a rig.
 
 Plants what UP-Term 1.1 left (a real, running Amarchy binary, its icons, data, startup blocks and settings), installs
-Patina with the install.dos under test, and reads the result back. Four runs:
+Winner with the install.dos under test, and reads the result back. Four runs:
   shell   Execute install.dos from the AmigaDOS Shell
   upkg    the same script from the .ipk, as upkg runs it (its postinst, under UP-Term's shell)
   held    like shell, with S:Startup-Sequence held open by another process (a boot shell that never ends does that)
-  keep    Patina already has settings: the old drawer stays and Patina's prefs are untouched
+  keep    ENVARC:Patina already has settings: the old drawer stays and those prefs are untouched
 
   UPTERM_RIG=9 patina_oldname_rig.py <old Amarchy binary> <install.dos under test> [shell|upkg|held|keep ...]
 Needs the kit of `make dist-full` in this checkout, and a rig that is up. The caller stops the rig.
@@ -47,10 +47,10 @@ def put(path, data):
 
 
 def plant(old, keep):
-    ir.run('UP-Term:bin/Patina >NIL: QUIT')
+    ir.run('UP-Term:bin/Winner >NIL: QUIT')
     time.sleep(3)
-    ir.run('Delete >NIL: UP-Term:bin/Patina UP-Term:bin/patina-menu UP-Term:bin/patina-index QUIET')
-    for d in ('ENVARC:Patina', 'ENV:Patina', 'ENVARC:Amarchy', 'ENV:Amarchy', 'UP-Term:Amarchy'):
+    ir.run('Delete >NIL: UP-Term:bin/Winner UP-Term:bin/patina-menu UP-Term:bin/patina-index QUIET')
+    for d in ('ENVARC:Winner', 'ENV:Winner', 'ENVARC:Patina', 'ENV:Patina', 'ENVARC:Amarchy', 'ENV:Amarchy', 'UP-Term:Amarchy'):
         ir.run('Delete >NIL: %s ALL QUIET FORCE' % d)
     for d in ('ENVARC:Amarchy', 'ENV:Amarchy', 'ENVARC:Amarchy/pending-revert.d', 'UP-Term:Amarchy',
               'UP-Term:Amarchy/Themes', 'UP-Term:Amarchy/Icons'):
@@ -70,8 +70,8 @@ def plant(old, keep):
 
 
 def repacked(script):
-    """up-patina's .ipk with its install.dos replaced."""
-    src = next(PACKAGES.glob('up-patina_*.ipk'))
+    """upkg-winner's .ipk with its install.dos replaced."""
+    src = next(PACKAGES.glob('upkg-winner_*.ipk'))
     out = ir.VTC / 'oldname.ipk'
     members = []
     for name, data in pkgs.split_ar(src.read_bytes()):
@@ -107,7 +107,7 @@ def case(mode, old, script, us0, ss0):
     else:
         tree = ir.VTC / 'oldname'
         shutil.rmtree(tree, ignore_errors=True)
-        shutil.copytree(next((ir.ROOT / 'build/patina').glob('*/src/build/dist/up-patina')), tree)
+        shutil.copytree(ir.ROOT / 'build/dist/upkg-winner', tree)
         (tree / 'Files/install.dos').write_bytes(script)
         (ir.VTC / 'runoldname').write_text('Execute VTC:oldname/Files/install.dos VTC:oldname/Files\n')
     if mode == 'held':
@@ -130,12 +130,14 @@ def case(mode, old, script, us0, ss0):
     left = [p for p in ['UP-Term:bin/' + p for p in PROGRAMS] + ['SYS:WBStartup/Amarchy.info', 'SYS:WBStartup/amarchy-index.info', 'UP-Term:Amarchy']
             if upkg_rig.exists(p)]
     ir.check(not left, mode + ': the old programs, icons and data are gone', ' '.join(left))
-    ir.check(upkg_rig.exists('UP-Term:bin/Patina') and upkg_rig.exists('SYS:WBStartup/Patina.info'), mode + ': Patina is there')
+    ir.check(upkg_rig.exists('UP-Term:bin/Winner') and upkg_rig.exists('SYS:WBStartup/Winner.info'), mode + ': Winner is there')
     if mode == 'keep':
         ir.check(text('ENVARC:Patina/prefs') == 'patina-gui-theme = mine\n', 'keep: Patina\'s own prefs are untouched')
         ir.check(text('ENVARC:Amarchy/prefs') == PREFS, 'keep: the old settings drawer stays')
         return
     for d in ('ENVARC:', 'ENV:'):
+        for f in ('prefs', 'bar.conf'):
+            ir.check(text(d + 'Winner/' + f) == text(d + 'Patina/' + f), mode + ': %sWinner/%s is a copy of Patina\'s' % (d, f))
         ir.check(text(d + 'Patina/prefs') == PREFS.replace('amarchy', 'patina').replace('Amarchy', 'Patina'), mode + ': %sPatina/prefs is the old one, keys renamed' % d,
                  text(d + 'Patina/prefs'))
         ir.check('patina-menu apps' in text(d + 'Patina/bar.conf') and 'marchy' not in text(d + 'Patina/bar.conf'),
@@ -150,9 +152,9 @@ def main(argv):
     with paths.rig_lock():
         upkg_rig.ensure_base(upkg_rig.must)
         if not upkg_rig.exists('SYS:Flat/patina-flat'):
-            shutil.copy(next(PACKAGES.glob('up-flat_*.ipk')), ir.VTC / 'oldflat.ipk')
+            shutil.copy(next(PACKAGES.glob('upkg-patina_*.ipk')), ir.VTC / 'oldflat.ipk')
             (ir.VTC / 'runoldflat').write_text('UP-Term:bin/upkg install VTC:oldflat.ipk\n')
-            print('up-flat rc %d %s' % (lambda r: (r[0], r[1].strip()[-300:]))(ir.run_long('runoldflat', 900)))
+            print('upkg-patina rc %d %s' % (lambda r: (r[0], r[1].strip()[-300:]))(ir.run_long('runoldflat', 900)))
         # a run that died with the machine left its planted lines: they are not the rig's own
         us0, ss0 = (''.join(l for l in text(p).replace(x, '').splitlines(True) if not l.startswith('; mine'))
                     for p, x in (('S:User-Startup', US), ('S:Startup-Sequence', SS)))
