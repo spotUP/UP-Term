@@ -44,6 +44,7 @@ struct ca_win {
     struct ColorMap *cm;         /* the map pen[0..k-1] were obtained from (ObtainPen, exclusive) */
     volatile UBYTE dirty, on, flip, dead, gone;
     WORD busy, lopen, lset, nent; /* ca_state: the last look's CA_B_ bits, pcpOpen and pcpSet answers, entries sent */
+    WORD tries;                  /* ca_retry: YIELD/NOMEM resends in a row */
     struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k entries */
     LONG ecap;
     UWORD stock[256];            /* the screen's stock colours, 12 bits */
@@ -118,6 +119,7 @@ static void send(ca_win *c)
     c->nent = (WORD)n;
     c->lset = pcpSet(c->slot, c->e, n);
     if (c->lset == PCP_FAIL) off(c);
+    else if (ca_retry(c->lset, &c->tries)) c->dirty = 1;
 }
 
 /* shortcut: the worker reads a row while its task may be writing it; a torn row shows one look and the

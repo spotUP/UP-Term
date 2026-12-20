@@ -163,3 +163,9 @@ void ca_state_text(char *out, int cap, const WORD *v, const unsigned char *pen)
     for (i = 0; i < 4; i++) { st_str(&o, end, f[i]); st_num(&o, end, v[4 + (i ? i + 1 : 0)]); }
     *o = 0;
 }
+
+int ca_retry(WORD lset, WORD *tries)
+{
+    if ((lset != PCP_YIELD && lset != PCP_NOMEM) || ++*tries > CA_RETRY) { *tries = 0; return 0; }
+    return 1;
+}

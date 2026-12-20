@@ -307,10 +307,20 @@ static void test_state(void)
     check(!strcmp(s, "waiting"), "state: cut at the buffer's end");
 }
 
+static void t_retry(void)
+{
+    WORD tries = 0, i, n = 0;
+    check(ca_retry(PCP_YIELD, &tries) && ca_retry(PCP_NOMEM, &tries) && tries == 2, "retry: YIELD and NOMEM send again");
+    check(!ca_retry(PCP_LIGHT, &tries) && tries == 0, "retry: an installed answer stops and starts the count over");
+    check(!ca_retry(PCP_FAIL, &tries) && !ca_retry(PCP_SAME, &tries) && !ca_retry(PCP_HEAVY, &tries), "retry: FAIL, SAME, HEAVY never resend");
+    for (i = 0; i < 2 * CA_RETRY; i++) n += ca_retry(PCP_YIELD, &tries);
+    check(n == CA_RETRY + (CA_RETRY - 1), "retry: CA_RETRY in a row, then a give-up that starts the count over");
+}
+
 int main(void)
 {
     test_state();
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

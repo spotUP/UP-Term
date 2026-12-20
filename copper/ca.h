@@ -72,4 +72,10 @@ const char *ca_why_text(int why);
 enum { CA_B_MOVED = 1, CA_B_SCREEN = 2, CA_B_FRONT = 4, CA_B_COVER = 8, CA_B_LOST = 16 };
 void ca_state_text(char *out, int cap, const WORD *v, const unsigned char *pen);
 
+/* pcpSet's answer to the worker: 1 to send again next pass. PCP_YIELD and PCP_NOMEM install nothing and no other
+   path resends, so the window's last change would wait for its next one. At most CA_RETRY tries in a row (about
+   2 s of Delay(2) passes); *tries starts over after any other answer or a give-up */
+#define CA_RETRY 50
+int ca_retry(WORD lset, WORD *tries);
+
 #endif
