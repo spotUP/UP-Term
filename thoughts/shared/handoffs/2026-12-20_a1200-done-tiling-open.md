@@ -17,7 +17,7 @@ Release UP-Term together with Winner. Finish line: owner eye check done, full ti
 
 # Open, in order
 
-1. Owner eye check on the A1200 (Style > Patina theme, Enter; Settings > Winner). See ledger row A1200-KIT-UPKG for the answer.
+1. DONE: owner eye check on the A1200, both points pass (2026-12-20).
 2. Full tiling run, `tools/rig/patina_tile_rig.py` with WINNER_BUILD: 33, 34 and 33 of 35 in three runs.
    - `p3_keys`: harness fault, proven. The "Welcome to Winner" window takes Super+Right. End the rig's patina-gui in `s_start`.
    - `float_toggle`: 2 of 3 full runs failed, never alone. Cause unknown, a product fault is not ruled out. Print STATUS in its
