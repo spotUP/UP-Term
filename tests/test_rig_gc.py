@@ -59,6 +59,12 @@ class RigGc(unittest.TestCase):
         self.assertIn("rig3", log)
         self.assertIn("rig6.del", log)
 
+    def test_keep_file_exempts_an_idle_rig(self):
+        (self.folder("rig3", 99) / "keep").touch()
+        self.folder("rig4", 99)
+        self.assertEqual(self.sweep(), ["rig4"])
+        self.assertTrue((self.home / "rig3").is_dir())
+
     def test_process_on_rig2_does_not_protect_rig21(self):
         self.folder("rig2", 5)
         self.folder("rig21", 5)

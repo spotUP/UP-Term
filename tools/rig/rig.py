@@ -60,7 +60,7 @@ independent rig: build/rig2, wasabid on 1235 (tools/rig/README.md).
                   A rig whose owner.json names another --purpose and a live owner session is refused
                   ("[ERROR] rig N owned by <purpose>", rc 1) unless --force; `start` on such a running rig is refused the same way
   rig.py gc       sweep: remove every build/rig<N> (N > 1, not this rig's) with no emulator on it, no start.lock held and no command
-                  for 2 hours, and every leftover build/rig*.del; each removal is printed and appended to build/rig-gc.log.
+                  for 2 hours, and every leftover build/rig*.del. A rig with a file build/rig<N>/keep stays. Each removal is printed and appended to build/rig-gc.log.
                   Before removing, it copies every file written on the rig (in the drive folders vtc, boot, work, os32,
                   os-<name>: missing from or different to the clone source, rig 1's VTC: or the OS32 tree; drives without
                   one: newer than the drive) to build/rig-saved/<N>/<date-time>/; a failed save keeps the folder ([ERROR]).
@@ -4180,6 +4180,8 @@ def saved_dest(home, n, now):
         dest = base.with_name("%s-%d" % (base.name, k))
     return dest
 
+KEEP_FILE = "keep"   # build/rig<N>/keep, made by hand: the sweep never removes that rig
+
 def gc(home=None, own_n=None, lines=None, now=None, remove=None, sources=None):
     """Sweep build/rig<N> folders (N > 1, not this rig's own number): remove the idle ones (gc_decision) and every leftover
     build/rig*.del. Before a removal, every file written on the rig (drive directories and the sys.hdf image) is copied
@@ -4209,7 +4211,7 @@ def gc(home=None, own_n=None, lines=None, now=None, remove=None, sources=None):
                 continue
             size, reason = folder_size(d), "leftover .del"
         else:
-            if n == own_n:
+            if n == own_n or (d / KEEP_FILE).exists():
                 continue
             delete, reason = gc_decision(n, folder_in_use(d, lines), lock_held(d), folder_newest(d), now)
             if not delete:

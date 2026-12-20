@@ -40,7 +40,8 @@ Nothing below is in any repository (all of it is licensed material or large);
 `stop` of rig 2 and up clears the rig's folder (the same code as `rig.py clear`, rename to `.del`, then rmtree, retried; an
 [ERROR] names a `.del` that would not go). Rig 1 (`build/rig`) is never cleared. A script that stops the rig and starts it
 again passes `--keep`: the folder holds its resumable verdict files. `start` and `gc` sweep every other `build/rig<N>`
-(N > 1) that has no emulator on it, no held `start.lock` and no command for 2 hours, plus any `build/rig*.del`; each removal
+(N > 1) that has no emulator on it, no held `start.lock` and no command for 2 hours, plus any `build/rig*.del`. `touch build/rig<N>/keep`
+exempts a rig from the sweep (not from its own `stop` or `clear`). Each removal
 is printed and appended to `build/rig-gc.log` (time, folder, size, reason).
 
 `start` prints the boot log (`build/rig/boot/boot.log`) when wasabid never
