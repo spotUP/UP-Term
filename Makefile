@@ -2164,7 +2164,8 @@ FULL_STAGE := $(BUILD)/dist-full/up-term
 .PHONY: dist-full
 dist-full: $(LHA)
 	@test -s $(FULL_BASE) && ls $(FULL_IPK)/*.ipk >/dev/null 2>&1 || { echo "dist-full: $(FULL_BASE) or $(FULL_IPK)/*.ipk missing: make dist"; exit 1; }
-	mkdir -p $(FULL_STAGE)/Packages
+	@# a fresh drawer: a renamed or re-versioned package of an older cut must not ride along
+	rm -rf $(BUILD)/dist-full && mkdir -p $(FULL_STAGE)/Packages
 	cp $(FULL_IPK)/*.ipk $(FULL_IPK)/Packages $(FULL_STAGE)/Packages/
 	@{ echo "; Install-Packages: installs every package of this kit's Packages drawer, no network needed."; \
 	  echo "; Install the base first (Install), then in a Shell:  CD <this drawer>  and  Execute Install-Packages"; \
