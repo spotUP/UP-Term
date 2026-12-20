@@ -1298,9 +1298,10 @@ $(BUILD)/amiga/iconprobe: tests/amiga/iconprobe.c
 	$(VC) -o $@ tests/amiga/iconprobe.c
 
 WBRUN_LEAF_DEPS := handler/kcmode.c handler/slash.c config/upconf.c config/upconf_rows.c config/amconf_core.c config/amconf_keys.c config/amconf_dos.c prefs/prefs_core.c prefs/settings_def.c prefs/prefs_dos.c
-$(BUILD)/amiga/wbrun: tests/amiga/wbrun.c $(PATINA_PIN)/src/.stamp $(WBRUN_LEAF_DEPS) handler/tabprog.h handler/menu_ids.h demo/updemo.h shell/vsh_quote.h
+# built for the 68000: ami.py open runs it on the A500 rig too, where the 68020 build gurus
+$(BUILD)/amiga/wbrun: tests/amiga/wbrun.c $(PATINA_PIN)/src/.stamp $(WBRUN_LEAF_DEPS) handler/tabprog.h handler/menu_ids.h demo/updemo.h shell/vsh_quote.h Makefile
 	@mkdir -p $(BUILD)/amiga
-	$(VC) -I$(CURDIR) -dontwarn=153,65 -I$(PATINA_MOVED) -I$(PATINA_PIN)/src -I$(BUILD)/amiga -o $@ tests/amiga/wbrun.c $(PATINA_PIN)/src/patina/wblaunch.c $(PATINA_PIN)/src/patina/leaf_core.c $(PATINA_MOVED)/render/gthemes_core.c $(WBRUN_LEAF_DEPS)
+	$(subst -cpu=$(CPU),-cpu=68000,$(VC)) -I$(CURDIR) -dontwarn=153,65 -I$(PATINA_MOVED) -I$(PATINA_PIN)/src -I$(BUILD)/amiga -o $@ tests/amiga/wbrun.c $(PATINA_PIN)/src/patina/wblaunch.c $(PATINA_PIN)/src/patina/leaf_core.c $(PATINA_MOVED)/render/gthemes_core.c $(WBRUN_LEAF_DEPS)
 
 $(BUILD)/amiga/wbfake: tests/amiga/wbfake.c
 	@mkdir -p $(BUILD)/amiga

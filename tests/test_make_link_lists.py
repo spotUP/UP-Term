@@ -7,6 +7,9 @@ leaf_core.c without it, so `make rig-helpers` failed with "undefined symbol
 _gte_dirty". This test expands the real link recipes with `make -n -B` (variables
 resolved, nothing compiled) and checks, for each (user, provider) pair in PAIRS,
 that every link line naming the user also names the provider exactly once.
+
+It also checks that wbrun is built for the 68000: ami.py open runs it on the
+--a500 rig, where the 68020 build crashes the machine (WBRUN-68000-GURU).
 """
 import os, re, subprocess, sys
 
@@ -50,6 +53,10 @@ for user, provider in PAIRS:
             bad.append("%s links %s without %s" % (target, user, provider))
         elif n > 1:
             bad.append("%s names %s %d times (double definition)" % (target, provider, n))
+for target, words in lines:
+    cpus = [x for x in words if x.startswith("-cpu=")]
+    if cpus != ["-cpu=68000"]:
+        bad.append("%s is built with %s, need -cpu=68000" % (target, cpus))
 if bad:
     print("[FAIL] make_link_lists:\n  " + "\n  ".join(bad))
     sys.exit(1)
