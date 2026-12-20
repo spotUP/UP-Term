@@ -282,9 +282,9 @@ const pg_item pg_items[] = {
     { PG_AM_COPPER, PG_PAGE_FLAT, PGK_CYCLE, NULL, /* column 1 under Flat private screens: column 0 is full */
       NULL,
       1, 1, 7, PGD_NONE },
-    { PG_AM_FLATSTATUS, PG_PAGE_FLAT, PGK_TEXT, NULL,
+    { PG_AM_FLATSTATUS, PG_PAGE_FLAT, PGK_TEXT, NULL, /* PG_NO_FLAT whole; 29 characters overflow 640 pixels in topaz 8 */
       NULL,
-      7, 0, 14, PGD_NONE },
+      7, 0, 27, PGD_NONE },
     { PG_AM_FONT, PG_PAGE_PATINA, PGK_TEXT, NULL,
       NULL,
       4, 0, 14, PGD_NONE },

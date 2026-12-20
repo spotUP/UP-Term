@@ -463,7 +463,7 @@ static const char *flat_prefs_status(void)
          * user's choice and Flat: may be unassigned (a Lock there asks for the volume), so look for the package record. */
         BPTR lk = Lock((STRPTR)"ENVARC:upkg/upkg-patina", ACCESS_READ);
         if (!lk)
-            return "Not installed (upkg-patina package)";
+            return PG_NO_FLAT;
         UnLock(lk);
         return "Not running";
     }

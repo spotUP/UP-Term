@@ -57,6 +57,9 @@ enum {
     PG_WINBORDER = 178, PG_WINTITLE = 179, PG_SCROLL_MODE = 180
 };
 
+/* PG_AM_FLATSTATUS without the add-on: its field must hold the whole text */
+#define PG_NO_FLAT "Not installed: upkg-patina"
+
 enum { PG_PAGE_GENERAL, PG_PAGE_COLORS, PG_PAGE_PALETTE, PG_PAGE_KEYBOARD, PG_PAGE_ADVANCED,
        PG_PAGE_PATINA, PG_PAGE_FLAT, PG_NPAGES };
 /* shortcut: Flat page hidden for Patina v1.1 (owner 2026-12-01), unhide when the flat look is finished.

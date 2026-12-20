@@ -1290,6 +1290,8 @@ static void every_gadget_has_help_and_a_unique_shortcut(void)
     CHECK(pg_find(PG_AM_ICONS)->chars >= 7);    /* Generic */
     CHECK(pg_find(PG_AM_MODE)->chars >= 7);     /* Minimal */
     CHECK(pg_find(PG_AM_TERMMENU)->chars >= 9); /* Graphical */
+    CHECK(pg_find(PG_AM_FLATSTATUS)->chars >= (int)strlen(PG_NO_FLAT));
+    CHECK(pg_find(PG_AM_FLATSTATUS)->chars >= (int)strlen("held by both mouse buttons"));
     /* a key reaches one gadget per page, the page's or a common one */
     for (page = 0; page < PG_NPAGES; page++)
         for (i = 0; i < pg_nitems; i++) {
