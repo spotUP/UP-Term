@@ -440,7 +440,7 @@ def x9_rescan_level():
     """From the root, into Settings > Patina, the page that holds Rescan apps (dist/keymap settings.patina.rescan;
     b3c5a115 moved it there from apps.rescan, so typing rescan at Apps matched no row)."""
     x9_level('Settings')
-    return x9_level('Winner')
+    return x9_level('Patina')
 
 
 def x9_leave():
