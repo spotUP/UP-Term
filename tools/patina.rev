@@ -2,7 +2,7 @@
 # and checks tools/patina-upcore.txt against, and whose dist-flat builds upkg-patina. tag and the two sha256 (upkg-patina.lha and
 # upkg-patina_*.ipk) are filled by the release; `make patina-assets` refuses while the tag is pending.
 # The window manager (upkg-winner, before 1.7 up-patina) has its own pin, tools/winner.rev.
-tag         pending
-commit      7c67b7225ddf5cbcac4ace5015c6e95acd9b1793
-flat_lha_sha256  pending
-flat_ipk_sha256  pending
+tag         v2.0
+commit      d1bbf157e94dbac333f5cb28ea483fef080a50a9
+flat_lha_sha256  14d5f47df35c3e276403b5dc7cba0562950de6a390f2148760076d2b6d6b5b98
+flat_ipk_sha256  173082451ee1e6094192773f228fd5837591d7f5cb154f969c27fd822ea79456

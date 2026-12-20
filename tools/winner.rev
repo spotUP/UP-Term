@@ -1,7 +1,7 @@
 # The Winner pin: the commit of the window manager's own repository that `make dist-winner` builds upkg-winner from and
 # whose upcore/ is checked against tools/patina-upcore.txt. The look (upkg-patina) has its own pin, tools/patina.rev.
 # tag and the two sha256 are filled by the first Winner release; `make winner-assets` refuses while the tag is pending.
-tag         pending
-commit      82cf371b4dec580bc54349da7bf87a9646f3dfad
-lha_sha256  pending
-ipk_sha256  pending
+tag         v1.7
+commit      12c3c8ab26b5a684aaac4dd1340b74e8340ffe12
+lha_sha256  505745727d24f4c4d2ae569f8187f79bb00fc5829d4512aa3a436fc887a8e177
+ipk_sha256  9fe760639bc1a57c2d4f698892ca6117d2d231af186615e97b5fb188c6896e30
