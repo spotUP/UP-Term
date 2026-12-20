@@ -203,6 +203,7 @@ TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.
 # ONLY=win the win: verbs' parse and window geometry: step, clamp, size limits, full width/screen, save ring, direction search (tests/test_win.c)
 # ONLY=rig_libs the rig's boot keeps AmiSSL's drawer in LIBS: (tools/test_rig_libs.py)
 # ONLY=rig_booted_ixemul a rig probe stops when the rig booted another ixemul (tools/test_rig_booted_ixemul.py)
+# ONLY=ami_restore_file a rig case's put-back deletes a file wasabi cannot rename over, then puts it again (tests/test_ami_restore_file.py)
 # ONLY=rig_libs_rig_only the rig helpers that replace LIBS: refuse a real Amiga (AMI_HOST) (tools/test_rig_libs_rig_only.py)
 # ONLY=rig_all_case install_rig's `all` case installs on DH1 and stock_libs keeps AmiSSL on LIBS: (tools/test_rig_all_case.py)
 # ONLY=rig_helpers install_rig refuses up front, naming make rig-helpers, when a helper program is not built (tools/test_rig_helpers.py)
@@ -231,7 +232,7 @@ TEST_ONLY_NAMES := $(shell grep -o '"$$(ONLY)" = [a-z_0-9]*' $(firstword $(MAKEF
 TEST_PY ?= python3.14
 # ONLY= rows that run python3 on files alone: no C binary below is built or run for them (a worktree without the vendor NDK
 # cannot build render_host, and pkg_rows needs none). Add a name only after checking its script starts no $(BUILD) binary.
-TEST_PY_ONLY := patina_upcore lha_prestart dist_name_len icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr rig_warn_stale_build rig_softreset menu_rig_leftover
+TEST_PY_ONLY := patina_upcore lha_prestart dist_name_len icon_grid_fit pkg_rows worktree_ready rig_handler_fallback rig_patina_conf rig_booted_ixemul ami_restore_file rig_libs_rig_only rig_iprefs_sysreq rig_boot_console gui_rig_open_menu desk_rig_pick_waits rig_install_no_vsh rig_themes_live rig_installer_free dopus_toolbar icat_stderr rig_warn_stale_build rig_softreset menu_rig_leftover
 TEST_BINS := $(BUILD)/vttest_host $(BUILD)/vtdump $(BUILD)/tn_host $(BUILD)/vsh_host $(BUILD)/vsh_host_leak $(BUILD)/hl $(BUILD)/mdv $(BUILD)/unorm_drv $(BUILD)/pi_search_drv $(BUILD)/updiff_stack_drv $(BUILD)/render_host $(BUILD)/upgetty_host $(BUILD)/ca_host $(BUILD)/cband_host
 # the icon rows import fontTools: they run in the repo .venv like the icon generators (VENV_PY, below)
 test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
@@ -278,6 +279,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_stdin ]; then $(TEST_PY) -I tools/test_rig_stdin.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_libs ]; then $(TEST_PY) -I tools/test_rig_libs.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_booted_ixemul ]; then $(TEST_PY) -I tools/test_rig_booted_ixemul.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = ami_restore_file ]; then $(TEST_PY) -I tests/test_ami_restore_file.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_libs_rig_only ]; then $(TEST_PY) -I tools/test_rig_libs_rig_only.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_helpers ]; then $(TEST_PY) -I tools/test_rig_helpers.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_all_case ]; then $(TEST_PY) -I tools/test_rig_all_case.py; fi

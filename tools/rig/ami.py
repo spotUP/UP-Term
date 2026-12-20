@@ -561,7 +561,13 @@ def restore_file(path, saved):
     parent = path.rsplit('/', 1)[0] if '/' in path else path.rsplit(':', 1)[0] + ':'
     req(0x02, struct.pack('>H', 30) + ('MakeDir >NIL: "%s"' % parent).encode('latin-1'))
     with tempfile.NamedTemporaryFile(delete=False) as t: t.write(saved)
-    try: put(t.name, path)
+    try:
+        try: put(t.name, path)
+        except SystemExit as e:
+            # wasabid cannot rename over ENV:Patina/prefs once Patina has saved it; Delete works, and the bytes are here
+            if 'rename into place failed' not in str(e): raise
+            req(0x02, struct.pack('>H', 30) + ('Delete >NIL: "%s" QUIET' % path).encode('latin-1'))
+            put(t.name, path)
     finally: os.unlink(t.name)
 
 def key(code, qual=0):
