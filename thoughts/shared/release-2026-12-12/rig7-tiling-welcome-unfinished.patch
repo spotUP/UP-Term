@@ -1,0 +1,31 @@
+diff --git a/tools/rig/patina_tile_rig.py b/tools/rig/patina_tile_rig.py
+index 7c2b4146..4cfc10e9 100644
+--- a/tools/rig/patina_tile_rig.py
++++ b/tools/rig/patina_tile_rig.py
+@@ -345,16 +345,18 @@ def env_text():
+ 
+ def strip_tile_prefs():
+     """no tile-layout/ratio/nmaster keys in the prefs: AmTile starts at its boot default (an earlier run's persisted layout
+-    otherwise changes the cells every later step expects)"""
++    otherwise changes the cells every later step expects). welcome-shown = on keeps Winner's first-run window away: it
++    stands between the tiled windows and Super+Right rightly goes to it (p3_keys)"""
+     for d in ('ENV:', 'ENVARC:'):
++        c.run('MakeDir %sWinner' % d)
+         f = d + 'Winner/prefs'
+-        raw = ami.read_file(f)
+-        if raw is not None:
+-            keep = [l for l in raw.decode('latin-1').splitlines()
+-                    if not l.strip().startswith(('tile-layout', 'tile-ratio', 'tile-nmaster'))]
+-            with tempfile.NamedTemporaryFile('w', delete=False, encoding='latin-1') as t:
+-                t.write('\n'.join(keep) + '\n')
+-            ami.put(t.name, f)
++        raw = ami.read_file(f) or b''   # a fresh boot has neither the drawer nor the file
++        keep = [l for l in raw.decode('latin-1').splitlines()
++                if not l.strip().startswith(('tile-layout', 'tile-ratio', 'tile-nmaster', 'welcome-shown'))]
++        keep.append('welcome-shown = on')
++        with tempfile.NamedTemporaryFile('w', delete=False, encoding='latin-1') as t:
++            t.write('\n'.join(keep) + '\n')
++        ami.put(t.name, f)
+ 
+ 
+ def s_start():

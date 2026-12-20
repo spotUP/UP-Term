@@ -1,0 +1,11 @@
+49 tasks
+0x1023e818 proc    1 wait    262144  261610    2  Background CLI (VTCX:Apps/bin/patina-gui)
+  window "UP-Term"  at 441,18  355x280  task XCON  [active]
+  window "UP-Term"  at 441,302  355x281  task XCON
+  window "UP-Term"  at 4,18  433x565  task XCON
+[OK] p3_keys: snap key: floats 0 -> 1, box (4, 302, 792, 281, 'UP-Term') (was (4, 18, 433, 565, 'UP-Term')) bottom half of 800x600 True; focus key: active '0x1054b36c' -> '0x10e1929c' True; float key back to 0 True; swap key: swaps 6 -> +1 True
+[OK] p3_keys: snap key: floats 0 -> 1, box (4, 302, 792, 281, 'UP-Term') (was (4, 18, 433, 565, 'UP-Term')) bottom half of 800x600 True; focus key: active '0x10e1929c' -> '0x1054b36c' True; float key back to 0 True; swap key: swaps 7 -> +1 True
+[OK] p3_keys: snap key: floats 0 -> 1, box (4, 302, 792, 281, 'UP-Term') (was (4, 18, 433, 565, 'UP-Term')) bottom half of 800x600 True; focus key: active '0x1054b36c' -> '0x10e1929c' True; float key back to 0 True; swap key: swaps 8 -> +1 True
+  window "UP-Term"  at 441,18  355x308  task XCON
+  window "UP-Term"  at 441,330  355x253  task XCON
+  window "UP-Term"  at 4,18  433x565  task XCON  [active]

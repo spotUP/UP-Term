@@ -1,0 +1,36 @@
+stage_rig: Winner restaged
+stage_rig: patina-gui current
+stage_rig: patina-index current
+stage_rig: patina-menu current
+  [OK] commodity port up
+  [OK] nord: drawn menu opened, PATINA_THEME = 'nord', draws 1
+  [OK] nord: background 2e3440 px 102751, foreground d8dee9 px 1800
+  [OK] gruvbox: drawn menu opened, PATINA_THEME = 'gruvbox', draws 1
+  [OK] gruvbox: background 282828 px 102751, foreground d4be98 px 1800
+  [OK] gruvbox: nord background 2e3440 px 0 (0 expected)
+  [OK] kbg: drawn menu opened, PATINA_THEME = 'kbg', draws 1
+  [OK] kbg: background 103020 px 102751, foreground d8dee9 px 1800
+  [OK] T20 kbg: changed background 103020 px 102751 (nord baseline 0)
+  [OK] kfg: drawn menu opened, PATINA_THEME = 'kfg', draws 1
+  [OK] kfg: background 2e3440 px 102751, foreground e0a0a0 px 1800
+  [OK] T20 kfg: changed foreground e0a0a0 px 1800 (nord baseline 0)
+  [OK] kmu: drawn menu opened, PATINA_THEME = 'kmu', draws 1
+  [OK] kmu: background 2e3440 px 102751, foreground d8dee9 px 1800
+  [OK] T20 kmu: changed muted 20e0e0 px 252 (nord baseline 0)
+  [OK] kac: drawn menu opened, PATINA_THEME = 'kac', draws 1
+  [OK] kac: background 2e3440 px 102751, foreground d8dee9 px 1800
+  [OK] T20 kac: changed accent e02080 px 12059 (nord baseline 0)
+  [OK] T6 upconf fg E0E0A0 px 0, bg 102040 px 0 (0 expected), theme 'nord'
+  [OK] T7 minimal: theme 'gruvbox', mode 2, pens 2, background px 101096, foreground px 13350
+  [INFO] T15 typed Style: rows ['Style', 'Style/Patina theme', 'Style/Terminal/Theme', 'Style/Terminal/Font']
+  [INFO] T15 typed Theme: rows ['Patina theme']
+  [INFO] T15 typed gruvbox: rows ['gruvbox']
+  [OK] T15 picked through the menu: next open PATINA_THEME = 'gruvbox', gruvbox background 282828 px 102751
+  [OK] T15 terminal background follows the pick: gruvbox: most common 282828 px 99395, want 282828
+  [INFO] T15 typed Style: rows ['Style', 'Style/Patina theme', 'Style/Terminal/Theme', 'Style/Terminal/Font']
+  [INFO] T15 typed Theme: rows ['Patina theme']
+  [INFO] T15 typed kbg: rows ['kbg']
+  [OK] T15 picked through the menu: next open PATINA_THEME = 'kbg', kbg background 103020 px 102751
+  [OK] T15 terminal background follows the pick: kbg: most common 103020 px 99395, want 103020
+ok gtheme: 24 of 24 checks passed
+patina_menu_rig: passed 1 of 1

@@ -1,0 +1,4 @@
+stage_rig: AmTile current
+stage_rig: Winner current
+[OK] float_toggle: rc on 0 tiled3 True tiled2 True floats 0 -> 1, rest on 2-layout True, rc off 0 back to 3 True, bogus id rc 5 (5), bad word rc 10 (10)
+patina_tile_rig: 0 step(s) failed

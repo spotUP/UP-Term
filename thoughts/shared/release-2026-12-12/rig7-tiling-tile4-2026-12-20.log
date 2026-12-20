@@ -1,0 +1,88 @@
++/private/tmp/claude-501/s/682536457502/scratchpad/rig7/tile.sh:3> python3 tools/rig/rig.py stop --keep --purpose 'UP-Term release: full tiling run'
+stopped
++/private/tmp/claude-501/s/682536457502/scratchpad/rig7/tile.sh:4> python3 tools/rig/rig.py start --max --screen rtg --purpose 'UP-Term release: full tiling run'
+[TIME] guard-stale-base 0.7s
+[TIME] gc-idle-rigs 0.0s
+[TIME] refuse_port_clash 0.1s
+[TIME] fresh_sys_hdf 0.7s
+[TIME] sys_hdf_screenmode 0.5s
+[TIME] sys_hdf_keymap 0.2s
+[TIME] sys_hdf_monitors 0.2s
+[TIME] sys_hdf_no_wasabid 0.2s
+[TIME] sys_hdf_dopus 0.0s
+[TIME] sys_hdf_kit 3.3s
+[TIME] sys_hdf_no_old_wm 0.5s
+[TIME] sys_hdf_upterm_bin 2.6s
+[TIME] sys_hdf_shadows_block 0.2s
+[TIME] sys_hdf_loadresource 0.2s
+[TIME] sys_hdf_skip_blocks 0.0s
+[TIME] sys_hdf_cpu_lib 0.5s
+[TIME] setup stage wasabid/bootcap/amissl/ixemul/screennotify 3.1s
+[TIME] setup ensure_built (stale-binary check) 5.5s
+[TIME] setup refresh_programs (host VTC: copy) 0.1s
+[TIME] setup refresh_kit_shadows 0.7s
+[TIME] setup build_drift 0.0s
+[TIME] setup start_media_drift 0.2s
+[TIME] setup_config_only 9.7s
+[TIME] boot_device_check 0.0s
+[TIME] emulator-launch 0.2s
+[TIME] boot-until-wasabid-up 18.6s
+[TIME] post-up guard_shell_startup 0.0s
+[TIME] post-up guard_upterm_assign 0.0s
+[TIME] post-up require_upterm_current (UP-Term:bin stale check) 0.4s
+[TIME] post-up warn_guru 1.2s
+[TIME] post-up start_watchdog 0.0s
+[TIME] post-up retry_wb_reset 65.3s
+[TIME] post-up-total 67.4s
+rig keymap: s (Mac layout com.apple.keylayout.Swedish-Pro)
+[WARN] Directory Opus 5.104 is not installed in this rig's VTC: drawer (no current dopus5.stamp): the Workbench stays as the system has it; run `UPTERM_RIG=7 python3 tools/rig/rig.py dopus` once
+[OK] put 7 into the clone's Tools/UP-Term/bin: AmTile, amnotify, patina-flat, patina-gui, patina-icons, patina-index, patina-menu
+[BUILD] stale before push: upprefs, vtcon-handler.000
+up
+S:Shell-Startup: the VTC:gg/bin path line is guarded by the drawer now
+[OK] Rushhours:Tools/UP-Term/bin matches build/amiga
+watchdog: stops rig 7 after 15 idle minutes or when session pid 38763 ends, restarts it from a reset loop (--idle-minutes 0 = idle off)
++/private/tmp/claude-501/s/682536457502/scratchpad/rig7/tile.sh:5> export WINNER_BUILD=/Users/spot/Code/UP-Term/build/winner/aa2a2172ea5da5619eaba989da75094afbf070b2/src/build/amiga
++/private/tmp/claude-501/s/682536457502/scratchpad/rig7/tile.sh:6> python3 -c $'\nimport sys; sys.path.insert(0,\'tools/rig\')\nimport patina_gui_rig as g\nfor s in g.screens(): print({k:v for k,v in s.items() if k!=\'windows\'}, [w[\'title\'] for w in s[\'windows\']])'
+{'addr': '0x1002a290', 'title': 'Directory Opus  2055816 graphics mem  1074882456 other mem', 'left': 0, 'top': 0, 'width': 800, 'height': 600, 'depth': 24, 'row_scale': 1, 'front': True, 'pointer': [0, 0]} ['', '']
++/private/tmp/claude-501/s/682536457502/scratchpad/rig7/tile.sh:10> echo TILE-BEGIN
+TILE-BEGIN
++/private/tmp/claude-501/s/682536457502/scratchpad/rig7/tile.sh:11> python3 tools/rig/patina_tile_rig.py
+stage_rig: AmTile current
+stage_rig: Winner current
+[OK] start: Winner up True, windows '0x1054cbf4' '0x10e007dc', AMTILE port absent
+[OK] row_on: expected row rc 0 and STATUS "on 2 n" n>=1 vs RUN 18 rc 0 STATUS (True, 2, 1, 'dwindle', 1, 55)
+[OK] boxes2: expected [(4, 18, 433, 565), (441, 18, 355, 565)] vs [(4, 18, 433, 565), (441, 18, 355, 565)]
+[OK] second_on: expected rc 0, STATUS on vs rc 0 STATUS (True, 2, 2, 'dwindle', 1, 55) (Status: 15 lines)
+[OK] env_on: expected ENV:Winner/tile "on" vs 'on'
+[OK] third: expected 3 windows on [(4, 18, 433, 565), (441, 18, 355, 308), (441, 330, 355, 253)] within 1 s, new window master (441, 330, 355, 253), retiles > (True, 2, 2, 'dwindle', 1, 55) vs on cells True in 0.0 s, new window (441, 330, 355, 253), STATUS (True, 3, 3, 'dwindle', 1, 55)
+[OK] close_one: expected 2 windows on [(4, 18, 433, 565), (441, 18, 355, 565)], STATUS tiled 2 vs closed True boxes [(4, 18, 433, 565), (441, 18, 355, 565)] STATUS (True, 2, 4, 'dwindle', 1, 55)
+[OK] midapply: expected AmTile answers STATUS after open+immediate close vs closed True STATUS (True, 2, 6, 'dwindle', 1, 55)
+[OK] layout_default: expected STATUS "dwindle 1 55" without tile-* keys vs (True, 2, 1, 'dwindle', 1, 55)
+[OK] layout_row: expected before "dwindle", row rc 0, retiles up, layout master-stack, helper boxes vs RUN 19 rc 0 before (True, 2, 2, 'dwindle', 1, 55) after (True, 2, 3, 'master-stack', 1, 55) boxes [(4, 18, 433, 565), (441, 18, 355, 565)] vs [(4, 18, 433, 565), (441, 18, 355, 565)]
+[OK] layout_hotkey: expected hotkey super+ctrl+l: master-stack -> mirrored, retiles up, helper boxes vs before (True, 2, 3, 'master-stack', 1, 55) after (True, 2, 4, 'mirrored', 1, 55) boxes [(4, 18, 355, 565), (363, 18, 433, 565)] vs [(4, 18, 355, 565), (363, 18, 433, 565)]
+[OK] lay_dwindle: expected LAYOUT dwindle rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 6, 'dwindle', 1, 55) boxes [(4, 18, 433, 565), (441, 18, 355, 308), (441, 330, 355, 253)] vs [(4, 18, 433, 565), (441, 18, 355, 308), (441, 330, 355, 253)]
+[OK] lay_master: expected LAYOUT master-stack rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 7, 'master-stack', 1, 55) boxes [(4, 18, 433, 565), (441, 18, 355, 280), (441, 302, 355, 281)] vs [(4, 18, 433, 565), (441, 18, 355, 280), (441, 302, 355, 281)]
+[OK] lay_mirrored: expected LAYOUT mirrored rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 8, 'mirrored', 1, 55) boxes [(4, 18, 355, 280), (4, 302, 355, 281), (363, 18, 433, 565)] vs [(4, 18, 355, 280), (4, 302, 355, 281), (363, 18, 433, 565)]
+[OK] lay_columns: expected LAYOUT columns rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 9, 'columns', 1, 55) boxes [(4, 18, 261, 565), (269, 18, 261, 565), (534, 18, 262, 565)] vs [(4, 18, 261, 565), (269, 18, 261, 565), (534, 18, 262, 565)]
+[OK] lay_rows: expected LAYOUT rows rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 10, 'rows', 1, 55) boxes [(4, 18, 792, 185), (4, 207, 792, 185), (4, 396, 792, 187)] vs [(4, 18, 792, 185), (4, 207, 792, 185), (4, 396, 792, 187)]
+[OK] lay_grid: expected LAYOUT grid rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 11, 'grid', 1, 55) boxes [(4, 18, 394, 280), (4, 302, 792, 281), (402, 18, 394, 280)] vs [(4, 18, 394, 280), (4, 302, 792, 281), (402, 18, 394, 280)]
+[OK] lay_monocle: expected LAYOUT monocle rc 0, STATUS names it, 3 helper boxes vs rc 0 STATUS (True, 3, 12, 'monocle', 1, 55) boxes [(4, 18, 792, 565), (4, 18, 792, 565), (4, 18, 792, 565)] vs [(4, 18, 792, 565), (4, 18, 792, 565), (4, 18, 792, 565)]
+[OK] lay_next_prev: expected NEXT -> master-stack, PREV -> dwindle vs rc 0 0 STATUS (True, 3, 14, 'master-stack', 1, 55) (True, 3, 15, 'dwindle', 1, 55)
+[OK] ratio: expected RATIO 65 then -5 -> ratio 60 and dwindle(60) boxes, RATIO 90 rc 10 vs rcs 0 0 STATUS (True, 3, 19, 'dwindle', 1, 60) boxes [(4, 18, 472, 565), (480, 18, 316, 336), (480, 358, 316, 225)] vs [(4, 18, 472, 565), (480, 18, 316, 336), (480, 358, 316, 225)], bad rc 10
+[OK] nmaster: expected NMASTER 2 -> nmaster 2 and helper boxes, NMASTER 0 rc 10 vs rc 0 STATUS (True, 4, 23, 'master-stack', 2, 55) boxes [(4, 18, 433, 280), (4, 302, 433, 281), (441, 18, 355, 280), (441, 302, 355, 281)] vs [(4, 18, 433, 280), (4, 302, 433, 281), (441, 18, 355, 280), (441, 302, 355, 281)] bad rc 10
+[OK] promote: expected PROMOTE rc 0 and the activated window on the master box (4, 18, 433, 565) vs activated True rc 0 was (441, 18, 355, 280) now (4, 18, 433, 565)
+[OK] cycle: expected CYCLE NEXT x3 -> three different front windows ending at the start, PREV -> the second, STATUS on/tiled unchanged vs rcs [0, 0, 0, 0] start '0x10e1a2ac' front ['0x10e00914', '0x10e007dc', '0x10e1a2ac'] back '0x10e007dc' STATUS (True, 3, 28, 'monocle', 1, 55) -> (True, 3, 28, 'monocle', 1, 55)
+[OK] monocle_raise: expected the activated window front-most within 1 s each time (A then B) vs [True, True]
+[OK] persist: expected STATUS "grid 2 60" after QUIT + fresh AmTile ON and the three keys in ENV:Winner/prefs vs rcs [0, 0, 0] gone True STATUS (True, 3, 1, 'grid', 2, 60) keys True
+[OK] reset: expected the rig image back at dwindle 1 55 vs rcs [0, 0, 0] STATUS (True, 3, 4, 'dwindle', 1, 55)
+[OK] off: expected row rc 0, STATUS off, ENV:Winner/tile "off" vs RUN 18 rc 0 STATUS (False, 3, 4, 'dwindle', 1, 55) env 'off'
+[OK] fourth_free: expected box unchanged and not a layout cell vs (0, 20, 800, 400, 'UP-Term') -> (0, 20, 800, 400, 'UP-Term')
+[OK] restart: expected port AMTILE present, on, after Winner restart with ENV:Winner/tile "on" vs STATUS (True, 4, 1, 'dwindle', 1, 55)
+[OK] snap_floats: snap rc 0, floats 0 -> 1, snapped box (4, 18, 394, 565, 'UP-Term') then (4, 18, 394, 565, 'UP-Term')
+[FAIL] float_toggle: rc on 0 tiled3 False tiled2 False floats 0 -> 1, rest on 2-layout False, rc off 0 back to 3 False, bogus id rc 5 (5), bad word rc 10 (10)
+[OK] swap_right: SWAP RIGHT rc 0 swapped True swaps 0 -> 1, LEFT rc 0 back True, UP rc 5 (5)
+[FAIL] p3_keys: snap key: floats 0 -> 1, box (4, 302, 792, 281, 'UP-Term') (was (4, 18, 433, 565, 'UP-Term')) bottom half of 800x600 True; focus key: active '0x1025e404' -> None False; float key back to 0 True; swap key: swaps 2 -> +1 True
+[OK] optout: expected tiled 3 with a non-matching pattern, 0 with "up-t#?", 3 with no file vs True True True (rcs (0, 0, 0))
+[OK] tile_bar: bar height 13, boxes [(4, 18, 433, 565), (441, 18, 355, 308), (441, 330, 355, 253)] vs [(4, 18, 433, 565), (441, 18, 355, 308), (441, 330, 355, 253)]
+patina_tile_rig: 2 step(s) failed
