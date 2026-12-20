@@ -3,6 +3,6 @@
 # upkg-patina_*.ipk) are filled by the release; `make patina-assets` refuses while the tag is pending.
 # The window manager (upkg-winner, before 1.7 up-patina) has its own pin, tools/winner.rev.
 tag         pending
-commit      f288573fbe83176eee812d415003d04de08e7251
+commit      6875a6f24f8326983b5fce6db09a3714dfe7e167
 flat_lha_sha256  pending
 flat_ipk_sha256  pending
