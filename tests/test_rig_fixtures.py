@@ -1007,6 +1007,30 @@ class UpkgRigPure(unittest.TestCase):
         self.assertIsNone(u.status_version(self.PACKAGES, 'Python3'))
         self.assertEqual(u.lower_record("upkg-nvim 1.0 abc d\nrest\n", '0.0.1'), "upkg-nvim 0.0.1 abc d\nrest\n")
 
+class UpkgRenameRigPure(unittest.TestCase):
+    """upkg_rename_rig's pure parts: what counts as an old package name, a running program, the dopus-last order."""
+
+    def test_old_names_in_keeps_the_base_and_the_new_names(self):
+        import upkg_rename_rig as u
+        names = ['upkg', 'up-term', 'upkg-winner', 'upkg-patina', 'up-patina', 'Flat', 'python3', 'up-unlisted']
+        self.assertEqual(u.old_names_in(names), ['up-patina', 'Flat', 'python3', 'up-unlisted'])
+        self.assertEqual([u.new_name(o) for o in ('up-patina', 'up-flat', 'up-nano')], ['upkg-winner', 'upkg-patina', 'upkg-nano'])
+
+    def test_running_counts_the_program_not_its_relatives(self):
+        import upkg_rename_rig as u
+        status = ('Process  3: Loaded as command: UP-Term:bin/Winner\nProcess  4: Loaded as command: UP-Term:bin/patina-menu\n'
+                  'Process  5: Loaded as command: winner \nProcess  6: No command loaded\n')
+        self.assertEqual([u.running(status, n) for n in ('Winner', 'Patina', 'patina-menu')], [2, 0, 1])
+
+    def test_order_problem_wants_dopus_last_after_its_line(self):
+        import upkg_rename_rig as u
+        a, d = ('UP-Term:bin/upkg install Packages/upkg-%s_1.0_m68k-amigaos.ipk\n' % n for n in ('zip', 'dopus'))
+        info = 'Echo "[INFO] upkg-dopus last: its window waits"\n'
+        self.assertIsNone(u.order_problem(a + info + d))
+        for bad in (info + d + a, a + d, a):
+            self.assertIsNotNone(u.order_problem(bad), bad)
+
+
 class UserlandTtyStage(unittest.TestCase):
     def test_tty_script_has_sh_on_its_path(self):
         # ptyrun runs `sh -c ...` through execvp, which searches only PATH; a rig's vsh starts with an empty
