@@ -1,0 +1,128 @@
+free space Rushhours before the base install: 1196517 blocks free, need 139.4 MB
+the base installed from /Users/spot/Code/UP-Term/build/dist/up-term (over an older base)
+upkg-patina rc 0 -patina (2.0) on root.
+[PROGRESS 1/1] install upkg-patina
+[PROGRESS 1/1] unpack upkg-patina
+Configuring upkg-patina.
+[PROGRESS 1/1] configure upkg-patina
+   patina-flat..copied.
+   patina-icons..copied.
+   patina-gui..copied.
+Flat is installed in SYS:Flat: reboot to start the flat look (README.txt).
+--- shell
+ok 1 shell: the old Amarchy runs before the install
+install rc 0, 4 s
+Winner..copied.
+   patina-menu..copied.
+   patina-index..copied.
+   amnotify..copied.
+   AmTile..copied.
+   Winner.info..copied.
+   patina-index.info..copied.
+Winner is installed: Left Amiga + a key, or reboot to start it from SYS:WBStartup (README.txt).
+ok 2 shell: the install ends well
+ok 3 shell: the old Amarchy has ended
+ok 4 shell: no Amarchy block in S:User-Startup
+ok 5 shell: the other lines of S:User-Startup stay
+ok 6 shell: S:Startup-Sequence the same
+ok 7 shell: the old programs, icons and data are gone
+ok 8 shell: Winner is there
+ok 9 shell: ENVARC:Winner/prefs is a copy of Patina's
+ok 10 shell: ENVARC:Winner/bar.conf is a copy of Patina's
+ok 11 shell: ENVARC:Patina/prefs is the old one, keys renamed
+ok 12 shell: ENVARC:Patina/bar.conf is the old one
+ok 13 shell: ENVARC:Amarchy is gone
+ok 14 shell: ENV:Winner/prefs is a copy of Patina's
+ok 15 shell: ENV:Winner/bar.conf is a copy of Patina's
+ok 16 shell: ENV:Patina/prefs is the old one, keys renamed
+ok 17 shell: ENV:Patina/bar.conf is the old one
+ok 18 shell: ENV:Amarchy is gone
+ok 19 shell: a file of the user moves along
+ok 20 shell: the crash marker does not move
+--- upkg
+ok 21 upkg: the old Amarchy runs before the install
+install rc 0, 7 s
+Installing upkg-winner (1.7) on root.
+[PROGRESS 1/1] install upkg-winner
+[PROGRESS 1/1] unpack upkg-winner
+Configuring upkg-winner.
+[PROGRESS 1/1] configure upkg-winner
+   Winner..copied.
+   patina-menu..copied.
+   patina-index..copied.
+   amnotify..copied.
+   AmTile..copied.
+   Winner.info..copied.
+   patina-index.info..copied.
+Winner is installed: Left Amiga + a key, or reboot to start it from SYS:WBStartup (README.txt).
+ok 22 upkg: the install ends well
+ok 23 upkg: the old Amarchy has ended
+ok 24 upkg: no Amarchy block in S:User-Startup
+ok 25 upkg: the other lines of S:User-Startup stay
+ok 26 upkg: S:Startup-Sequence the same
+ok 27 upkg: the old programs, icons and data are gone
+ok 28 upkg: Winner is there
+ok 29 upkg: ENVARC:Winner/prefs is a copy of Patina's
+ok 30 upkg: ENVARC:Winner/bar.conf is a copy of Patina's
+ok 31 upkg: ENVARC:Patina/prefs is the old one, keys renamed
+ok 32 upkg: ENVARC:Patina/bar.conf is the old one
+ok 33 upkg: ENVARC:Amarchy is gone
+ok 34 upkg: ENV:Winner/prefs is a copy of Patina's
+ok 35 upkg: ENV:Winner/bar.conf is a copy of Patina's
+ok 36 upkg: ENV:Patina/prefs is the old one, keys renamed
+ok 37 upkg: ENV:Patina/bar.conf is the old one
+ok 38 upkg: ENV:Amarchy is gone
+ok 39 upkg: a file of the user moves along
+ok 40 upkg: the crash marker does not move
+--- held
+ok 41 held: the old Amarchy runs before the install
+ok 42 held: a plain Copy onto S:Startup-Sequence fails
+install rc 0, 4 s
+Winner..copied.
+   patina-menu..copied.
+   patina-index..copied.
+   amnotify..copied.
+   AmTile..copied.
+   Winner.info..copied.
+   patina-index.info..copied.
+Winner is installed: Left Amiga + a key, or reboot to start it from SYS:WBStartup (README.txt).
+ok 43 held: the install ends well
+ok 44 held: the old Amarchy has ended
+ok 45 held: no Amarchy block in S:User-Startup
+ok 46 held: the other lines of S:User-Startup stay
+ok 47 held: S:Startup-Sequence the same
+ok 48 held: the old programs, icons and data are gone
+ok 49 held: Winner is there
+ok 50 held: ENVARC:Winner/prefs is a copy of Patina's
+ok 51 held: ENVARC:Winner/bar.conf is a copy of Patina's
+ok 52 held: ENVARC:Patina/prefs is the old one, keys renamed
+ok 53 held: ENVARC:Patina/bar.conf is the old one
+ok 54 held: ENVARC:Amarchy is gone
+ok 55 held: ENV:Winner/prefs is a copy of Patina's
+ok 56 held: ENV:Winner/bar.conf is a copy of Patina's
+ok 57 held: ENV:Patina/prefs is the old one, keys renamed
+ok 58 held: ENV:Patina/bar.conf is the old one
+ok 59 held: ENV:Amarchy is gone
+ok 60 held: a file of the user moves along
+ok 61 held: the crash marker does not move
+--- keep
+ok 62 keep: the old Amarchy runs before the install
+install rc 0, 6 s
+Winner..copied.
+   patina-menu..copied.
+   patina-index..copied.
+   amnotify..copied.
+   AmTile..copied.
+   Winner.info..copied.
+   patina-index.info..copied.
+Winner is installed: Left Amiga + a key, or reboot to start it from SYS:WBStartup (README.txt).
+ok 63 keep: the install ends well
+ok 64 keep: the old Amarchy has ended
+ok 65 keep: no Amarchy block in S:User-Startup
+ok 66 keep: the other lines of S:User-Startup stay
+ok 67 keep: S:Startup-Sequence the same
+ok 68 keep: the old programs, icons and data are gone
+ok 69 keep: Winner is there
+ok 70 keep: Patina's own prefs are untouched
+ok 71 keep: the old settings drawer stays
+patina_oldname_rig: passed 71 of 71
