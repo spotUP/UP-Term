@@ -41,12 +41,16 @@ answer. It did not return after the restart. Same kind as the two "daemon did no
 - After the reboot `List ENVARC:upkg` showed no upkg-winner record, although Winner runs and its install had passed.
 - The boot console prints "Can't find UP-Term:Python3".
 
-## Check 2: backdrop after a reboot, 24 and 8 bit: NOT RUN
+## Check 2: backdrop after a reboot, 24 and 8 bit: PASS 4 of 4 (later the same day)
+
+Result: deep-backdrop.md, section "After a reboot". The text below is the state before that run.
 
 Expected pixels are in deep-backdrop.md: 24 bit nord 191c23, latte f8f9fb; 8 bit nord 191c23, latte d7d8dc. Pick a theme with patina_desk_rig.py pick(),
 then `stop --keep` and `start --max --keep-sys`; `rig.py aga256` sets 8 bit. The WBPattern error was not looked for.
 
-## Check 3: "Not installed (upkg-patina package)": FAIL from source, NOT RUN on screen
+## Check 3: "Not installed (upkg-patina package)": FAIL from source, fixed in 25585839, PASS on screen
+
+The new text "Not installed: upkg-patina" is whole on rig 8 at 800x600. The text below is the state before the fix.
 
 prefs/upprefs.c:466 returns the 35-character text. Its field PG_AM_FLATSTATUS (prefs/prefs_ui.c, row 7, column 0) is 14 characters wide, and ctl_w()
 gives 14 * font width + 8, which is 120 pixels with an 8 pixel font. The text needs 280. The field is created with GTTX_Clipped TRUE, so the text is cut.
@@ -57,3 +61,10 @@ Proposed fix: widen the field to about 36 characters if the page still fits 640 
 
 Rig 8 is stopped with --keep. build/rig8 (about 1.7 GB, mostly sys.hdf) holds the full kit. The pkg_text_search run was ended in the middle, so its local feed
 setting may still be on that disk: check upkg's feed before trusting package results from this copy.
+
+## Later runs, rig 8 (2026-12-20 afternoon)
+
+- patina_menu_rig on 24 bit, KS 3.1: 22 rows PASS, then bar_agents_no_terminal, pkg_text_search, pkg_text_fail and pkg_text_uhc PASS.
+- OS 3.2 without DOpus: app_icons 10 of 10, group_icons 9 of 9, dopus_absent 11 of 11.
+- gtheme T15 FAIL, 23 of 24 checks, two runs: after a gruvbox pick the terminal background is 1a1b26 or 222222, want 282828. Six separate gruvbox picks by a probe all gave 282828. Cause not proven; a 24 bit screen without free pens is the guess. An 8 bit run is not made.
+- "rename into place failed" when a row put ENV:Patina/prefs back: rig tool, fixed in d84e49d1.
