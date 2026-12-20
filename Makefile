@@ -120,6 +120,7 @@ TESTS   := tests/harness.c tests/test_main.c tests/test_xterm.c tests/test_keys.
 # ONLY=gui_rig_setup_breaks the rig's --setup Breaks every running Patina program copy from any path (RAM:patina-flat a pixel helper left), so its fresh copy is the one tested (tests/test_gui_rig_setup_breaks_any_copy.py)
 # ONLY=gui_rig_flat_default the rig helper reads the flat prefs with both keys default on (a header-only prefs file is flat on), off only when both say off (tests/test_gui_rig_flat_prefs_default.py)
 # ONLY=gui_rig_open_menu the rig's open_menu() closes a menu an earlier step left open before the toggle hotkey, so it never closes it instead (tests/test_patina_gui_rig_open_menu.py)
+# ONLY=keep_wait a theme pick waits for the Keep/Revert requester until it is seen (tests/test_patina_keep_wait.py, tests/test_patina_pick_keep_checked.py)
 # ONLY=desk_rig_pick_waits the rig's desk pick() returns only after Patina wrote PATINA_WBCLOSES again, so pen reads see the applied theme (tests/test_patina_desk_rig_pick_waits.py)
 # ONLY=rig_installer_free installer_rig sys_free_bytes reads SYS: free space from Info with DH0: (3.1) and DH0 (3.2) (tests/test_installer_rig_free.py)
 # ONLY=icat_stderr icat prints its error lines (no datatype reads, cannot read) on the error stream and returns 10 (tests/test_icat_stderr.py)
@@ -270,6 +271,7 @@ test: $(if $(filter $(ONLY),$(TEST_PY_ONLY)),,$(TEST_BINS)) | $(VENV_FONTTOOLS)
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_open_menu ]; then $(TEST_PY) -I tests/test_patina_gui_rig_open_menu.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_setup_breaks ]; then $(TEST_PY) -I tests/test_gui_rig_setup_breaks_any_copy.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = gui_rig_flat_default ]; then $(TEST_PY) -I tests/test_gui_rig_flat_prefs_default.py; fi
+	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = keep_wait ]; then $(TEST_PY) -I tests/test_patina_keep_wait.py && $(TEST_PY) -I tests/test_patina_pick_keep_checked.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = desk_rig_pick_waits ]; then $(TEST_PY) -I tests/test_patina_desk_rig_pick_waits.py; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_ami ]; then if [ -f "$(BUILD)/wasabi/src/tests/mock-wasabid.py" ] || [ -f "$(CURDIR)/../../$(BUILD)/wasabi/src/tests/mock-wasabid.py" ] || [ -n "$(ONLY)" ]; then $(TEST_PY) -I tools/test_rig_ami.py; else echo "[SKIP] rig_ami: wasabi is not built (make wasabi)"; fi; fi
 	@if [ -z "$(ONLY)" ] || [ "$(ONLY)" = rig_claude_import ]; then $(TEST_PY) -I tools/test_rig_claude_import.py; fi
