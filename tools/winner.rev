@@ -2,6 +2,6 @@
 # whose upcore/ is checked against tools/patina-upcore.txt. The look (upkg-patina) has its own pin, tools/patina.rev.
 # tag and the two sha256 are filled by the first Winner release; `make winner-assets` refuses while the tag is pending.
 tag         pending
-commit      35c5ab09f63d4f695544541677df40263c34f686
+commit      70f29d23c8a45b99bb3297416650bbb8e44e9585
 lha_sha256  pending
 ipk_sha256  pending
