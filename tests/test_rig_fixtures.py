@@ -1078,7 +1078,8 @@ class RigStart(unittest.TestCase):
         saved = (rig.RIG, rig.OS, rig.OS32, rig.mine, rig.SRC_HDF, rig.START_ARGS, rig.subprocess.run,
                  rig.sys_hdf_cpu_lib, rig.sys_hdf_screenmode, rig.sys_hdf_no_wasabid, rig.sys_hdf_kit, rig.port_listeners,
                  rig.sys_hdf_monitors, rig.sys_hdf_dopus, rig.sys_hdf_no_dopus, rig.sys_hdf_shadows_block,
-                 rig.sys_hdf_upterm_bin, rig.sys_hdf_edit_file, rig.sys_hdf_a500, rig.sys_hdf_skip_blocks, rig.sys_hdf_keymap)
+                 rig.sys_hdf_upterm_bin, rig.sys_hdf_edit_file, rig.sys_hdf_a500, rig.sys_hdf_skip_blocks, rig.sys_hdf_keymap,
+                 rig.sys_hdf_no_old_wm)
         class NoWrite:
             def write_text(self, *_): raise RigStart.Stop()
         def run(cmd, *a, **k):
@@ -1095,6 +1096,7 @@ class RigStart(unittest.TestCase):
             rig.sys_hdf_cpu_lib = lambda image: steps.append(["cpu_lib", image.name])
             rig.sys_hdf_no_wasabid = lambda image: steps.append(["no_wasabid", image.name])
             rig.sys_hdf_kit = lambda image: steps.append(["kit", image.name])
+            rig.sys_hdf_no_old_wm = lambda image: steps.append(["no_old_wm", image.name])
             rig.sys_hdf_monitors = lambda image: steps.append(["monitors", image.name])
             rig.sys_hdf_dopus = rig.sys_hdf_no_dopus = lambda image: steps.append(["dopus", image.name])
             rig.sys_hdf_shadows_block = lambda image: steps.append(["shadows", image.name])
@@ -1113,7 +1115,8 @@ class RigStart(unittest.TestCase):
             (rig.RIG, rig.OS, rig.OS32, rig.mine, rig.SRC_HDF, rig.START_ARGS, rig.subprocess.run,
              rig.sys_hdf_cpu_lib, rig.sys_hdf_screenmode, rig.sys_hdf_no_wasabid, rig.sys_hdf_kit, rig.port_listeners,
              rig.sys_hdf_monitors, rig.sys_hdf_dopus, rig.sys_hdf_no_dopus, rig.sys_hdf_shadows_block,
-             rig.sys_hdf_upterm_bin, rig.sys_hdf_edit_file, rig.sys_hdf_a500, rig.sys_hdf_skip_blocks, rig.sys_hdf_keymap) = saved
+             rig.sys_hdf_upterm_bin, rig.sys_hdf_edit_file, rig.sys_hdf_a500, rig.sys_hdf_skip_blocks, rig.sys_hdf_keymap,
+                 rig.sys_hdf_no_old_wm) = saved
 
     def test_start_replaces_sys_hdf_from_the_master_by_clone_before_the_writes_into_it(self):
         import tempfile
@@ -1125,7 +1128,7 @@ class RigStart(unittest.TestCase):
             steps, rigdir = self.start_with(d, clone)
             self.assertEqual((rigdir / "sys.hdf").read_bytes(), b"MASTER", "the dirty disk was not replaced")
             self.assertFalse((rigdir / "sys.hdf.new").exists())
-            self.assertEqual([s[0] for s in steps], ["cp", "screenmode", "keymap", "monitors", "no_wasabid", "dopus", "kit", "upterm_bin",
+            self.assertEqual([s[0] for s in steps], ["cp", "screenmode", "keymap", "monitors", "no_wasabid", "dopus", "kit", "no_old_wm", "upterm_bin",
                                                      "shadows", "edit_file", "skip_blocks", "cpu_lib"],
                              "the clone happens once, before every write into the image")
 

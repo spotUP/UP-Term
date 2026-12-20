@@ -1195,6 +1195,22 @@ def sys_hdf_upterm_bin(image):
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(put, ignore_errors=True)
 
+# The window manager's program before it became Winner. No pin builds it: build/amiga/Patina is a leftover of 1 Dec with the
+# ARexx port PATINA, beside servers of the pins with the ports WINNER.MENUSRV/GUISRV.
+OLD_WM = "Patina"
+
+def sys_hdf_no_old_wm(image):
+    """A fresh clone loses the master image's UP-Term:bin/Patina and its WBStartup icon. It started the pins' patina-gui and
+    patina-menu but asked PATINA.* ports to end them, so both outlived it and held UP-Term:bin: upkg_rename_rig's four
+    cases stopped in setup (2026-12-20). The base has no window manager; a test that needs one installs or starts it."""
+    xdf = shutil.which("xdftool") or str(pathlib.Path.home() / ".local/bin/xdftool")
+    subprocess.run([xdf, str(image), "delete", "WBStartup/%s.info" % OLD_WM], capture_output=True)   # absent: nothing to remove
+    place = clone_upterm_place(image)
+    if place:
+        part, base = place
+        subprocess.run([xdf, str(image), "open", "part=" + part, "+", "delete",
+                        "/".join(x for x in (base, "bin", OLD_WM) if x)], capture_output=True)   # absent: the same
+
 def user_startup_with_block_before_kit(data, name, text):
     """data (S:User-Startup bytes) with the rig block <name> (text) before the first kit ';BEGIN UP-Term' block, or at
     the end when no kit block is there (a kit installed later appends its blocks after it); an earlier copy is removed
@@ -2352,7 +2368,7 @@ def program_pairs(vtc, built):
 # VTC: files no current code writes. vtc/bin/sh is the 63032-byte program of 30 Sep, left in every build/rig*/vtc by
 # the staging before 695288d5; vsh goes to VTC:vsh and VTC:gg/bin/sh, and a stale VTC:bin/sh was run for vsh in the
 # VSH-JOB-SIGNALS hunt (STALE-VTC-SH, 2026-10-29). refresh_programs removes them.
-RETIRED_VTC_FILES = ("bin/sh",)
+RETIRED_VTC_FILES = ("bin/sh", OLD_WM, paths.UPTERM_DRAWER + "/bin/" + OLD_WM)
 
 _BUILT_CURRENT = set()   # names ensure_built made current in this process (RIG-START-HOST-SLOW)
 
@@ -2601,14 +2617,14 @@ def merge_build():
     # the Patina programs come from the pinned Patina build, never build/amiga (patina split S8-c)
     pin = pinned_programs()
     own = {f.name for f in mine.iterdir() if f.is_file()} if mine.is_dir() else set()
-    theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own and f.name not in pin] \
+    theirs = [f for f in sorted(main.iterdir()) if f.is_file() and f.name not in own and f.name not in pin and f.name != OLD_WM] \
         if main.is_dir() and main.resolve() != mine.resolve() else []
     if not theirs and not pin:
         _MERGED_BUILD = None
         return build_amiga()
     d = pathlib.Path(tempfile.mkdtemp(prefix="rig-build-amiga-"))
     for f in sorted(mine.iterdir()) if mine.is_dir() else []:
-        if f.is_file() and f.name not in pin:
+        if f.is_file() and f.name not in pin and f.name != OLD_WM:
             (d / f.name).symlink_to(f.resolve())
     for f in pin.values():
         (d / f.name).symlink_to(f.resolve())
@@ -3129,6 +3145,8 @@ def _start(retries):
                 sys_hdf_dopus(RIG / "sys.hdf")
         with phase("sys_hdf_kit"):
             sys_hdf_kit(RIG / "sys.hdf")
+        with phase("sys_hdf_no_old_wm"):   # only here: a kept disk (rig.py reboot) may hold a released Patina under test
+            sys_hdf_no_old_wm(RIG / "sys.hdf")
         with phase("sys_hdf_upterm_bin"):
             sys_hdf_upterm_bin(RIG / "sys.hdf")   # before the boot runs the PENS block (RIG-BLACK-SCREEN)
         with phase("sys_hdf_shadows_block"):

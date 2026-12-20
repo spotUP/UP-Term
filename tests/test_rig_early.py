@@ -141,6 +141,21 @@ class SysHdfKitUpTerm(SysHdfKit):
             self.assertEqual(md5(self.read_part("DH1", "Tools/UP-Term/bin/" + n)),
                              md5((self.d / "build/amiga" / n).read_bytes()), n)
 
+    def test_old_window_manager_leaves_the_fresh_clone(self):
+        """2026-12-20: the master's Patina started the new patina-gui and patina-menu and could not end them."""
+        subprocess.run([XDF, str(self.img), "open", "part=DH1", "+", "write", str(self.old), "Tools/UP-Term/bin/Patina"],
+                       check=True, capture_output=True)
+        subprocess.run([XDF, str(self.img), "open", "part=DH0", "+", "makedir", "WBStartup",
+                        "+", "write", str(self.old), "WBStartup/Patina.info",
+                        "+", "write", str(self.old), "WBStartup/patina-index.info"], check=True, capture_output=True)
+        for _ in range(2):   # the second run finds nothing to remove
+            rig.sys_hdf_no_old_wm(self.img)
+            for part, gone, stays in (("DH1", "Tools/UP-Term/bin/Patina", "Tools/UP-Term/bin/sz"),
+                                      ("DH0", "WBStartup/Patina.info", "WBStartup/patina-index.info")):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    self.read_part(part, gone)
+                self.assertEqual(self.read_part(part, stays), self.old.read_bytes())
+
     def test_dirty_clone_ends_equal_to_the_derived_set(self):
         pass   # the base class's ADF case; this class only adds the UP-Term: partition
 
