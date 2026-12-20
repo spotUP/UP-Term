@@ -88,7 +88,7 @@ class StartWaitsForProgress(unittest.TestCase):
 
     def test_start_keeps_waiting_while_boot_log_advances_and_comes_up(self):
         names = ("guard_upterm_assign", "require_upterm_current", "session_pid", "OWNER_FILE", "RIG", "OS", "mine", "START_ARGS", "setup_config_only", "status", "stop", "time", "subprocess", "coreaudio_answers", "guard_stale_base", "gc", "refuse_port_clash",
-                 "boot_assigns_missing", "guard_shell_startup", "start_watchdog", "M060")
+                 "boot_assigns_missing", "guard_shell_startup", "start_watchdog", "M060", "boot_device_check")
         saved = {n: getattr(rig, n) for n in names}
         saved_paths = (rig.paths.cap_fsuae_log, rig.paths.FSUAE)
         stops, state = [], {"now": 0.0}
@@ -132,6 +132,7 @@ class StartWaitsForProgress(unittest.TestCase):
                 rig.refuse_port_clash = lambda port=None: None   # lsof sees the real machine
                 rig.START_ARGS = rig.RIG / "start_args.json"
                 rig.setup_config_only = lambda: None
+                rig.boot_device_check = lambda: None   # no config is written above
                 rig.status = lambda quiet=False: state["now"] >= 630
                 rig.stop = lambda: stops.append(1)
                 rig.time = Clock
@@ -146,7 +147,8 @@ class StartWaitsForProgress(unittest.TestCase):
                 rig.M060 = False
                 rig.paths.cap_fsuae_log = lambda **k: None
                 rig.paths.FSUAE = pathlib.Path("fs-uae")
-                rig.start()   # returns: up, no SystemExit
+                with mock.patch.object(rig.rigwasabi, "warn_guru", lambda *a, **k: []):   # would ask a live rig
+                    rig.start()   # returns: up, no SystemExit
             finally:
                 for n, v in saved.items():
                     setattr(rig, n, v)

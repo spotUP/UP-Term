@@ -20,7 +20,8 @@ import emuwin
 class StartExit(unittest.TestCase):
     def failed_start(self, events, screen):
         """rig.start() with a boot that never answers; events records each stop and each screen capture in order."""
-        names = ("session_pid", "OWNER_FILE", "RIG", "OS", "mine", "START_ARGS", "setup_config_only", "status", "stop", "time", "subprocess", "guard_stale_base", "gc", "refuse_port_clash", "coreaudio_answers")
+        names = ("session_pid", "OWNER_FILE", "RIG", "OS", "mine", "START_ARGS", "setup_config_only", "status", "stop", "time", "subprocess", "guard_stale_base", "gc", "refuse_port_clash", "coreaudio_answers",
+                 "boot_device_check")
         saved = {n: getattr(rig, n) for n in names}
         saved_paths = (rig.paths.cap_fsuae_log, rig.paths.FSUAE, rig.paths.reports_dir)
         saved_window_text = emuwin.window_text
@@ -40,6 +41,8 @@ class StartExit(unittest.TestCase):
                 cls.now += rig.BOOT_POLL
                 return cls.now
 
+            monotonic = time   # the boot loop's stall and cap clock
+
         class Proc:
             DEVNULL = None
 
@@ -56,6 +59,7 @@ class StartExit(unittest.TestCase):
                 rig.refuse_port_clash = lambda port=None: None   # lsof sees the real machine
                 rig.START_ARGS = rig.RIG / "start_args.json"
                 rig.setup_config_only = lambda: None
+                rig.boot_device_check = lambda: None   # no config is written above
                 rig.status = lambda quiet=False: False   # wasabid never answers
                 rig.stop = lambda: events.append("stop")
                 rig.time = Clock

@@ -97,7 +97,7 @@ with tempfile.TemporaryDirectory() as d:
     rig.boot_assigns_missing, rig.guard_shell_startup, rig.M060 = (lambda: []), (lambda: None), False
     rig.time.sleep = lambda s: None
     # the system disk steps (fresh clone of the master, then the edits into it) need the master image: not here
-    sys_steps = ("fresh_sys_hdf", "sys_hdf_screenmode", "sys_hdf_monitors", "sys_hdf_no_wasabid", "sys_hdf_shadows_block",
+    sys_steps = ("fresh_sys_hdf", "sys_hdf_screenmode", "sys_hdf_keymap", "sys_hdf_monitors", "sys_hdf_no_wasabid", "sys_hdf_shadows_block",
                  "sys_hdf_no_dopus", "sys_hdf_dopus", "sys_hdf_kit", "sys_hdf_no_old_wm",
                  "sys_hdf_cpu_lib", "sys_hdf_upterm_bin", "sys_hdf_edit_file",
                  "sys_hdf_a500", "sys_hdf_skip_blocks")

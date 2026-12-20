@@ -15,6 +15,12 @@ import installer_rig as irg
 
 
 class ParseArgs(unittest.TestCase):
+    def setUp(self):
+        # no recorded start: these tests read the real build/rig/start.args and failed after a --max --os 32 start
+        p = mock.patch.object(irg.paths, "RIG", pathlib.Path("/nonexistent"))
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_dash_only_selects_the_case(self):
         self.assertEqual(irg.parse_args(["--only", "bigvol"]), (["bigvol"], set()))
 
@@ -38,7 +44,7 @@ class ParseArgs(unittest.TestCase):
         self.addCleanup(irg.PURPOSE.clear)
         irg.parse_args(["--purpose", "vtcon-16: proof"])
         with mock.patch.dict("os.environ", {"UPTERM_RIG_FLAGS": "--max --os 32"}), \
-                mock.patch.object(assign_rig.subprocess, "run") as run:
+                mock.patch.object(assign_rig, "run_group") as run:
             irg.rig_start()
         argv = run.call_args[0][0]
         self.assertEqual(argv[2:], ["start", "--max", "--os", "32", "--purpose", "vtcon-16: proof"])
@@ -162,7 +168,7 @@ class RebootKeepsTheWindowTitle(unittest.TestCase):
         irg.parse_args(cmdline)
         with mock.patch.dict("os.environ", {"UPTERM_RIG_FLAGS": env_flags}), \
                 mock.patch.object(irg.paths, "reboot_args", return_value=start_args), \
-                mock.patch.object(assign_rig.subprocess, "run") as run:
+                mock.patch.object(assign_rig, "run_group") as run:
             irg.rig_reboot()
         return run.call_args[0][0][2:]
 

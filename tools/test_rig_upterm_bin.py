@@ -66,7 +66,11 @@ with tempfile.TemporaryDirectory() as t:
             "Tools/UP-Term/bin/README": b"kit file"}
     writes, made = [], []
     saved = rig.ROOT, rig.RIG, rig.clone_upterm_place, rig.ensure_built, rig.subprocess.run
+    saved_build = rig.pinned_programs, rig.paths.MAIN_CHECKOUT, rig._MERGED_BUILD
     rig.ROOT, rig.RIG = root, root / "rig"
+    # the fake build/amiga is the only source: no pinned Patina programs, no main checkout to borrow from
+    rig.pinned_programs = dict
+    rig.paths.MAIN_CHECKOUT = root
     rig.clone_upterm_place = lambda image: ("DH1", "Tools/UP-Term")
     rig.ensure_built = lambda files, run=None: made.extend(pathlib.Path(f).name for f in files) or []
     rig.subprocess.run = fake_xdftool(disk, writes)
@@ -84,11 +88,12 @@ with tempfile.TemporaryDirectory() as t:
         check(rig.sys_hdf_upterm_bin(root / "sys.hdf") == [], "a clone with no UP-Term: is left alone")
     finally:
         rig.ROOT, rig.RIG, rig.clone_upterm_place, rig.ensure_built, rig.subprocess.run = saved
+        rig.pinned_programs, rig.paths.MAIN_CHECKOUT, rig._MERGED_BUILD = saved_build
 
 # the start runs it before the boot on both clone paths (fresh and --keep-sys), before the PENS block is written
 src = (HERE / "rig/rig.py").read_text()
 start = src[src.index("def _start(retries):"):]
-start = start[:start.index("RIG.mkdir(parents=True, exist_ok=True)")]
+start = start[:start.index("START_ARGS.write_text(")]
 check(start.count('sys_hdf_upterm_bin(RIG / "sys.hdf")') == 2, "both clone paths of _start make UP-Term:bin current")
 for part in start.split("elif not OS and not OS32:"):
     check(part.index("sys_hdf_upterm_bin(") < part.index("sys_hdf_shadows_block("), "the sync runs before the PENS block")
@@ -96,15 +101,15 @@ for part in start.split("elif not OS and not OS32:"):
 # after the boot: stale fails the start, a failed look still only warns
 saved = rig.upterm_sync
 try:
-    rig.upterm_sync = lambda check=False: ["patina-flat"]
+    rig.upterm_sync = lambda check=False, expect=None: ["patina-flat"]
     try:
         rig.require_upterm_current()
         check(False, "a stale UP-Term:bin fails the start")
     except SystemExit as e:
         check("patina-flat" in str(e) and "upterm-sync" in str(e), "the refusal names the file and the fix: %s" % e)
-    rig.upterm_sync = lambda check=False: []
+    rig.upterm_sync = lambda check=False, expect=None: []
     rig.require_upterm_current()
-    def broken(check=False):
+    def broken(check=False, expect=None):
         raise OSError("no answer")
     rig.upterm_sync = broken
     rig.require_upterm_current()

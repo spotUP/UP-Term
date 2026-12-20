@@ -68,6 +68,8 @@ class StartWaitsForAssigns(unittest.TestCase):
                     cls.now += rig.BOOT_POLL
                     return cls.now
 
+                monotonic = time   # the boot loop's stall and cap clock
+
             class Proc:
                 DEVNULL = None
 
