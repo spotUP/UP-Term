@@ -459,8 +459,9 @@ static const char *flat_prefs_status(void)
     }
     Permit();
     if (!found) {
-        /* the flat look is the optional upkg-patina add-on: say so instead of the ambiguous "absent". */
-        BPTR lk = Lock((STRPTR)"UP-Term:bin/patina-flat", ACCESS_READ);
+        /* the flat look is the optional upkg-patina add-on: say so instead of the ambiguous "absent". Its drawer is the
+         * user's choice and Flat: may be unassigned (a Lock there asks for the volume), so look for the package record. */
+        BPTR lk = Lock((STRPTR)"ENVARC:upkg/upkg-patina", ACCESS_READ);
         if (!lk)
             return "Not installed (upkg-patina package)";
         UnLock(lk);
