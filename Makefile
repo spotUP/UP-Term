@@ -2107,7 +2107,8 @@ WINNER_SRC_BUILD := $(WINNER_PIN)/src/build
 PIN_MAKE_VARS = NDK=$(abspath $(VTCON_NDK)) UPTERM_ROOT=$(UPTERM_ROOT) UPTERM_PORTS=$(abspath $(UPTERM_PORTS))
 PATINA_MAKE = $(MAKE) -C $(PATINA_PIN)/src $(PIN_MAKE_VARS)
 WINNER_MAKE = $(MAKE) -C $(WINNER_PIN)/src $(PIN_MAKE_VARS) UPKGUI_HOME=$(abspath $(MAIN_CHECKOUT))/$(BUILD)/upkgui/$$(cat $(WINNER_PIN)/src/tools/upkgui.rev)
-PIN_KIT_VARS = UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS)
+# -o: the pin's own lha rule must not rebuild the shared $(LHA) in place while other dist targets run it
+PIN_KIT_VARS = -o $(LHA) UPUPDATE=$(CURDIR)/$(BUILD)/amiga/upupdate LHA=$(LHA) VENV_PY=$(CURDIR)/$(VENV_PY) VENV_FONTTOOLS=$(CURDIR)/$(VENV_FONTTOOLS)
 dist-winner: $(WINNER_PIN)/src/.stamp $(BUILD)/amiga/upupdate $(LHA) $(VENV_FONTTOOLS)
 	$(WINNER_MAKE) $(PIN_KIT_VARS) dist-winner
 	rm -rf $(KIT_winner) && mkdir -p $(BUILD)/dist && cp -R $(WINNER_SRC_BUILD)/dist/upkg-winner $(KIT_winner)
