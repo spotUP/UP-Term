@@ -47,6 +47,16 @@ class Push(unittest.TestCase):
         self.assertEqual([c for c in self.calls if c[:2] != ["make", "-n"]], [])
         self.assertEqual((self.vtc / "foo").read_bytes(), b"OLD")
 
+    def test_make_n_false_positive_reports_nothing(self):
+        # RIG-STALE-FALSE: make -n says "Must remake" (FORCE / empty-recipe prerequisite) but the real make changes nothing
+        def run(cmd, **kw):
+            self.calls.append(cmd)
+            out = "Must remake target `build/amiga/foo'.\n" if cmd[:2] == ["make", "-n"] else ""
+            return subprocess.CompletedProcess(cmd, 0, out, "")
+        with mock.patch.object(rig.subprocess, "run", run), mock.patch("builtins.print") as pr:
+            self.assertEqual(rig.ensure_built([self.bin]), [])
+        self.assertFalse(any("[BUILD]" in str(c) for c in pr.call_args_list))
+
     def test_failed_build_refuses_naming_the_program(self):
         with mock.patch.object(rig.subprocess, "run", self.fake(build_rc=2)):
             with self.assertRaises(SystemExit) as e:

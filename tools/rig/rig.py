@@ -2402,7 +2402,13 @@ def _build_stale(targets, run, env):
         "[WARN] make -n failed (rc %d) for %s, it may be stale: %s" % (r.returncode, t, r.stderr.strip()[-300:])))
     if not stale:
         return []
-    print("[BUILD] stale before push: " + ", ".join(t.rsplit("/", 1)[1] for t in stale))
+    # make -n names more than it rebuilds: a FORCE prerequisite (vtcon-handler.000's sub-make) or an empty-recipe one
+    # (the Patina moved/ files, cp -p keeps them older than their .stamp) counts as remade under -n, so only a file
+    # the real make changed is reported (RIG-STALE-FALSE: rig 8 printed current upprefs and vtcon-handler.000)
+    def stamp(t):
+        f = ROOT / t
+        return hashlib.md5(f.read_bytes()).hexdigest() if f.is_file() else None   # mtime_ns can repeat within one tick
+    before = {t: stamp(t) for t in stale}
     # Rig starts never queue (owner 2026-11-30): through the buildq heavy lane a start sat behind other apps' long
     # builds while holding build_lock, which blocked every rig start on this tree. Direct at nice 19, -j3.
     cmd = ["nice", "-n", "19", "make", "-j3", *stale]
@@ -2410,7 +2416,10 @@ def _build_stale(targets, run, env):
     if r.returncode:
         sys.exit("[ERROR] make failed for stale program(s) %s, not pushing them:\n%s"
                  % (", ".join(t.rsplit("/", 1)[1] for t in stale), (r.stdout + r.stderr)[-1500:]))
-    return stale
+    rebuilt = [t for t in stale if stamp(t) != before[t]]
+    if rebuilt:
+        print("[BUILD] rebuilt before push: " + ", ".join(t.rsplit("/", 1)[1] for t in rebuilt))
+    return rebuilt
 
 def refresh_programs(vtc, built, required=()):
     """Copies every program of program_pairs that differs (or, for the `required` names, is absent from VTC: itself).

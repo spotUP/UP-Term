@@ -24,7 +24,8 @@ class Stale(unittest.TestCase):
         def run(cmd, **kw):
             self.calls.append(cmd)
             # the one `make -n` pass answers as make would for rc 0 current, 1 stale, 2 no rule; the build itself succeeds
-            if "-n" not in cmd:
+            if cmd[:2] != ["make", "-n"]:   # the build is `nice -n 19 make`: "-n" in cmd matched it too
+                self.bin.write_bytes(b"y")   # the build writes the program: only a changed file is reported rebuilt
                 return subprocess.CompletedProcess(cmd, 0, "", "")
             out = {0: "", 1: "Must remake target `build/amiga/foo'.\n", 2: ""}[rc]
             err = "make: *** No rule to make target `build/amiga/foo'.  Stop.\n" if rc == 2 else ""
