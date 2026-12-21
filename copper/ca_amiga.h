@@ -20,6 +20,11 @@ typedef struct ca_win ca_win;
    and never one of the screen's DrawInfo pens (ca_k gives the count) */
 /* own: bit p for each pen the window draws its default paper and ink with (never copper pens, ca_pick) */
 ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why);
+/* ca_open on a screen the caller opened and whose pens are all its own: k up to every pen but 0, no pen obtained,
+   and DrawInfo's and the frame's pens too, so nothing but the text may be drawn on the grid's scan lines */
+ca_win *ca_open_own(struct Window *w, WORD k, ULONG own, WORD *why);
+/* read the screen's palette again; returns 1 when a stock colour changed */
+WORD ca_recolour(ca_win *c);
 /* the text grid: first cell at (ox, oy) in the window, cells cw x ch, cols x rows. Rows past the old count start
    blank; a change re-places the fragment */
 void ca_geometry(ca_win *c, WORD ox, WORD oy, WORD cw, WORD ch, WORD cols, WORD rows);
@@ -38,6 +43,9 @@ WORD ca_shows(const ca_win *c, WORD pen, UWORD rgb12);
 WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12);
 /* the copper pen colour col has on screen row y, or -1 (stock path) */
 WORD ca_pen(const ca_win *c, WORD y, WORD col);
+/* the colour each screen pen (the first 32) shows on screen row y right now, 12 bits; y < 0: the stock colours.
+   Returns the screen's number of pens */
+WORD ca_shown(const ca_win *c, WORD y, UWORD *rgb12);
 /* rows top..bottom-1 moved up by n (down when n < 0), as the blit did; the vacated rows go blank */
 void ca_scroll(ca_win *c, WORD top, WORD bottom, WORD n);
 /* 0 while the quiet rule has the colours off: draw with stock pens */

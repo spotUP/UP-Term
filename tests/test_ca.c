@@ -124,6 +124,8 @@ static void m_drop(void *u, long pen) { ((struct map *)u)->held[pen] = 0; }
 static long m_lend(void *u, WORD pen) { (void)u; return pen > 3 ? pen : -1; }   /* DrawInfo pens 1..3 */
 static long m_take(void *u, WORD pen) { return vr_reserve_rule(m_own, m_free, m_drop, u, (unsigned long)pen, 1); }
 
+static long m_mine(void *u, WORD pen) { (void)u; return pen; }
+
 static void t_pick(void)
 {
     struct map m; unsigned char out[CA_MAXK]; WORD k, p; unsigned held;
@@ -174,6 +176,11 @@ static void t_pick(void)
     k = ca_pick(m_take, m_lend, &m, 16, 4, 1UL << 15 | 1UL << 13, out, &held);
     check(k == 4 && out[0] == 10 && out[1] == 11 && out[2] == 12 && out[3] == 14 && held == 0,
           "ca_pick: a copper pen is never one of the window's own pens (borrowed)");
+    /* ca_open_own: every pen is granted. 4 colours, pen 0 the paper: pens 1..3, all held (set at h 0) */
+    k = ca_pick(m_mine, 0, 0, 4, 3, 0, out, &held);
+    check(k == 3 && out[0] == 1 && out[1] == 2 && out[2] == 3 && held == 7, "ca_pick: a 4 colour screen of the caller's own");
+    k = ca_pick(m_mine, 0, 0, 8, 4, 1UL << 7, out, &held);
+    check(k == 4 && out[0] == 3 && out[3] == 6 && held == 15, "ca_pick: an 8 colour screen keeps the caller's ink");
     m.held[15] = 0; m.held[9] = 0; m.depth = 5;   /* no reserve: free pens 15 and 9, 15 is the window's */
     k = ca_pick(m_take, m_lend, &m, 16, 2, 1UL << 15 | 1UL << 13, out, &held);
     check(k == 2 && out[0] == 9 && out[1] == 14 && held == 1 && !m.held[15],
