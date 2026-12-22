@@ -544,6 +544,8 @@ void vt_set_rip(vt_term *t, int on)
         if (ad) {
             if (ad->win)
                 rip_window_off(t);
+            if (rip_canvas_alive(t, ad))
+                image_free(t, ad->slot); /* nothing can draw on it or clear it any more */
             rip_canvas_drop(ad);
             rip_clip_free(&ad->clip);
             VT_FREE(ad);

@@ -1305,6 +1305,23 @@ static void rip_off_ends_the_text_window(void)
     vt_free(t);
 }
 
+/* vt_set_rip 0 (a terminal's RIP Off menu) takes the picture off the screen too; ESC [ 1 !
+ * from the host only stops the parsing. Turned on again, RIP starts on a new canvas. */
+static void rip_off_drops_the_picture(void)
+{
+    vt_term *t = rip_term();
+    h_put(t, "\033[!" "!|c0F|B0A0A1414\r\n");
+    CHECK_INT(vt_images(t), 1);
+    h_put(t, "\033[1!");
+    CHECK_INT(vt_images(t), 1);
+    vt_set_rip(t, 0);
+    CHECK_INT(vt_images(t), 0);
+    vt_set_rip(t, 1);
+    h_put(t, "\033[!" "!|c0F|B0A0A1414\r\n");
+    CHECK_INT(vt_images(t), 1);
+    vt_free(t);
+}
+
 /* ---- RIP-6: mouse fields and buttons ---- */
 
 static void m2(char *p, int v)
@@ -1658,6 +1675,7 @@ void suite_rip(void)
     text_window_scrolls_text_not_canvas();
     text_window_commands_and_wrap();
     rip_off_ends_the_text_window();
+    rip_off_drops_the_picture();
     mouse_limit_overlap_click_key();
     mouse_expansion();
     button_knobs_move_output();
