@@ -35,19 +35,26 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
              WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, WORD wrap, struct PcpEnt *e)
 {
     LONG n = 0;
-    WORD r, y, p, ln, nb = 0;
+    WORD r, y, p, ln, last, nb = 0;
+    unsigned hold;   /* the pens set once per row; lace: a line pair shares its waits, every line as before */
     if (k > CA_MAXK) k = CA_MAXK;
+    hold = lace ? 0 : held;
     if (he > 0xe2) held = (1u << k) - 1;   /* whole width: every pen is held (one set per line at h 0) */
     for (p = 0; p < k; p++) nb += !(held >> p & 1);
     for (r = r0; r <= r1; r++) {
         const struct CaRow *w = rows + r;
         for (y = 0; y < rowh; y++) {
             ln = (WORD)(line0 + r * rowh + y);
-            /* held pens: only this window draws with them, so one set at h 0 and no put-back. On every line: the
-               merge gives an entry's register back to stock at h 0 of the next line (piccopper.h pcpMerge) */
+            /* held pens: only this window draws with them, so one set at h 0 and no put-back. An exclusive pen holds
+               its colour from the row's first line (PCP_HOLD): on a 68000 every step of a change costs per entry.
+               The last line's plain set ends the hold. The rest on every line: the merge gives an entry's register
+               back to stock at h 0 of the next line (piccopper.h pcpMerge) */
+            last = r == r1 && y == rowh - 1;
+            if (y && !last && !nb && hold == held) continue;   /* every pen holds: nothing on the row's other lines */
             for (p = 0; p < k; p++)
-                if (held >> p & 1)
-                    CENT(0, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+                if ((held >> p & 1) && (!(hold >> p & 1) || !y || last))
+                    CENT(0, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff),
+                         (hold >> p & 1) && !last ? PCP_HOLD : 0);
             if (lace && (ln & 1)) continue;
             for (p = 0; p < k; p++)
                 if (!(held >> p & 1))

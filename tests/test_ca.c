@@ -81,8 +81,15 @@ static void t_frag(void)
     /* aga256 artefacts: held pens loaded at hb with a put-back on every line overran the line's copper time on hires
        8 planes and the loads landed 20+ columns late (first cells and a stripe in stock colours) */
     n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, -9, e);
-    check(n == 4 * 8 * 2 && pcpValid(e, n), "ca_frag: held pens, one set per line and no put-back");
-    for (i = 0; i < n; i++) check(e[i].h == 0 && !e[i].lo, "ca_frag: held pens load at h 0");
+    /* a 68000 took 0.5 s per change with one set per line (928 entries for 29 rows of 4 pens) */
+    check(n == 4 * 2 + 2 && pcpValid(e, n), "ca_frag: held pens, one set per row, one on the last line, no put-back");
+    for (i = 0; i < n; i++) check(e[i].h == 0 && e[i].lo == (i < 8 ? PCP_HOLD : 0), "ca_frag: held pens load at h 0, the last set ends the hold");
+    for (i = 0; i < 2; i++)
+        check(shown(e, n, stock, (UWORD)(0x180 + 2 * gap[i]), 44 + 4 * 8, 0) == stock[gap[i]], "ca_frag: stock colours on the line after the last row");
+    n = ca_frag(rows, 1, 1, 44, 1, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, -9, e);
+    check(n == 2 && pcpValid(e, n) && !e[0].lo && !e[1].lo, "ca_frag: one row of one line holds nothing");
+    n = ca_frag(rows, 0, 3, 44, 8, 0, 0xe3, gap, 2, rgb, stock, 0, 1, -9, e);
+    check(n == 4 * 8 + 4 + 1 && pcpValid(e, n), "ca_frag: whole width, a borrowed pen is still set on every line");
     n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, gap, 2, rgb, stock, 1, 1, -9, e);
     check(n == 28 * 1 + 14 * 2 && pcpValid(e, n), "ca_frag: one held, one borrowed pen, lace, valid");
     for (i = 0; i < n; i++) check(e[i].reg == 0x186 ? e[i].h == 0 : (e[i].h > 0 && !(e[i].line & 1)), "ca_frag: the borrowed pen keeps its span, even lines");
