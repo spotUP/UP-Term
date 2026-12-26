@@ -360,10 +360,54 @@ static void t_span(void)
     check(2 * hb + PCP_LEAD <= PCP_BEAMX(0x81, 44, 1), "ca_span: LeftEdge 40 hires window, the load lands by the text start");
 }
 
+/* rig 6 run 3 (LeftEdge 40): a row whose first column's colour sat on pen[1] showed that pen's stock colour over the
+   whole first glyph; pen[1] loaded one MOVE after pen[0] and the border holds only one load */
+/* the h by which register reg's load (not a put-back) on line lands: its h plus one MOVE per entry before it at the
+   same (line, h), which the copper runs back to back (pcpMerge keeps one WAIT per h) */
+static UWORD landing(const struct PcpEnt *f, LONG fn, WORD line, UWORD reg)
+{
+    LONG i; UWORD at = 0;
+    for (i = 0; i < fn; i++) {
+        if (f[i].line != line || f[i].lo == PCP_REST) continue;
+        at = i && f[i - 1].line == line && f[i - 1].h == f[i].h && f[i - 1].lo != PCP_REST ? (UWORD)(at + PCP_MOVE) : f[i].h;
+        if (f[i].reg == reg) return at;
+    }
+    return 0xffff;
+}
+
+static void t_firstpen(void)
+{
+    UWORD rgb[16], stock[32], hb, he; struct CaRow row; LONG n; WORD f, k, l, i;
+    static const unsigned char pen[4] = {12, 13, 14, 15};
+    static const WORD lefts[] = {0, 8, 40, 200};
+    UWORD cnt[16] = {0};
+    for (i = 0; i < 16; i++) rgb[i] = (UWORD)(0x111 * i);
+    for (i = 0; i < 32; i++) stock[i] = 0x7d6;
+    memset(&row, 0xff, sizeof row); cnt[3] = 1;
+    ca_assign(cnt, 0, 16, 2, &row);
+    check(row.first == 0, "first pen: ca_assign starts at pen 0");
+    for (l = 0; l < 4; l++) for (k = 2; k <= 4; k += 2) for (f = 0; f < k; f++) {
+        WORD x = lefts[l] + 4, ok = 1;
+        UWORD t = PCP_WAITH(0x81, x, 1);
+        memset(&row, 0, sizeof row);
+        row.n = (unsigned char)k; row.first = (unsigned char)f;
+        for (i = 0; i < k; i++) row.col[i] = (unsigned char)(1 + i);
+        ca_span(0x81, 1, lefts[l], x, x + 400, k, &hb, &he);
+        n = ca_frag(&row, 0, 0, 44, 8, hb, he, pen, k, rgb, stock, 0, 0, -9, e);
+        check(n > 0 && pcpValid(e, n), "first pen: valid fragment");
+        for (i = 0; i < 8; i++)
+            ok &= landing(e, n, (WORD)(44 + i), (UWORD)(0x180 + 2 * pen[f])) <= t;
+        check(ok, "first pen: the first column's colour lands by the text start for any pen order");
+        for (i = 0; i < k; i++)
+            check(shown(e, n, stock, (UWORD)(0x180 + 2 * pen[i]), 44, (UWORD)(t + k * PCP_MOVE)) == rgb[row.col[i]],
+                  "first pen: every pen holds its colour after the loads");
+    }
+}
+
 int main(void)
 {
     test_state();
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span(); t_firstpen();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

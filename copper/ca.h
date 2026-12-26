@@ -9,8 +9,9 @@
 
 #define CA_MAXK 8   /* the setting "Copper pens" (copper-pens): 2, 4 or 8 */
 
-/* one text row: copper pen pen[i] shows ANSI colour col[i] for i < n; the rest of the k pens show their stock colour */
-struct CaRow { unsigned char n; unsigned char col[CA_MAXK]; };
+/* one text row: copper pen pen[i] shows ANSI colour col[i] for i < n; the rest of the k pens show their stock colour.
+   first: the i whose colour the row's first coloured column shows (ca_frag loads that pen first, ca_assign sets 0) */
+struct CaRow { unsigned char n; unsigned char col[CA_MAXK]; unsigned char first; };
 
 /* rank a row's colours: cnt[c] = the row's weight of colour c (bg cells by area, fg cells by count), exact[c] = 1 when
    the stock pens show c exactly (costs nothing, never gets a copper pen). The k heaviest of the rest, ties to the
@@ -30,6 +31,7 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
    stock colour is 4 MOVEs, and on hires 8 planes a run per held pen spilled into the next line and the loads landed
    20+ columns late (aga256 artefacts 2026-12-06). lace: h > 0 entries on even lines only (piccopper.h: a second wait
    at a passed column runs late on the field's line pair).
+   A row's borrowed pen first (CaRow.first > 0) loads at hb, its other borrowed pens one PCP_MOVE apart after it.
    e holds (r1 - r0 + 1) * rowh * 2 * k entries at most; returns the count, sorted for pcpValid */
 /* wrap: the first screen line on beam line 255 (a line no row reaches: none). A borrowed pen's put-back that
    would end past CA_WRAPH there is left out (ca.c) */

@@ -7,6 +7,7 @@ WORD ca_assign(const UWORD *cnt, const unsigned char *exact, WORD ncol, WORD k, 
     WORD c, i, j;
     if (k > CA_MAXK) k = CA_MAXK;
     out->n = 0;
+    out->first = 0;
     for (c = 0; c < ncol; c++) {
         if (!cnt[c] || (exact && exact[c])) continue;
         /* insertion into the ranked list: strictly heavier goes first, so an equal weight stays behind the lower index */
@@ -35,7 +36,8 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
              WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, WORD wrap, struct PcpEnt *e)
 {
     LONG n = 0;
-    WORD r, y, p, ln, last, nb = 0;
+    WORD r, y, p, f, ln, last, nb = 0;
+    UWORD h;
     unsigned hold;   /* the pens set once per row; lace: a line pair shares its waits, every line as before */
     if (k > CA_MAXK) k = CA_MAXK;
     hold = lace ? 0 : held;
@@ -56,9 +58,18 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
                     CENT(0, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff),
                          (hold >> p & 1) && !last ? PCP_HOLD : 0);
             if (lace && (ln & 1)) continue;
+            /* the pen of the row's first coloured column loads first, the rest one MOVE apart after it (pcpValid: one
+               register per h out of order): at LeftEdge > 0 the border holds one load (ca_span), and a later pen showed
+               its stock colour over the whole first glyph (rig 6 run 3) */
+            f = w->first > 0 && w->first < w->n && w->first < k && !(held >> w->first & 1)
+                && hb + (nb - 1) * PCP_MOVE < he ? w->first : -1;
+            h = hb;
+            if (f >= 0) { CENT(h, (UWORD)(0x180 + 2 * pen[f]), (UWORD)(rgb[w->col[f]] & 0xfff), 0); h += PCP_MOVE; }
             for (p = 0; p < k; p++)
-                if (!(held >> p & 1))
-                    CENT(hb, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+                if (!(held >> p & 1) && p != f) {
+                    CENT(h, (UWORD)(0x180 + 2 * pen[p]), (UWORD)((p < w->n ? rgb[w->col[p]] : stock[pen[p]]) & 0xfff), 0);
+                    if (f >= 0) h += PCP_MOVE;
+                }
             /* beam line 255: the put-backs must end before graphics' wrap WAIT (255, 0xde), or the copper reaches
                that WAIT on line 256 and the list is dead for the rest of the frame (bottom rows lose their colours).
                No put-back there when it would run late: the register goes back at h 0 of the next line.

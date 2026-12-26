@@ -309,7 +309,10 @@ WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12)
     r = &c->row[y];
     for (p = 0; p < a->n; p++)
         if (c->rgb[a->col[p]] != (rgb12[a->col[p]] & 0xfff)) { c->rgb[a->col[p]] = rgb12[a->col[p]] & 0xfff; ch = 1; }
-    if (!ch && r->n == a->n && !memcmp(r->col, a->col, a->n)) return 0;
+    if (!ch && r->n == a->n && !memcmp(r->col, a->col, a->n)) {
+        if (r->first != a->first) { r->first = a->first; c->dirty = 1; }   /* a new copper list, the row's pens unchanged */
+        return 0;
+    }
     *r = *a;
     c->dirty = 1;
     return 1;
