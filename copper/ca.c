@@ -73,6 +73,18 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
 }
 #undef CENT
 
+void ca_span(WORD diw, WORD res, WORD left, WORD x, WORD xe, WORD k, UWORD *hb, UWORD *he)
+{
+    WORD b = (WORD)PCP_WAITH(diw, x, res) - (k - 1) * PCP_MOVE;   /* the last of the k MOVEs lands at beam x or before */
+    /* left 0: what is left of the window is outside the display window, the loads may start there (rig result-4, ibmcon-22:
+       clamped to the window edge, the first pen landed 1 lores pixel into the text on every row) */
+    WORD lw = left > 0 ? ((PCP_BEAMX(diw, left, res) - PCP_LEAD + 3) >> 2) << 1 : 0;
+    WORD e = ((PCP_BEAMX(diw, xe, res) - PCP_LEAD + 3) >> 2) << 1;
+    if (b < lw) b = lw;
+    if (e <= b) e = b + 2;
+    *hb = (UWORD)b; *he = (UWORD)e;
+}
+
 WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned long own, unsigned char *out,
              unsigned *held)
 {

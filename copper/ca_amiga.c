@@ -105,17 +105,14 @@ static void send(ca_win *c)
     struct Window *w = c->w;
     struct ViewPort *vp = &w->WScreen->ViewPort;
     WORD diw, res = pcpRes(vp, &diw), x = w->LeftEdge + c->ox, rows = c->rows > CA_ROWS ? CA_ROWS : c->rows;
-    WORD hb = PCP_WAITH(diw, x, res) - (c->k - 1) * PCP_MOVE;
-    WORD lw = ((PCP_BEAMX(diw, w->LeftEdge, res) - PCP_LEAD + 3) >> 2) << 1;
-    WORD he = ((PCP_BEAMX(diw, x + c->cols * c->cw, res) - PCP_LEAD + 3) >> 2) << 1;
+    UWORD hb, he;
     WORD lace = (WORD)((vp->Modes & LACE) != 0);
     LONG n;
 
     c->dirty = 0;
-    if (hb < lw) hb = lw;
-    if (he <= hb) he = hb + 2;
+    ca_span(diw, res, w->LeftEdge, x, x + c->cols * c->cw, c->k, &hb, &he);
     if ((LONG)rows * c->ch * 2 * c->k > c->ecap) { c->lset = -2; return; }
-    n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, (UWORD)hb, (UWORD)he, c->pen, c->k, c->rgb,
+    n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, hb, he, c->pen, c->k, c->rgb,
                 c->stock, lace, c->held, (WORD)(((255 - GfxBase->ActiView->DyOffset) << lace) - vp->DyOffset), c->e);
     c->nent = (WORD)n;
     c->lset = pcpSet(c->slot, c->e, n);
@@ -169,8 +166,8 @@ static long take_pen(void *u, WORD pen)
     return vr_reserve_rule(own_pen, vr_pen_free, drop_pen, ((struct pick *)u)->cm, (unsigned long)pen, 1);
 }
 
-/* ca_pick's lend: a pen another program holds, unless it is a DrawInfo pen. The copper span starts at hb clamped to
-   the window's left edge, so on its rows it covers our left border and any frame drawn there; the title bar, menus
+/* ca_pick's lend: a pen another program holds, unless it is a DrawInfo pen. The copper span starts left of the text
+   (ca_span), so on its rows it covers our left border and any frame drawn there; the title bar, menus
    and default text use those pens too. Pen 0 is never asked (ca_pick) */
 static long lend_pen(void *u, WORD pen)
 {

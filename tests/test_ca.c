@@ -331,10 +331,32 @@ static void t_retry(void)
     check(n == CA_RETRY + (CA_RETRY - 1), "retry: CA_RETRY in a row, then a give-up that starts the count over");
 }
 
+/* ca_span: the k loads (MOVE i lands at beam 2 * hb + PCP_LEAD + i * 2 * PCP_MOVE lores) end by the text's first
+   pixel; a window left of 0 keeps them off the pixels left of it. Rig result-4 ibmcon-22: a 16-colour hires window
+   at left 0 had its loads clamped to the window edge, the first landed 1 lores pixel into the text (a red sliver) */
+static void t_span(void)
+{
+    static const WORD diws[] = { 0x81, 0x5c }, lefts[] = { 0, 8, 37, 200 }, ks[] = { 1, 2, 4, 8 };
+    WORD d, res, l, k, ox;
+    UWORD hb, he;
+    for (d = 0; d < 2; d++) for (res = 0; res <= 2; res++) for (l = 0; l < 4; l++) for (k = 0; k < 4; k++)
+        for (ox = 2; ox <= 300; ox += 298) {
+            WORD left = lefts[l], x = left + ox, first, last;
+            ca_span(diws[d], res, left, x, x + 80, ks[k], &hb, &he);
+            first = (WORD)(2 * hb + PCP_LEAD); last = (WORD)(first + (ks[k] - 1) * 2 * PCP_MOVE);
+            check(!(hb & 1) && he > hb, "ca_span: hb on the copper grid, he after it");
+            check(2 * he + PCP_LEAD >= PCP_BEAMX(diws[d], x + 80, res), "ca_span: the put-backs start past the text");
+            if (left > 0) check(first >= PCP_BEAMX(diws[d], left, res), "ca_span: no pen changes left of the window");
+            if (left == 0 || ox == 300) check(last <= PCP_BEAMX(diws[d], x, res), "ca_span: every load lands by the text start");
+        }
+    ca_span(0x81, 1, 0, 4, 644, 1, &hb, &he);   /* the rig window: hires, left 0, a 4-pixel border */
+    check(2 * hb + PCP_LEAD <= PCP_BEAMX(0x81, 4, 1), "ca_span: left 0 hires window, the load lands by the text start");
+}
+
 int main(void)
 {
     test_state();
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

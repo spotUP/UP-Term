@@ -36,6 +36,12 @@ void ca_shift(struct CaRow *rows, WORD nrows, WORD n);
 #define CA_WRAPH 0xdc
 LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, UWORD hb, UWORD he, const unsigned char *pen,
              WORD k, const UWORD *rgb, const UWORD *stock, WORD lace, unsigned held, WORD wrap, struct PcpEnt *e);
+/* a row's two copper h (colour clocks, on the copper grid) for text from screen column x to xe (exclusive) in a
+   window whose left edge is screen column left (diw, res: pcpRes): *hb where the k loads start, *he where borrowed
+   pens go back (past the text). The k MOVEs end by the text's first pixel. They start left of the window only when
+   left is 0 (nothing of the screen shows there); further right they never change pens left of the window, and a
+   left border narrower than the loads makes them land late (the first text pixels show the pen's previous colour) */
+void ca_span(WORD diw, WORD res, WORD left, WORD x, WORD xe, WORD k, UWORD *hb, UWORD *he);
 /* the window's copper pens (owner 2026-12-06): any free pens, not only a top run. take(u, pen) obtains pen for this
    window alone and answers it, or -1 when another program holds it or the screen's reserve keeps it (pen_rule.h
    vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;
