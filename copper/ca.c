@@ -79,8 +79,12 @@ void ca_span(WORD diw, WORD res, WORD left, WORD x, WORD xe, WORD k, UWORD *hb, 
     /* left 0: what is left of the window is outside the display window, the loads may start there (rig result-4, ibmcon-22:
        clamped to the window edge, the first pen landed 1 lores pixel into the text on every row) */
     WORD lw = left > 0 ? ((PCP_BEAMX(diw, left, res) - PCP_LEAD + 3) >> 2) << 1 : 0;
-    WORD e = ((PCP_BEAMX(diw, xe, res) - PCP_LEAD + 3) >> 2) << 1;
-    if (b < lw) b = lw;
+    WORD t = (WORD)PCP_WAITH(diw, x, res), e = ((PCP_BEAMX(diw, xe, res) - PCP_LEAD + 3) >> 2) << 1;
+    /* left > 0: no grid point inside a border under 3 lores pixels (hires 4-pixel border = 2) when the edge's grid point
+       is past the text's (lw > t): the first load then takes the text's own grid point, at most 3 - border lores pixels
+       left of the window, in a borrowed pen only, never later than the text (rig result-5 run 3: LeftEdge 40, 1 hires px
+       sliver at the first text column) */
+    if (b < lw) b = lw < t ? lw : t;
     if (e <= b) e = b + 2;
     *hb = (UWORD)b; *he = (UWORD)e;
 }

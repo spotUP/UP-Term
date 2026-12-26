@@ -336,21 +336,28 @@ static void t_retry(void)
    at left 0 had its loads clamped to the window edge, the first landed 1 lores pixel into the text (a red sliver) */
 static void t_span(void)
 {
-    static const WORD diws[] = { 0x81, 0x5c }, lefts[] = { 0, 8, 37, 200 }, ks[] = { 1, 2, 4, 8 };
-    WORD d, res, l, k, ox;
+    static const WORD diws[] = { 0x81, 0x5c }, lefts[] = { 0, 8, 37, 40, 200 }, ks[] = { 1, 2, 4, 8 }, oxs[] = { 2, 4, 6, 300 };
+    WORD d, res, l, k, o;
     UWORD hb, he;
-    for (d = 0; d < 2; d++) for (res = 0; res <= 2; res++) for (l = 0; l < 4; l++) for (k = 0; k < 4; k++)
-        for (ox = 2; ox <= 300; ox += 298) {
-            WORD left = lefts[l], x = left + ox, first, last;
+    for (d = 0; d < 2; d++) for (res = 0; res <= 2; res++) for (l = 0; l < 5; l++) for (k = 0; k < 4; k++)
+        for (o = 0; o < 4; o++) {
+            WORD left = lefts[l], ox = oxs[o], x = left + ox, first, last, tx = PCP_BEAMX(diws[d], x, res);
+            WORD edge = PCP_BEAMX(diws[d], left, res);
             ca_span(diws[d], res, left, x, x + 80, ks[k], &hb, &he);
             first = (WORD)(2 * hb + PCP_LEAD); last = (WORD)(first + (ks[k] - 1) * 2 * PCP_MOVE);
             check(!(hb & 1) && he > hb, "ca_span: hb on the copper grid, he after it");
             check(2 * he + PCP_LEAD >= PCP_BEAMX(diws[d], x + 80, res), "ca_span: the put-backs start past the text");
-            if (left > 0) check(first >= PCP_BEAMX(diws[d], left, res), "ca_span: no pen changes left of the window");
-            if (left == 0 || ox == 300) check(last <= PCP_BEAMX(diws[d], x, res), "ca_span: every load lands by the text start");
+            check(first <= tx, "ca_span: the first load lands by the text's first column");
+            /* left of the window only when the border holds no grid point, and then by under one grid step */
+            if (left > 0) check(first >= edge || (first == 2 * PCP_WAITH(diws[d], x, res) + PCP_LEAD && edge - first < 4 - (tx - edge)),
+                                "ca_span: no pen changes left of the window beyond the copper grid");
+            if (left > 0 && tx - edge >= 3) check(first >= edge, "ca_span: a 3-lores border keeps every load inside the window");
+            if (left == 0 || ox == 300) check(last <= tx, "ca_span: every load lands by the text start");
         }
     ca_span(0x81, 1, 0, 4, 644, 1, &hb, &he);   /* the rig window: hires, left 0, a 4-pixel border */
     check(2 * hb + PCP_LEAD <= PCP_BEAMX(0x81, 4, 1), "ca_span: left 0 hires window, the load lands by the text start");
+    ca_span(0x81, 1, 40, 44, 604, 1, &hb, &he);   /* rig 6 run 3: hires, LeftEdge 40, a 4-pixel border */
+    check(2 * hb + PCP_LEAD <= PCP_BEAMX(0x81, 44, 1), "ca_span: LeftEdge 40 hires window, the load lands by the text start");
 }
 
 int main(void)
