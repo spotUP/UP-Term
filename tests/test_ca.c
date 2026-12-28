@@ -71,13 +71,13 @@ static void t_frag(void)
         check(e[0].h == 0 && e[0].line == 44 && e[0].reg == 0x190 && e[0].val == rgb[11], "ca_frag: first pen, heaviest colour");
         check(e[2 * 8 * k + 0].val == 0x0f0, "ca_frag: an unassigned row puts the stock colour back");
         n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, pen, k, rgb, stock, 0, 0, -9, e);
-        check(n == 4 * 8 * 2 * k && pcpValid(e, n), "ca_frag: window, load at hb and PCP_REST at he on every line, valid");
+        check(n == 4 * 8 * 2 * k + 1 && pcpValid(e, n), "ca_frag: window, load at hb and PCP_REST at he on every line, one put-back before them, valid");
         n = ca_frag(rows, 0, 3, 45, 7, 0x40, 0xc0, pen, k, rgb, stock, 1, 0, -9, e);
         check(n > 0 && pcpValid(e, n), "ca_frag: lace, valid");
         for (i = 0; i < n; i++) check(!(e[i].line & 1), "ca_frag: lace keeps h > 0 entries on even lines");
     }
     n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 0, -9, e);
-    check(n > 0 && pcpValid(e, n) && e[0].reg == 0x186 && e[1].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
+    check(n > 0 && pcpValid(e, n) && e[0].lo == PCP_REST && e[1].reg == 0x186 && e[2].reg == 0x19a, "ca_frag: pens 3 and 13, valid");
     /* aga256 artefacts: held pens loaded at hb with a put-back on every line overran the line's copper time on hires
        8 planes and the loads landed 20+ columns late (first cells and a stripe in stock colours) */
     n = ca_frag(rows, 0, 3, 44, 8, 0x40, 0xc0, gap, 2, rgb, stock, 0, 3, -9, e);
@@ -385,12 +385,12 @@ static void t_firstpen(void)
     for (i = 0; i < 32; i++) stock[i] = 0x7d6;
     memset(&row, 0xff, sizeof row); cnt[3] = 1;
     ca_assign(cnt, 0, 16, 2, &row);
-    check(row.first == 0, "first pen: ca_assign starts at pen 0");
+    check(row.load[0] == 0 && row.load[CA_MAXK - 1] == 0, "first pen: ca_assign starts at pen 0");
     for (l = 0; l < 4; l++) for (k = 2; k <= 4; k += 2) for (f = 0; f < k; f++) {
         WORD x = lefts[l] + 4, ok = 1;
         UWORD t = PCP_WAITH(0x81, x, 1);
         memset(&row, 0, sizeof row);
-        row.n = (unsigned char)k; row.first = (unsigned char)f;
+        row.n = (unsigned char)k; row.load[0] = (unsigned char)f;
         for (i = 0; i < k; i++) row.col[i] = (unsigned char)(1 + i);
         ca_span(0x81, 1, lefts[l], x, x + 400, k, &hb, &he);
         n = ca_frag(&row, 0, 0, 44, 8, hb, he, pen, k, rgb, stock, 0, 0, -9, e);
@@ -404,10 +404,70 @@ static void t_firstpen(void)
     }
 }
 
+/* the beam position (lores pixels, as PCP_BEAMX) from which register reg shows val on line, on the list pcpMerge and
+   pcpIns make of f: PCP_MARK, the LOCT MOVEs and put-backs that run on into the next line (227 colour clocks) count */
+static WORD lands(const struct PcpEnt *f, LONG fn, const UWORD *stock, const UWORD *slo, WORD line, UWORD reg, UWORD val)
+{
+    struct PcpFrag fr; struct PcpCop c[7]; LONG i, m; WORD j, n, l = -1, pos = 0; UWORD at = 0;
+    fr.e = (struct PcpEnt *)f; fr.n = fn; fr.cls = PCP_CLS_CONSOLE;
+    m = pcpMerge(&fr, 1, stock, slo, 1, mo, (LONG)(sizeof mo / sizeof *mo), 0, -9);
+    for (i = 0; i < m; i++) {
+        n = pcpIns(mo, i, 0, 0, 1, 0, &at, c);
+        for (j = 0; j < n; j++) {
+            if (!c[j].op) {
+                if ((WORD)c[j].a != l) { pos = (WORD)c[j].a == l + 1 ? pos - 227 : 0; l = (WORD)c[j].a; }
+                if (pos < (WORD)c[j].v) pos = (WORD)c[j].v;
+                continue;
+            }
+            if (l == line && c[j].a == reg && c[j].v == val) return (WORD)(2 * pos + PCP_LEAD);
+            pos += PCP_MOVE;
+        }
+    }
+    return 0x7fff;
+}
+
+/* rig 6 run 7: the header's first line in the pen's stock colour (LeftEdge 8, 40, 200: PCP_MARK ran before the list's
+   first load), and column 3 of a row of three colours one pixel late (LeftEdge 40: its pen loaded third) */
+static void t_firstline(void)
+{
+    static const unsigned char pen[4] = {4, 5, 6, 7};
+    static const WORD lefts[] = {0, 8, 40, 200}, col[3] = {15, 3, 0};   /* the column that first shows rows[1].col[i] */
+    static const struct CaRow rows[2] = { {1, {7}, {0}}, {3, {2, 1, 7}, {2, 1, 0}} };   /* the header; page 1 row 1 */
+    UWORD rgb[16], stock[32], slo[32], hb, he; LONG n; WORD i, l, y, x, ok;
+    for (i = 0; i < 16; i++) rgb[i] = (UWORD)(0x111 * i);
+    for (i = 0; i < 32; i++) { stock[i] = 0x7d6; slo[i] = PCP_LO | 0xca7; }
+    for (l = 0; l < 4; l++) {
+        x = lefts[l] + 4;
+        ca_span(0x81, 1, lefts[l], x, 636, 4, &hb, &he);
+        n = ca_frag(rows, 0, 1, 25, 8, hb, he, pen, 4, rgb, stock, 0, 0, -9, e);
+        check(n > 0 && pcpValid(e, n), "first line: valid fragment");
+        for (ok = 1, y = 0; y < 8; y++)
+            ok &= lands(e, n, stock, slo, (WORD)(25 + y), 0x188, rgb[7]) <= PCP_BEAMX(0x81, x, 1);
+        check(ok, "first line: the list's first row has its colour by the text start on every line");
+        for (ok = 1, y = 0; y < 8; y++) for (i = 0; i < 3; i++)
+            ok &= lands(e, n, stock, slo, (WORD)(33 + y), (UWORD)(0x180 + 2 * pen[i]), rgb[rows[1].col[i]])
+                  <= PCP_BEAMX(0x81, x + 8 * col[i], 1);
+        check(ok, "first line: three colours land by the columns that first show them");
+    }
+}
+
+/* load bytes a torn row may hold (every value, twice the same) still load each pen once */
+static void t_loadorder(void)
+{
+    static const unsigned char pen[4] = {4, 5, 6, 7};
+    struct CaRow r = {4, {1, 2, 3, 4}, {3, 3, 200, 1}}; UWORD rgb[16] = {0}, stock[32] = {0}; LONG n; WORD i, m = 0;
+    n = ca_frag(&r, 0, 0, 44, 1, 0x40, 0xc0, pen, 4, rgb, stock, 0, 0, -9, e);
+    check(n == 9 && pcpValid(e, n) && e[1].reg == 0x18e && e[2].reg == 0x18a, "load order: named pens first");
+    for (i = 1; i < 5; i++) m |= 1 << ((e[i].reg - 0x188) >> 1);
+    check(m == 15, "load order: every pen loads once");
+    n = ca_frag(&r, 0, 0, 44, 1, 0x40, 0x44, pen, 4, rgb, stock, 0, 0, -9, e);
+    check(n == 9 && pcpValid(e, n) && e[1].reg == 0x188, "load order: no room before the put-backs, one run");
+}
+
 int main(void)
 {
     test_state();
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span(); t_firstpen();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span(); t_firstpen(); t_firstline(); t_loadorder();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

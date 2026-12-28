@@ -46,7 +46,7 @@ struct ca_win {
     volatile UBYTE dirty, on, flip, dead, gone;
     WORD busy, lopen, lset, nent; /* ca_state: the last look's CA_B_ bits, pcpOpen and pcpSet answers, entries sent */
     WORD tries;                  /* ca_retry: YIELD/NOMEM resends in a row */
-    struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k entries */
+    struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k + 1 entries */
     LONG ecap;
     UWORD stock[256];            /* the screen's stock colours, 12 bits */
     UWORD rgb[256];              /* each colour index's 12-bit RGB as the renderer last gave it */
@@ -111,7 +111,7 @@ static void send(ca_win *c)
 
     c->dirty = 0;
     ca_span(diw, res, w->LeftEdge, x, x + c->cols * c->cw, c->k, &hb, &he);
-    if ((LONG)rows * c->ch * 2 * c->k > c->ecap) { c->lset = -2; return; }
+    if ((LONG)rows * c->ch * 2 * c->k + 1 > c->ecap) { c->lset = -2; return; }
     n = ca_frag(c->row, 0, rows - 1, w->TopEdge + c->oy, c->ch, hb, he, c->pen, c->k, c->rgb,
                 c->stock, lace, c->held, (WORD)(((255 - GfxBase->ActiView->DyOffset) << lace) - vp->DyOffset), c->e);
     c->nent = (WORD)n;
@@ -233,7 +233,7 @@ static ca_win *open_win(struct Window *w, WORD k, ULONG own, int mine, WORD *why
     }
     if (k < 1) { FreeMem(c, sizeof(*c)); *why = CA_NOPENS; return NULL; }
     c->w = w; c->k = k; c->slot = -1; c->cm = vp->ColorMap;
-    c->ecap = (LONG)CA_ROWS * 16 * 2 * k;   /* rows of up to 16 lines; taller fonts get stock pens (send) */
+    c->ecap = (LONG)CA_ROWS * 16 * 2 * k + 1;   /* rows of up to 16 lines; taller fonts get stock pens (send) */
     c->e = (struct PcpEnt *)AllocMem(c->ecap * sizeof(struct PcpEnt), MEMF_PUBLIC);
     if (!c->e) { pens_free(c); FreeMem(c, sizeof(*c)); *why = CA_NOMEM; return NULL; }
     ca_recolour(c);
@@ -310,7 +310,7 @@ WORD ca_row(ca_win *c, WORD y, const struct CaRow *a, const UWORD *rgb12)
     for (p = 0; p < a->n; p++)
         if (c->rgb[a->col[p]] != (rgb12[a->col[p]] & 0xfff)) { c->rgb[a->col[p]] = rgb12[a->col[p]] & 0xfff; ch = 1; }
     if (!ch && r->n == a->n && !memcmp(r->col, a->col, a->n)) {
-        if (r->first != a->first) { r->first = a->first; c->dirty = 1; }   /* a new copper list, the row's pens unchanged */
+        if (memcmp(r->load, a->load, sizeof r->load)) { memcpy(r->load, a->load, sizeof r->load); c->dirty = 1; }   /* a new copper list, the row's pens unchanged */
         return 0;
     }
     *r = *a;
