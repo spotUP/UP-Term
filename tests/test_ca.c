@@ -360,6 +360,45 @@ static void t_span(void)
     check(2 * hb + PCP_LEAD <= PCP_BEAMX(0x81, 44, 1), "ca_span: LeftEdge 40 hires window, the load lands by the text start");
 }
 
+/* rig result-8 B4: a hires window with a 4-pixel border at LeftEdge 8, 40, 200 coloured up to 3 pixels of its left
+   neighbour. leaks: how many hires pixels left of the window the first load lands */
+static WORD leaks(WORD diw, WORD left, WORD ox, WORD k)
+{
+    UWORD hb, he; WORD x;
+    ca_span(diw, 1, left, left + ox, left + ox + 80, k, &hb, &he);
+    x = (WORD)((2 * hb + PCP_LEAD - diw) * 2);
+    return left > 0 && x < left ? left - x : 0;
+}
+
+static void t_nudge(void)
+{
+    static const WORD px[8] = {2, 3, 0, 0, 0, 0, 0, 1}, dx[8] = {2, 1, 0, 0, 0, 0, 0, -1};
+    WORD l, d, k, from, m, i, at, n;
+    for (l = 40; l < 48; l++) {
+        from = 0;
+        check(leaks(0x81, l, 4, 4) == px[l - 40], "nudge: the pixels coloured left of the window by LeftEdge");
+        check(ca_nudge(0x81, 1, l, 4, 400, 640, 4, &from) == dx[l - 40], "nudge: to the nearest LeftEdge that colours none");
+    }
+    for (d = 0x2c; d < 0xa0; d++) for (k = 1; k <= 8; k++) for (l = 0; l <= 240; l++) {
+        from = 0; m = ca_nudge(d, 1, l, 4, 400, 640, k, &from);
+        check(m >= -2 && m <= 2 && !leaks(d, l + m, 4, k), "nudge: 2 pixels at most, none coloured there, any DIWSTRT");
+        check(!m == !leaks(d, l, 4, k), "nudge: a good window stays, a bad one moves");
+        check(l + m >= 0 && l + m + 400 <= 640, "nudge: the window stays on the screen");
+        from = 0; check(ca_nudge(d, 1, l + m, 4, 400, 640, k, &from) == 0, "nudge: a saved place does not creep at the next start");
+    }
+    from = 0; check(ca_nudge(0x81, 1, 40, 4, 600, 640, 4, &from) == -2, "nudge: at the right screen edge it goes left");
+    from = 0; check(ca_nudge(0x81, 1, 1, 4, 639, 640, 4, &from) == -1, "nudge: LeftEdge 1 at the right screen edge goes to 0");
+    from = 0; check(ca_nudge(0x81, 1, 0, 4, 640, 640, 4, &from) == 0, "nudge: a full width window stays");
+    from = 0; check(ca_nudge(0x81, 1, -8, 4, 400, 640, 4, &from) == 0, "nudge: a window left of the screen stays");
+    for (l = 0; l < 8; l++) { from = 0; check(ca_nudge(0x81, 0, 40 + l, 4, 200, 320, 4, &from) == 0, "nudge: low resolution stays"); }
+    /* the move is late (a held drag): asked once, the window is seen at the old place many times */
+    for (from = 0, n = i = 0, at = 40; i < 20; i++) n += ca_nudge(0x81, 1, at, 4, 400, 640, 4, &from) != 0;
+    check(n == 1, "nudge: asked once while the window has not moved");
+    check(ca_nudge(0x81, 1, 42, 4, 400, 640, 4, &from) == 0, "nudge: the asked place is good");
+    check(ca_nudge(0x81, 1, 40, 4, 400, 640, 4, &from) == 2, "nudge: dragged back to the bad place later, moved again");
+    check(ca_nudge(0x81, 1, 57, 4, 400, 640, 4, &from) == 1, "nudge: dragged to another bad place before it settled");
+}
+
 /* rig 6 run 3 (LeftEdge 40): a row whose first column's colour sat on pen[1] showed that pen's stock colour over the
    whole first glyph; pen[1] loaded one MOVE after pen[0] and the border holds only one load */
 /* the h by which register reg's load (not a put-back) on line lands: its h plus one MOVE per entry before it at the
@@ -467,7 +506,7 @@ static void t_loadorder(void)
 int main(void)
 {
     test_state();
-    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span(); t_firstpen(); t_firstline(); t_loadorder();
+    t_assign(); t_shift(); t_frag(); t_pick(); t_deep(); t_nearest(); t_exact(); t_order(); t_wrap(); t_retry(); t_span(); t_nudge(); t_firstpen(); t_firstline(); t_loadorder();
     printf(fails ? "[ERROR] test_ca: %d failed\n" : "[OK] test_ca%.0d\n", fails);
     return fails != 0;
 }

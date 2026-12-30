@@ -23,6 +23,10 @@ ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why);
 /* ca_open on a screen the caller opened and whose pens are all its own: k up to every pen but 0, no pen obtained,
    and DrawInfo's and the frame's pens too, so nothing but the text may be drawn on the grid's scan lines */
 ca_win *ca_open_own(struct Window *w, WORD k, ULONG own, WORD *why);
+/* the worker may move this window 1 or 2 pixels sideways (hires, once it has stood still and before the colours come
+   back) where no copper position lies inside its left border (ca_nudge). Off unless asked; never a backdrop or
+   borderless window. After ca_open */
+void ca_may_move(ca_win *c);
 /* read the screen's palette again; returns 1 when a stock colour changed */
 WORD ca_recolour(ca_win *c);
 /* the text grid: first cell at (ox, oy) in the window, cells cw x ch, cols x rows. Rows past the old count start

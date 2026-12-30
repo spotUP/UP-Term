@@ -46,6 +46,12 @@ LONG ca_frag(const struct CaRow *rows, WORD r0, WORD r1, WORD line0, WORD rowh, 
    left is 0 (nothing of the screen shows there); further right they never change pens left of the window, and a
    left border narrower than the loads makes them land late (the first text pixels show the pen's previous colour) */
 void ca_span(WORD diw, WORD res, WORD left, WORD x, WORD xe, WORD k, UWORD *hb, UWORD *he);
+/* how far to move a hires window (its left edge at screen column left, width wide, its text ox further right, on a
+   screen sw wide) so that ca_span's first load lands inside it: the nearest place 1 or 2 pixels away, right before
+   left, on the screen; 0: it is good, or none is near. Asked each time the window has been quiet: *from (0 at first)
+   is the bad place a move was last asked from, not asked again before the window has settled at a good one, so a move
+   Intuition has not made yet, or that something undid at once, is not repeated */
+WORD ca_nudge(WORD diw, WORD res, WORD left, WORD ox, WORD width, WORD sw, WORD k, WORD *from);
 /* the window's copper pens (owner 2026-12-06): any free pens, not only a top run. take(u, pen) obtains pen for this
    window alone and answers it, or -1 when another program holds it or the screen's reserve keeps it (pen_rule.h
    vr_reserve_rule on 16 colours or fewer). Pens n-1 down to 1 (pen 0 is every window's background), top first;

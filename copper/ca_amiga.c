@@ -45,6 +45,8 @@ struct ca_win {
     struct ColorMap *cm;         /* the map pen[0..k-1] were obtained from (ObtainPen, exclusive) */
     volatile UBYTE dirty, on, flip, dead, gone;
     WORD busy, lopen, lset, nent; /* ca_state: the last look's CA_B_ bits, pcpOpen and pcpSet answers, entries sent */
+    UBYTE may_move;              /* ca_may_move */
+    WORD from;                   /* ca_nudge: the bad LeftEdge a move was last asked from */
     WORD tries;                  /* ca_retry: YIELD/NOMEM resends in a row */
     struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k + 1 entries */
     LONG ecap;
@@ -93,6 +95,12 @@ static void look(ca_win *c)
 
     if (busy) { off(c); return; }
     if (c->on || ++c->quiet < CA_QUIET || c->rows <= 0) return;
+    if (c->may_move && !(w->Flags & (WFLG_BACKDROP | WFLG_BORDERLESS)) && c->held != (1 << c->k) - 1) {
+        WORD diw, res = pcpRes(&s->ViewPort, &diw);
+        WORD dx = ca_nudge(diw, res, c->lx, c->ox, w->Width, s->Width, c->k, &c->from);
+        /* relative: Intuition may make the move late, after another drag, and must not pull the window back */
+        if (dx) { MoveWindow(w, dx, 0); c->quiet = 0; return; }
+    }
     c->slot = c->lopen = pcpOpen(&s->ViewPort);
     if (c->slot < 0) { c->quiet = 0; return; }   /* registry full or another program's list: tried again later */
     pcpClass(c->slot, PCP_CLS_CONSOLE);   /* the picture wins inside its rectangle, console rows elsewhere */
@@ -254,6 +262,8 @@ static ca_win *open_win(struct Window *w, WORD k, ULONG own, int mine, WORD *why
 
 ca_win *ca_open(struct Window *w, WORD k, ULONG own, WORD *why) { return open_win(w, k, own, 0, why); }
 ca_win *ca_open_own(struct Window *w, WORD k, ULONG own, WORD *why) { return open_win(w, k, own, 1, why); }
+
+void ca_may_move(ca_win *c) { c->may_move = 1; }
 
 WORD ca_recolour(ca_win *c)
 {

@@ -120,6 +120,27 @@ void ca_span(WORD diw, WORD res, WORD left, WORD x, WORD xe, WORD k, UWORD *hb, 
     *hb = (UWORD)b; *he = (UWORD)e;
 }
 
+/* does ca_span's first load land on screen pixels left of a hires window at left? */
+static int outside(WORD diw, WORD left, WORD ox, WORD k)
+{
+    UWORD hb, he;
+    if (left <= 0) return 0;
+    ca_span(diw, 1, left, (WORD)(left + ox), (WORD)(left + ox + 1), k, &hb, &he);
+    return 2 * (2 * (WORD)hb + PCP_LEAD - diw) < left;
+}
+
+WORD ca_nudge(WORD diw, WORD res, WORD left, WORD ox, WORD width, WORD sw, WORD k, WORD *from)
+{
+    WORD d;
+    if (res != 1 || !outside(diw, left, ox, k)) { *from = 0; return 0; }
+    if (*from == left) return 0;
+    for (d = 1; d <= 2; d++) {
+        if (left + d + width <= sw && !outside(diw, (WORD)(left + d), ox, k)) { *from = left; return d; }
+        if (left >= d && !outside(diw, (WORD)(left - d), ox, k)) { *from = left; return (WORD)-d; }
+    }
+    return 0;
+}
+
 WORD ca_pick(ca_take_fn take, ca_take_fn lend, void *u, WORD n, WORD k, unsigned long own, unsigned char *out,
              unsigned *held)
 {
