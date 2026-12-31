@@ -407,6 +407,9 @@ static void t_nudge(void)
     check(at >= 93 && at <= 97 && !leaks(0x81, at, 4, 4), "nudge: dropped at 144 then 95 with the step late, 2 pixels from 95 at most");
     /* the same for every pair of drops, with up to three late steps in a row, at the left, middle and right */
     for (l = 1; l < 24; l++) for (d = 1; d <= 280; d++) for (n = 1; n <= 3; n++) {
+        /* the user cannot drop it past the right edge: a last drop at 281 (24 red cases) is no place of a 360 wide
+           window, and 278 was the only good one ca_nudge could answer, 3 pixels from it */
+        if (d + n - 1 + 360 > 640) continue;
         from = none; at = l;
         for (i = 0; i < n; i++) { at = (WORD)(d + i + ca_nudge(0x81, 1, at, 4, 360, 640, 4, &from)); ca_nudge_seen(&from, at); }
         if (at < 0 || at + 360 > 640) continue;   /* Intuition does not make such a move */
