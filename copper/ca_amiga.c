@@ -81,7 +81,7 @@ static void look(ca_win *c)
     struct Layer *l;
     WORD x0 = w->LeftEdge + c->ox, y0 = w->TopEdge + c->oy;
     WORD x1 = x0 + c->cols * c->cw - 1, y1 = y0 + c->rows * c->ch - 1;
-    WORD busy, cover = 0, lost = c->slot >= 0 && pcpLost();
+    WORD busy, cover = 0, lost = c->slot >= 0 && pcpLost(c->slot);
     ULONG lk = LockIBase(0);
 
     for (l = w->WLayer->front; l && !cover; l = l->front)
