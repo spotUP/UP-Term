@@ -130,9 +130,22 @@ static void __saveds worker_main(void)
     for (;;) {
         ca_win *c, **pp;
         ObtainSemaphore(&lock);
-        if (!wins) { worker = NULL; ReleaseSemaphore(&lock); return; }
         for (pp = &wins; (c = *pp) != NULL;) {
-            if (c->dead) { off(c); *pp = c->next; c->gone = 1; continue; }
+            if (c->dead) {
+                off(c);
+                *pp = c->next;
+                if (!wins) {
+                    /* `gone` lets the program quit and be unloaded, and this code with it: no Permit, so nothing
+                       else runs until DOS has ended this process */
+                    Forbid();
+                    worker = NULL;
+                    c->gone = 1;
+                    ReleaseSemaphore(&lock);
+                    return;
+                }
+                c->gone = 1;
+                continue;
+            }
             if (pass % CA_LOOK == 0) look(c);
             if (c->on && c->dirty) send(c);
             pp = &c->next;
