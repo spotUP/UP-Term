@@ -5,7 +5,8 @@
    The registry layout below is frozen at PCP_VERSION 7: another program carries its own copy of this code. A
    registry of another version (version 1 had no h, no lo; version 2 no per-slot SPRES; version 3 no PCP_REST;
    version 4 no src; version 5 no priority class; version 6 no PCP_HOLD, no overlay band, and freed a list another
-   program could still put back) is left alone: pcpOpen refuses it. */
+   program could still put back) is left alone: pcpOpen refuses it. Each ViewPort with a client has a registry of its
+   own, all under the same port name; a program with an older copy sees the first one only (piccopper.c, next). */
 #ifndef PICCOPPER_H
 #define PICCOPPER_H
 
@@ -18,7 +19,8 @@
 #define PCP_VERSION 7
 #define PCP_SLOTS 4
 #define PCP_PORT "UCopShare"
-#define PCP_MARK 0x5543   /* MOVE to 0x1fe (no-op register) before the first entry: finds the list in the hardware one */
+#define PCP_MARK 0x5543   /* MOVE to 0x1fe (no-op register) before the first entry: finds the list in the hardware one. The
+                             registry's number (0-255) is added, so two screens' lists differ */
 #define PCP_LO 0x8000     /* in PcpEnt.lo: lo & 0xfff holds the low 4 bits per gun (AGA 24-bit) */
 #define PCP_REST 0x4000   /* PcpEnt.lo exactly this, h > 0: put back what the line has at h 0 (val ignored) */
 /* in PcpEnt.lo, alone or with PCP_LO | 12 bits (version 7): the colour stays on the lines after, with no base at h 0
@@ -179,7 +181,8 @@ struct UCopShare {
    resolution of vp (0 lores, 1 hires, 2 super hires) for PCP_BEAMX: one source for the snap and the strips */
 WORD pcpRes(struct ViewPort *vp, WORD *diw);
 /* the Amiga part. Call on a stack of 16384 bytes or more (RethinkDisplay, plan 5.5). */
-/* a slot on vp: the registry is found or made; -1 when full, out of memory, another ViewPort or another version */
+/* a slot on vp, for the calls below (any number from 0, not an index): vp's registry is found or made; -1 when it is
+   full, out of memory, or a registry of another version is there. A client on several screens opens one on each */
 WORD pcpOpen(struct ViewPort *vp);
 /* slot's fragment becomes e[0..n-1] (copied). Then the merge: PCP_SAME nothing stored, PCP_LIGHT values written in
    place (user list and hardware lists), PCP_HEAVY a new list and one RethinkDisplay, PCP_NOMEM not installed
@@ -187,8 +190,8 @@ WORD pcpOpen(struct ViewPort *vp);
    UCopIns on the ViewPort: we yield, never overwrite it; the fragment is kept and a NULL UCopIns, another program's
    list removed, is taken back by the next pcpSet: a wait, not a refusal) */
 WORD pcpSet(WORD slot, const struct PcpEnt *e, LONG n);
-/* 1 when the merged list is no longer on the ViewPort (another program put its own there, or removed ours) */
-WORD pcpLost(void);
+/* 1 when the merged list of slot's screen is no longer on the ViewPort (another program put its own there, or removed ours) */
+WORD pcpLost(WORD slot);
 /* 1 when a Super Type picture shows on vp: a slot of the registry there, owned by the process PCP_PICTURE, has
    entries. Happy Cursor drops its rainbow while it does (owner 2026-12-06: rainbow over a picture is post-1.0) */
 WORD pcpPicture(struct ViewPort *vp);

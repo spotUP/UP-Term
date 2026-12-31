@@ -495,7 +495,7 @@ WORD pcpMarked(const void *ins, LONG n)
 {
     const struct CopIns *ci = ins;
     return ci && n > 1 && (ci[1].OpCode & 3) == COPPER_MOVE && (ci[1].DESTADDR & 0x1fe) == 0x1fe
-        && (UWORD)ci[1].DESTDATA == PCP_MARK;
+        && (UWORD)(ci[1].DESTDATA - PCP_MARK) < 256;   /* PCP_MARK + the registry's number */
 }
 
 WORD pcpKept(const void *ins, LONG n)
@@ -559,11 +559,34 @@ static LONG copFill(struct CopIns *d, const struct CopIns *wt, WORD wv, WORD wh,
 #endif
 
 #ifndef PCP_HOST
-static struct UCopShare *share(void)
+/* one registry per ViewPort, all under the one port name. A program with the older code knows the first one only and
+   makes one only when there is none, so no ViewPort ever gets two; a new one goes behind the others (AddPort keeps
+   the order of equal priorities), so the one an older program joined stays the first until that program leaves.
+   A registry's number (mp_SigBit, unused with PA_IGNORE, 0 in one an older program made) is in its clients' slot
+   numbers and in its list's mark. 0 only for one made when there is no other: older code marks and looks for 0. */
+#define ID(s) ((s)->mp.mp_SigBit)
+
+static struct UCopShare *next(struct UCopShare *s)   /* the registry after s, NULL: the first. Under Forbid */
+{
+    return (struct UCopShare *)(s ? (struct MsgPort *)FindName((struct List *)s, PCP_PORT) : FindPort(PCP_PORT));
+}
+
+static struct UCopShare *numbered(WORD id)   /* under Forbid */
 {
     struct UCopShare *s;
-    Forbid(); s = (struct UCopShare *)FindPort(PCP_PORT); Permit();
-    return s && s->version == PCP_VERSION ? s : NULL;   /* another version's layout is never read past version */
+    for (s = next(NULL); s && (s->version != PCP_VERSION || ID(s) != id); s = next(s)) ;   /* another version's layout is never read past version */
+    return s;
+}
+
+static struct UCopShare *share(WORD *k)   /* the registry of pcpOpen's slot *k, and *k its place there; NULL: not a client's */
+{
+    struct UCopShare *s;
+    if (*k < 0) return NULL;
+    Forbid();
+    s = numbered(*k / PCP_SLOTS); *k %= PCP_SLOTS;
+    if (s && !s->slot[*k].owner) s = NULL;
+    Permit();
+    return s;
 }
 
 static void freeList(struct UCopList *u)
@@ -674,7 +697,7 @@ static struct UCopList *build(struct UCopShare *s, const struct PcpEnt *t, LONG 
         wv = c[0].a; wh = c[0].v;
         if (bs && y0 <= t->line) { wv = y0; wh = 0; on = 1; at -= PCP_MOVE; }   /* the band starts before entry 0 */
         CWAIT(u, wv, wh);
-        MV(0x1fe, PCP_MARK);
+        MV(0x1fe, PCP_MARK + ID(s));
         if (on) {
             BANDON;
             if (t->line > y1) { CWAIT(u, y1 + 1, 0); MV(0x100, b0); bs = NULL; }   /* and ends before it */
@@ -707,19 +730,21 @@ static struct UCopList *build(struct UCopShare *s, const struct PcpEnt *t, LONG 
     return u;
 }
 
-/* the hardware list words from the mark on, NULL when the mark is not there */
-static UWORD *mark(struct cprlist *h, WORD *n)
+/* the hardware list words from mark m on, NULL when it is not there (another screen's list has another mark) */
+static UWORD *mark(struct cprlist *h, UWORD m, WORD *n)
 {
     UWORD *w;
     WORD i;
     if (!h) return NULL;
     for (i = 0, w = h->start; i < h->MaxCount && w[0] != 0xffff; i++, w += 2)
-        if (!(w[0] & 1) && (w[0] & 0x1fe) == 0x1fe && w[1] == PCP_MARK) { *n = h->MaxCount - i; return w; }
+        if (!(w[0] & 1) && (w[0] & 0x1fe) == 0x1fe && w[1] == m) { *n = h->MaxCount - i; return w; }
     return NULL;
 }
 
 /* the new values into the installed list: the user CopIns (a foreign RethinkDisplay keeps them) and the hardware
-   lists from the mark on (as rbCopper's emit()). 0 when anything does not match: the caller builds anew. */
+   lists from the mark on (as rbCopper's emit()). 0 when anything does not match: the caller builds anew. A hardware
+   word must hold the old value: a list another screen covers in part ends early, and the next colours are that
+   screen's. */
 static WORD poke(struct UCopShare *s, const struct PcpEnt *t, LONG tn)
 {
     struct View *av = GfxBase->ActiView;
@@ -727,24 +752,25 @@ static WORD poke(struct UCopShare *s, const struct PcpEnt *t, LONG tn)
     struct CopIns *ci;
     UWORD *hw[2];
     WORD hn[2], l, p, ok, lace = (s->vp->Modes & LACE) != 0;
-    UWORD v;
+    UWORD v, was, m;
     LONG cn;
     const struct PcpEnt *q, *qe = t + tn;   /* a pointer walk: t[i] is a 32-bit multiply per use on the 68000 */
     if (!s->list || !av) return 0;
     Forbid();
-    hw[0] = mark(av->LOFCprList, &hn[0]);
-    hw[1] = lace ? mark(av->SHFCprList, &hn[1]) : NULL;
-    ok = s->vp->UCopIns == s->list && hw[0] && (!lace || hw[1]);
     cl = s->list->FirstCopList; ci = cl->CopIns; cn = cl->Count;
+    m = (UWORD)ci[1].DESTDATA;   /* the list's own: an older program's build in this registry has PCP_MARK */
+    hw[0] = mark(av->LOFCprList, m, &hn[0]);
+    hw[1] = lace ? mark(av->SHFCprList, m, &hn[1]) : NULL;
+    ok = s->vp->UCopIns == s->list && hw[0] && (!lace || hw[1]);
     for (q = t; ok && q < qe; q++) for (p = 0; ok && p < (q->lo ? 2 : 1); p++) {   /* p 1: the LOCT half */
         v = p ? q->lo & 0xfff : q->val;
         while (cn > 0 && ((ci->OpCode & 3) != COPPER_MOVE || (ci->DESTADDR & 0x1fe) == 0x1fe
                           || (ci->DESTADDR & 0x1fe) < 0x180)) { ci++; cn--; }   /* BPLCON3, the band's BPLCON0 and pointer */
         if (cn <= 0 || (ci->DESTADDR & 0x1fe) != q->reg) { ok = 0; break; }
-        ci->DESTDATA = v; ci++; cn--;
+        was = (UWORD)ci->DESTDATA; ci->DESTDATA = v; ci++; cn--;
         for (l = 0; l < 2; l++) if (hw[l]) {
             while (hn[l] > 0 && ((hw[l][0] & 1) || (hw[l][0] & 0x1fe) != q->reg)) { hw[l] += 2; hn[l]--; }
-            if (hn[l] <= 0) { ok = 0; break; }
+            if (hn[l] <= 0 || hw[l][1] != was) { ok = 0; break; }
             hw[l][1] = v; hw[l] += 2; hn[l]--;
         }
     }
@@ -760,10 +786,11 @@ static void dropSrc(struct UCopShare *s)
 
 /* the base colours of registers 0..31 (stock, slo as pcpMerge takes them), read with GetRGB32/GetRGB4 only when
    the ColorMap's tables differ from the last read (W210: 32 GetRGB32 calls a frame cost the A1200 CARRIERS band).
-   shortcut: a static cache, against this file's no-statics rule; safe as every caller holds the registry's s->sem
-   (one registry, so both clients in this seglist share it) and the cache is keyed by the ColorMap and compared word
-   by word with its ColorTable (and LowColorBits on a V39 ColorMap), the words GetRGB32/GetRGB4 read; an RTG patch
-   that keeps colours outside the ColorMap would need the read every call */
+   shortcut: a static cache, against this file's no-statics rule; under Forbid, as clients in this seglist on two
+   screens hold two semaphores (each turn then reads the colours anew: a cache per screen if that ever shows), and
+   the cache is keyed by the ColorMap and compared word by word with its ColorTable (and LowColorBits on a V39
+   ColorMap), the words GetRGB32/GetRGB4 read; an RTG patch that keeps colours outside the ColorMap would need the
+   read every call */
 static struct ColorMap *bCm;
 static UWORD bN, bType, bTab[64], bStock[32], bSlo[32];
 static void base(struct ColorMap *cm, UWORD *stock, UWORD *slo)
@@ -771,7 +798,9 @@ static void base(struct ColorMap *cm, UWORD *stock, UWORD *slo)
     const UWORD *ct = cm->ColorTable, *lc = cm->Type >= COLORMAP_TYPE_V39 ? cm->LowColorBits : NULL;
     UWORD n = cm->Count < 32 ? cm->Count : 32, *w;
     ULONG c, g[3];
-    WORD k, j, same = cm == bCm && n == bN && cm->Type == bType;
+    WORD k, j, same;
+    Forbid();
+    same = cm == bCm && n == bN && cm->Type == bType;
     for (k = 0, w = bTab; k < n; k++, w++) { if (*w != ct[k]) { same = 0; *w = ct[k]; } }
     if (lc) for (k = 0, w = bTab + 32; k < n; k++, w++) { if (*w != lc[k]) { same = 0; *w = lc[k]; } }
     if (!same) {
@@ -788,6 +817,7 @@ static void base(struct ColorMap *cm, UWORD *stock, UWORD *slo)
         }
     }
     for (k = 0; k < 32; k++) { stock[k] = bStock[k]; slo[k] = bSlo[k]; }
+    Permit();
 }
 
 /* merge every slot, compare, then nothing, a poke, or a new list and one RethinkDisplay. Holds s->sem.
@@ -864,14 +894,20 @@ static WORD commit(struct UCopShare *s, WORD fast)
 
 WORD pcpOpen(struct ViewPort *vp)
 {
-    struct UCopShare *s;
-    WORD k = -1, i;
+    struct UCopShare *s = NULL, *a;
+    WORD k = -1, i, id;
     Forbid();
-    if (!(s = (struct UCopShare *)FindPort(PCP_PORT)) && (s = AllocMem(sizeof(*s), MEMF_PUBLIC | MEMF_CLEAR))) {
+    for (a = next(NULL); a; a = next(a)) {
+        if (a->version != PCP_VERSION) { Permit(); return -1; }   /* untouched: it may be this ViewPort's */
+        if (a->vp == vp) s = a;
+    }
+    for (id = next(NULL) != NULL; !s && numbered(id); id++) ;
+    if (!s && id < 256 && (s = AllocMem(sizeof(*s), MEMF_PUBLIC | MEMF_CLEAR))) {
         for (i = 0; PCP_PORT[i]; i++) s->name[i] = PCP_PORT[i];
         s->mp.mp_Node.ln_Name = s->name;
         s->mp.mp_Node.ln_Type = NT_MSGPORT;
         s->mp.mp_Flags = PA_IGNORE;
+        ID(s) = (UBYTE)id;
         s->mp.mp_MsgList.lh_Head = (struct Node *)&s->mp.mp_MsgList.lh_Tail;   /* NewList is amiga.lib */
         s->mp.mp_MsgList.lh_TailPred = (struct Node *)&s->mp.mp_MsgList.lh_Head;
         s->version = PCP_VERSION;
@@ -879,14 +915,14 @@ WORD pcpOpen(struct ViewPort *vp)
         InitSemaphore(&s->sem);
         AddPort(&s->mp);
     }
-    if (s && (k = pcpJoin(s->version, s->vp, vp, s->slot)) >= 0) { s->slot[k].owner = FindTask(NULL); s->slot[k].cls = PCP_CLS_BAND; s->slot[k].bn = 0; }   /* v1: -1, untouched; a reused slot starts as a band */
+    if (s && (k = pcpJoin(s->version, s->vp, vp, s->slot)) >= 0) { s->slot[k].owner = FindTask(NULL); s->slot[k].cls = PCP_CLS_BAND; s->slot[k].bn = 0; k += ID(s) * PCP_SLOTS; }   /* a reused slot starts as a band */
     Permit();
     return k;
 }
 
-WORD pcpLost(void)
+WORD pcpLost(WORD k)
 {
-    struct UCopShare *s = share();
+    struct UCopShare *s = share(&k);
     WORD r;
     if (!s) return 0;
     ObtainSemaphore(&s->sem);   /* commit sets UCopIns and list apart: never read between the two */
@@ -901,7 +937,8 @@ WORD pcpPicture(struct ViewPort *vp)
     const char *a, *b;
     WORD k, on = 0;
     Forbid();   /* slots change owner under Forbid; a task's name stays while it owns a slot */
-    if ((s = (struct UCopShare *)FindPort(PCP_PORT)) && s->version == PCP_VERSION && s->vp == vp)
+    for (s = next(NULL); s && (s->version != PCP_VERSION || s->vp != vp); s = next(s)) ;
+    if (s)
         for (k = 0; k < PCP_SLOTS && !on; k++)
             if (s->slot[k].owner && s->slot[k].n && (a = s->slot[k].owner->tc_Node.ln_Name)) {
                 for (b = PCP_PICTURE; *a && *a == *b; a++, b++) ;
@@ -913,11 +950,11 @@ WORD pcpPicture(struct ViewPort *vp)
 
 WORD pcpSet(WORD k, const struct PcpEnt *e, LONG n)
 {
-    struct UCopShare *s = share();
+    struct UCopShare *s = share(&k);
     struct PcpSlot *sl;
     struct PcpEnt *ne;
     WORD d, fast;
-    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner || n < 0) return PCP_FAIL;
+    if (!s || n < 0) return PCP_FAIL;
     ObtainSemaphore(&s->sem);
     sl = &s->slot[k];
     if (n > sl->cap) {   /* a fresh buffer: check and copy in one pass; a bad list frees it and leaves the slot as it was */
@@ -940,10 +977,10 @@ WORD pcpSet(WORD k, const struct PcpEnt *e, LONG n)
 /* pcpClose (dead 0) and pcpDrop (dead 1: the screen, its ViewPort and the UCopIns on it are gone) */
 static void leave(WORD k, WORD dead)
 {
-    struct UCopShare *s = share();
+    struct UCopShare *s = share(&k);
     struct PcpSlot *sl;
     WORD last, j, back = 0;
-    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner) return;
+    if (!s) return;
     ObtainSemaphore(&s->sem);
     if (dead && s->vp) {   /* CloseScreen freed our list with the ViewPort's lists: forget both, free nothing twice */
         s->vp = NULL; s->list = NULL; s->old = NULL;
@@ -977,8 +1014,8 @@ static void leave(WORD k, WORD dead)
 
 void pcpSpres(WORD k, UWORD spres)
 {
-    struct UCopShare *s = share();
-    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner) return;
+    struct UCopShare *s = share(&k);
+    if (!s) return;
     ObtainSemaphore(&s->sem);
     s->slot[k].spres = spres;
     ReleaseSemaphore(&s->sem);
@@ -986,9 +1023,9 @@ void pcpSpres(WORD k, UWORD spres)
 
 WORD pcpBand(WORD k, WORD y0, WORD y1, UWORD d, ULONG plane)
 {
-    struct UCopShare *s = share();
+    struct UCopShare *s = share(&k);
     WORD j, ok;
-    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner || d < 1 || d > 7) return 0;
+    if (!s || d < 1 || d > 7) return 0;
     ObtainSemaphore(&s->sem);
     j = pcpBandOf(s->slot);
     ok = j < 0 || j == k;   /* one band on the ViewPort: a second claim is refused */
@@ -999,8 +1036,8 @@ WORD pcpBand(WORD k, WORD y0, WORD y1, UWORD d, ULONG plane)
 
 void pcpClass(WORD k, UWORD cls)
 {
-    struct UCopShare *s = share();
-    if (!s || k < 0 || k >= PCP_SLOTS || !s->slot[k].owner) return;
+    struct UCopShare *s = share(&k);
+    if (!s) return;
     ObtainSemaphore(&s->sem);
     s->slot[k].cls = cls;
     dropSrc(s);   /* the winners change with the class: the next pcpSet merges, no fast path */
