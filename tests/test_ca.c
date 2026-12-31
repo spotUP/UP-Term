@@ -373,30 +373,48 @@ static WORD leaks(WORD diw, WORD left, WORD ox, WORD k)
 static void t_nudge(void)
 {
     static const WORD px[8] = {2, 3, 0, 0, 0, 0, 0, 1}, dx[8] = {2, 1, 0, 0, 0, 0, 0, -1};
-    WORD l, d, k, from, m, i, at, n;
+    static const struct CaNudge none = {0, 0};
+    WORD l, d, k, m, i, at, n; struct CaNudge from;
     for (l = 40; l < 48; l++) {
-        from = 0;
+        from = none;
         check(leaks(0x81, l, 4, 4) == px[l - 40], "nudge: the pixels coloured left of the window by LeftEdge");
         check(ca_nudge(0x81, 1, l, 4, 400, 640, 4, &from) == dx[l - 40], "nudge: to the nearest LeftEdge that colours none");
     }
     for (d = 0x2c; d < 0xa0; d++) for (k = 1; k <= 8; k++) for (l = 0; l <= 240; l++) {
-        from = 0; m = ca_nudge(d, 1, l, 4, 400, 640, k, &from);
+        from = none; m = ca_nudge(d, 1, l, 4, 400, 640, k, &from);
         check(m >= -2 && m <= 2 && !leaks(d, l + m, 4, k), "nudge: 2 pixels at most, none coloured there, any DIWSTRT");
         check(!m == !leaks(d, l, 4, k), "nudge: a good window stays, a bad one moves");
         check(l + m >= 0 && l + m + 400 <= 640, "nudge: the window stays on the screen");
-        from = 0; check(ca_nudge(d, 1, l + m, 4, 400, 640, k, &from) == 0, "nudge: a saved place does not creep at the next start");
+        from = none; check(ca_nudge(d, 1, l + m, 4, 400, 640, k, &from) == 0, "nudge: a saved place does not creep at the next start");
     }
-    from = 0; check(ca_nudge(0x81, 1, 40, 4, 600, 640, 4, &from) == -2, "nudge: at the right screen edge it goes left");
-    from = 0; check(ca_nudge(0x81, 1, 1, 4, 639, 640, 4, &from) == -1, "nudge: LeftEdge 1 at the right screen edge goes to 0");
-    from = 0; check(ca_nudge(0x81, 1, 0, 4, 640, 640, 4, &from) == 0, "nudge: a full width window stays");
-    from = 0; check(ca_nudge(0x81, 1, -8, 4, 400, 640, 4, &from) == 0, "nudge: a window left of the screen stays");
-    for (l = 0; l < 8; l++) { from = 0; check(ca_nudge(0x81, 0, 40 + l, 4, 200, 320, 4, &from) == 0, "nudge: low resolution stays"); }
+    from = none; check(ca_nudge(0x81, 1, 40, 4, 600, 640, 4, &from) == -2, "nudge: at the right screen edge it goes left");
+    from = none; check(ca_nudge(0x81, 1, 1, 4, 639, 640, 4, &from) == -1, "nudge: LeftEdge 1 at the right screen edge goes to 0");
+    from = none; check(ca_nudge(0x81, 1, 0, 4, 640, 640, 4, &from) == 0, "nudge: a full width window stays");
+    from = none; check(ca_nudge(0x81, 1, -8, 4, 400, 640, 4, &from) == 0, "nudge: a window left of the screen stays");
+    for (l = 0; l < 8; l++) { from = none; check(ca_nudge(0x81, 0, 40 + l, 4, 200, 320, 4, &from) == 0, "nudge: low resolution stays"); }
     /* the move is late (a held drag): asked once, the window is seen at the old place many times */
-    for (from = 0, n = i = 0, at = 40; i < 20; i++) n += ca_nudge(0x81, 1, at, 4, 400, 640, 4, &from) != 0;
+    for (from = none, n = i = 0, at = 40; i < 20; i++) n += ca_nudge(0x81, 1, at, 4, 400, 640, 4, &from) != 0;
     check(n == 1, "nudge: asked once while the window has not moved");
+    ca_nudge_seen(&from, 42);
     check(ca_nudge(0x81, 1, 42, 4, 400, 640, 4, &from) == 0, "nudge: the asked place is good");
     check(ca_nudge(0x81, 1, 40, 4, 400, 640, 4, &from) == 2, "nudge: dragged back to the bad place later, moved again");
+    ca_nudge_seen(&from, 42);
     check(ca_nudge(0x81, 1, 57, 4, 400, 640, 4, &from) == 1, "nudge: dragged to another bad place before it settled");
+    /* rig result 9 T3: dropped at 144, grabbed again, the step waits, dropped at 95: the step is added to 95 */
+    from = none; at = 95 + ca_nudge(0x81, 1, 144, 4, 360, 640, 4, &from);
+    ca_nudge_seen(&from, at);
+    at += ca_nudge(0x81, 1, at, 4, 360, 640, 4, &from);
+    check(at >= 93 && at <= 97 && !leaks(0x81, at, 4, 4), "nudge: dropped at 144 then 95 with the step late, 2 pixels from 95 at most");
+    /* the same for every pair of drops, with up to three late steps in a row, at the left, middle and right */
+    for (l = 1; l < 24; l++) for (d = 1; d <= 280; d++) for (n = 1; n <= 3; n++) {
+        from = none; at = l;
+        for (i = 0; i < n; i++) { at = (WORD)(d + i + ca_nudge(0x81, 1, at, 4, 360, 640, 4, &from)); ca_nudge_seen(&from, at); }
+        if (at < 0 || at + 360 > 640) continue;   /* Intuition does not make such a move */
+        if (from.dx && at == from.from) continue; /* dropped so that the step ends where it was asked: seen as not moved */
+        at += ca_nudge(0x81, 1, at, 4, 360, 640, 4, &from);
+        m = (WORD)(at - (d + n - 1));
+        check(m >= -2 && m <= 2 && !leaks(0x81, at, 4, 4), "nudge: late steps end 2 pixels from the last drop at most");
+    }
 }
 
 /* rig 6 run 3 (LeftEdge 40): a row whose first column's colour sat on pen[1] showed that pen's stock colour over the

@@ -129,14 +129,22 @@ static int outside(WORD diw, WORD left, WORD ox, WORD k)
     return 2 * (2 * (WORD)hb + PCP_LEAD - diw) < left;
 }
 
-WORD ca_nudge(WORD diw, WORD res, WORD left, WORD ox, WORD width, WORD sw, WORD k, WORD *from)
+void ca_nudge_seen(struct CaNudge *a, WORD left)
 {
-    WORD d;
-    if (res != 1 || !outside(diw, left, ox, k)) { *from = 0; return 0; }
-    if (*from == left) return 0;
-    for (d = 1; d <= 2; d++) {
-        if (left + d + width <= sw && !outside(diw, (WORD)(left + d), ox, k)) { *from = left; return d; }
-        if (left >= d && !outside(diw, (WORD)(left - d), ox, k)) { *from = left; return (WORD)-d; }
+    if (left == a->from + a->dx) a->from = a->dx = 0;
+}
+
+WORD ca_nudge(WORD diw, WORD res, WORD left, WORD ox, WORD width, WORD sw, WORD k, struct CaNudge *a)
+{
+    static const signed char step[5] = {0, 1, -1, 2, -2};
+    WORD i, t, drop = (WORD)(left - a->dx);   /* a step still owed and never seen to land was added to a later drop */
+    if (res != 1 || (!outside(diw, left, ox, k) && a->dx >= -2 && a->dx <= 2)) { a->from = a->dx = 0; return 0; }
+    if (a->from == left) return 0;
+    for (i = 0; i < 5; i++) {
+        t = (WORD)(drop + step[i]);
+        if (t < 0 || t + width > sw || outside(diw, t, ox, k)) continue;
+        a->from = left; a->dx = (WORD)(t - left);
+        return a->dx;
     }
     return 0;
 }

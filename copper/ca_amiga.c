@@ -46,7 +46,7 @@ struct ca_win {
     volatile UBYTE dirty, on, flip, dead, gone;
     WORD busy, lopen, lset, nent; /* ca_state: the last look's CA_B_ bits, pcpOpen and pcpSet answers, entries sent */
     UBYTE may_move;              /* ca_may_move */
-    WORD from;                   /* ca_nudge: the bad LeftEdge a move was last asked from */
+    struct CaNudge ask;          /* ca_nudge: the step asked and not yet seen to land */
     WORD tries;                  /* ca_retry: YIELD/NOMEM resends in a row */
     struct PcpEnt *e;            /* CA_ROWS * ch * 2 * k + 1 entries */
     LONG ecap;
@@ -92,13 +92,18 @@ static void look(ca_win *c)
     c->busy = busy;
     c->lx = w->LeftEdge; c->ly = w->TopEdge; c->lsy = s->TopEdge; c->lfront = IntuitionBase->FirstScreen;
     UnlockIBase(lk);
+    ca_nudge_seen(&c->ask, c->lx);
 
     if (busy) { off(c); return; }
     if (c->on || ++c->quiet < CA_QUIET || c->rows <= 0) return;
     if (c->may_move && !(w->Flags & (WFLG_BACKDROP | WFLG_BORDERLESS)) && c->held != (1 << c->k) - 1) {
-        WORD diw, res = pcpRes(&s->ViewPort, &diw);
-        WORD dx = ca_nudge(diw, res, c->lx, c->ox, w->Width, s->Width, c->k, &c->from);
-        /* relative: Intuition may make the move late, after another drag, and must not pull the window back */
+        WORD diw, res = pcpRes(&s->ViewPort, &diw), dx;
+        /* Intuition holds the screen's layers while the user drags an outline: a step asked now would wait and be
+           added to the drop, so look again later. A drag that starts after this test is ca_nudge's case */
+        if (!AttemptLockLayerRom(w->WLayer)) return;
+        UnlockLayerRom(w->WLayer);
+        dx = ca_nudge(diw, res, c->lx, c->ox, w->Width, s->Width, c->k, &c->ask);
+        /* relative, not ChangeWindowBox: that waits the same way and would pull the window back to the old place */
         if (dx) { MoveWindow(w, dx, 0); c->quiet = 0; return; }
     }
     c->slot = c->lopen = pcpOpen(&s->ViewPort);
